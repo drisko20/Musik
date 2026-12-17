@@ -1,7 +1,8 @@
 <!doctype html>
 <!--
-  Min Musik – version 58 (16.12.2026)
+  Min Musik – version 59 (16.12.2026)
   Ændringslog:
+  v59: Nyt app-ikon (D20, mikrofon gennem murstensvæg) – D's eget billede, beskåret til firkant.
   v58: PODCASTS FJERNET (D): kun offline musik. Podcast-fane, feeds, hentning, kø, notifikationer, hastighed og spol-indstillinger fjernet.
        Hentede afsnit og podcast-data slettes ved første start. CSP: ingen eksterne kilder (connect/img/media kun egen side + blob/data).
   v57: Podcast på låseskærm: forrige/næste-pilene spoler skipB/skipF (iOS viste seek-knapper grå).
@@ -122,7 +123,7 @@
 <meta name="apple-mobile-web-app-title" content="Musik">
 <meta name="theme-color" content="#2e2d36">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="apple-touch-icon" href="apple-touch-icon.png?v=58">
+<link rel="apple-touch-icon" href="apple-touch-icon.png?v=59">
 <style>
   :root {
     --bg:#0a0a0e; --cell:rgba(46,45,56,.62); --text:#fff; --dim:rgba(235,235,245,.6); --sep:rgba(84,84,88,.6);
@@ -1731,8 +1732,8 @@ $('npQueue').onclick = () => {
 // ---------- Start ----------
 
 // ---------- v44: version, "Nyt i denne version", error log, backup reminder, car view ----------
-const APP_VERSION = 58;
-const WHATS_NEW = ['Podcasts er fjernet – appen er nu kun til din egen musik, helt offline','Hentede afsnit er slettet, så der er mere plads på telefonen','Appen henter intet fra internettet (kun opdateringer af sig selv)'];
+const APP_VERSION = 59;
+const WHATS_NEW = ['Nyt app-ikon: D20 med mikrofon gennem muren'];
 // Error log: the app keeps its last errors (never your songs or data) so they can be sent to Claude
 function logErr(msg, real) { try { const l = JSON.parse(localStorage.errLog || '[]'); l.push({ t: new Date().toISOString().slice(0, 16), v: APP_VERSION, m: String(msg).slice(0, 220) });
   localStorage.errLog = JSON.stringify(l.slice(-30));
