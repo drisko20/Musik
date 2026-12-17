@@ -1,0 +1,40 @@
+name: Udgiv appen
+
+# v58: podcasts are gone, so nothing runs on a timer any more – the app is only published when it changes
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  udgiv:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      # only the app's own files go online (not README, not the workflow)
+      - run: |
+          mkdir site
+          cp index.html sw.js manifest.webmanifest icon-192.png icon-512.png apple-touch-icon.png dj.png site/
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+
+  deploy:
+    needs: udgiv
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - id: deploy
+        uses: actions/deploy-pages@v4

@@ -1,0 +1,1960 @@
+<!doctype html>
+<!--
+  Min Musik – version 58 (16.12.2026)
+  Ændringslog:
+  v58: PODCASTS FJERNET (D): kun offline musik. Podcast-fane, feeds, hentning, kø, notifikationer, hastighed og spol-indstillinger fjernet.
+       Hentede afsnit og podcast-data slettes ved første start. CSP: ingen eksterne kilder (connect/img/media kun egen side + blob/data).
+  v57: Podcast på låseskærm: forrige/næste-pilene spoler skipB/skipF (iOS viste seek-knapper grå).
+  v57: Afspilningsfejl viser afsnit/sang og server; lyd over internettet prøves igen én gang fra samme sted.
+  v56: Låseskærm: knapper sættes enkeltvis, sang-knapper sættes ikke ved opstart, og sang-info gives igen efter knapperne (iOS tegnede dem grå). 'Låseskærm-knapper' i fejlrapport.
+  v55: Glas-look på alle runde knapper: mini-afspiller, podcast-side, afsnit, favorit, kø/sove/hastighed.
+  v55: Det store +-felt i podcast-oversigten er fjernet (brug + i hjørnet).
+  v54: Kø/sove-knapper nederst i afspilleren; bland/gentag blå når slået til; afspil/forrige/næste i Liquid Glass; favoritter i den rækkefølge de blev sat (meta.favSort).
+  v53: Hver playliste kan sorteres for sig: egen rækkefølge, nyligt tilføjet, alfabetisk eller kunstner (knap med pile på playlisten).
+  v53: Træk ned opdaterer på alle sider; valgbokse er centreret; skrivebokse svæver over tastaturet.
+  v52: Låseskærm for podcasts der streames (fx Obi One): knapper og bjælke sættes op igen, når længden kendes, og igen efter 2,5 sek.
+  v51: Låseskærm: alle knapper og spolebjælken sættes op igen, hver gang lyden starter (iPhone ignorerer dem, hvis de er sat op før).
+       Bjælken på låseskærmen står stille, når der er pause.
+  v50: Spoling i sange: appen venter nu, til telefonen er færdig med hoppet, før den tjekker det. Hentede filer (sange) genindlæses uden "#t="
+       (det virker ikke på filer på iPhone) og springer til stedet, så snart lyden er klar – samme måde som når appen husker dit sted.
+  v49: Swipe fra venstre kant går tilbage til forrige side (siden følger fingeren), som i iOS.
+       Spoling: hvis iPhone ignorerer et hop, prøver appen igen og genindlæser til sidst lyden præcis det sted (#t=). Fejlrapporten viser de sidste spolinger.
+       Fejlloggen gemmer ikke længere forventede småting (afbrudt lyd, en podcast-side der siger nej), så den røde prik kun vises ved ægte fejl.
+       Fejlrapporten forklarer, når en podcasts server ikke tillader download fra en webapp (afsnittet kan stadig streames).
+  v48: Podcasts starter ikke forfra, når appen opdateres eller lukkes: stedet gemmes ved pause, lukning og før opdatering,
+       og appen gemmer aldrig "0:00" oven i et gemt sted, før den er sprunget hen til det (iPhone ignorerer nogle gange det første hop).
+       Fejlrapporten viser nu også, om det nyeste afsnit af hver podcast blev hentet til telefonen, og hvis ikke, hvorfor.
+       Det nyeste afsnit hentes nu også, når du trækker ned inde i en podcast (før kun ved opdatering af hele oversigten).
+       Afspillede afsnit samles i en sammenklappet "Afspillet"-sektion nederst i hver podcast. Tryk for at folde den ud.
+       Spoling virker nu sikkert: på bjælken i appen (springer når du slipper) og på låseskærmens bjælke, der før ikke gjorde noget.
+       Podcasts: GitHub holdes vågen, så den automatiske hentning af nye afsnit ikke stopper, selvom appen ikke ændres i flere måneder.
+       Podcast-knapperne spoler nu 15 sek frem og 10 sek tilbage (også på låseskærmen). Kan ændres under tandhjulet.
+       Podcast-siden og playlister har nyt design: stort cover, runde knapper, søgefelt, og afsnit/sange som små runde, flydende bjælker.
+       Skærmskift er glattere: den gamle skærm bliver liggende og glider væk, mens den nye glider frem (ingen tom skærm imellem).
+  v47: Podcasts: henter altid den nyeste kopi fra GitHub (aldrig en gammel gemt kopi), og fejlrapporten viser for hver podcast, hvad der skete.
+  v47: YouTube-delen er fjernet (reklameblokering virker ikke i en hjemmeskærms-app). Appen må ikke længere vise noget fra andre sider i en ramme.
+  v47: Alle animationer er gjort mere flydende: skærmskift, afspiller, menuer, kø og bundbjælke glider med en blødere iOS-bevægelse,
+       og telefonen laver mindre arbejde imens (afspilleren tegnes kun, når den er åben, og lister bygges færdigt efter glidet).
+  v46: Privat: kun din telefon får dine podcasts og YouTube-kanaler. Andre, der åbner appen, starter tomt.
+       En ny telefon bliver din, når du gendanner din backup på den.
+  v45: Rettet: YouTube startede den næste video i stedet for den, du trykkede på. Næste video startes nu først, når den første er slut.
+  v44: Videoer afspilles i appen. "Åbn i Safari" findes under •••.
+  v44: Rettet: video stoppede efter et øjeblik, fordi appens egen afspiller holdt på lyden. Den slippes nu, mens videoen er åben.
+  v44: Podcasts: "Fortsæt" øverst med afsnit, du er i gang med, og søgning i alle afsnit.
+  v44: YouTube: felt øverst med de nyeste videoer, du ikke har set.
+  v44: YouTube: når en video slutter, starter den næste i listen af sig selv.
+  v44: Versionsnummer og "Nyt i denne version", fejlrapport under tandhjulet (rød prik når der er en ny fejl), backup-påmindelse hver måned.
+  v44: Mere moderne knapper i den store afspiller (rund afspil-knap, bløde pile).
+  v44: Synkronisér-knap (to pile) på Playlister ved siden af +.
+  v44: Hold fingeren på en kanal for at fjerne den. Fjernede kanaler kan hentes tilbage under +.
+  v43: Afspilningshastighed for podcasts, sove-timer, spring intro over (vælg sekunder pr. afsnit),
+       lagerplads-oversigt med oprydning, backup/gendan (tandhjulet på Alle sange).
+  v43: Nyeste afsnit af hver podcast hentes automatisk ned til offline (kun det nyeste).
+       Det forrige automatisk hentede slettes igen, medmindre du er i gang med det. Kan slås fra under tandhjulet.
+  v43: Sikkerhed: backup-filer tjekkes grundigere, før de gendannes.
+  v43: Fanen "Video" hedder nu "YouTube".
+  v43: Afspilleren nederst er højere, med mere luft om billedet.
+  v43: Rettet: et nyt afsnit med et "forkert" tegn i teksten kunne få hele podcasten til ikke at opdatere.
+  v42: Afspilleren nederst viser afspillet tid / samlet tid.
+  v42: Lille bjælke viser, hvor langt du er i et afsnit (i listen og under afspilleren nederst).
+  v42: Billedet sendes i flere størrelser til låseskærm og bil, og sendes igen hver gang der trykkes play.
+  v42: Appen husker sangen/afsnittet og tiden, hvis den bliver afbrudt (fx et opkald) eller lukket, og står klar ved næste åbning.
+  v42: Appen åbner, hvor du slap: samme fane, playliste eller podcast og samme sted på listen.
+  v41: Træk ned på Podcasts henter nu direkte fra podcastene, så nye afsnit kommer med det samme.
+  v42: Sikkerhed: streng sikkerhedsregel (CSP) – appen må kun hente kode fra sig selv, og video kun fra YouTube.
+  v42: Video: sete videoer får et grønt "Set"-mærke. Swipe højre = set/ikke set, swipe venstre = fjern. Også i •••.
+  v41: Ny fane Video: de nyeste videoer fra dine YouTube-kanaler (fra youtube.txt), afspilles i appen.
+  v40: Swipe til venstre på et afsnit = læg i køen (eller tag ud igen). Køen for podcasts og for musik kan
+       sorteres ved at trække i ≡. Ny kø-knap i afspilleren viser de næste sange.
+  v39: Sikkerhed: tekst fra podcasts og fejlbeskeder kan ikke køre som kode; appen sender ikke, hvor du kommer fra, til podcast-servere.
+  v39: Bokse med tekstfelt (fx Find podcast) ligger øverst, så tastaturet ikke dækker dem. Playlister har
+       større billeder med fire covers i hver.
+  v38: Tallet på app-ikonet viser alle uafspillede afsnit, også når der kommer nye mens appen er lukket.
+  v38: Hold fingeren på et podcast-cover og slip = menu med Afmeld (træk = flyt som før). Swipe til højre
+       på en sang = Spil som næste (også i •••). 
+  v38: Alle sange åbner hurtigere (de første sange vises straks, resten lige efter; hurtigere sortering).
+       Swipe til venstre på et afsnit fjerner kun downloadet. Et færdighørt afsnit får sit download fjernet
+       automatisk og et lille grønt flueben. "Skjul afsnit" ligger nu i ••• -menuen.
+  v37: Hurtige tryk i bundbjælken hakker ikke: pillen flytter sig straks, kun den sidste fane bygges,
+       og der glides ikke, mens man trykker hurtigt.
+  v36: Mere glat: skærmskift glider uden tunge skærmbilleder, ingen sløring bag listerne. Bundbjælken har
+       samme glas som menuerne.
+  v35: Afspil- og Bland-knap øverst i Alle sange, Favoritter og playlister. Alle menuer mere gennemsigtige.
+  v35: Flydende skift mellem skærme: faner glider til siden, playlister og podcasts glider ind fra højre
+       og ud igen med tilbage-knappen. En glaspille glider med i bundbjælken. Rækker, menuer og bokse
+       er mere gennemsigtige.
+  v34: Menuer i ny iOS-stil: en lille, gennemsigtig glasmenu med ikoner, der folder sig ud fra knappen,
+       du trykker på. Tryk ved siden af for at lukke. Popup-boksene er også mere gennemsigtige.
+       Et podcast-cover følger nu fingeren, mens du flytter det.
+  v33: Glattere: listen bygges ikke længere om, når du spiller en sang, giver stjerne eller henter et afsnit;
+       lange lister tegnes kun, når de ses; lettere sløring bag "Spiller nu". Sortér sange efter nyligt
+       tilføjet, alfabetisk eller kunstner (knappen med pilene). Mere gennemsigtigt Liquid Glass.
+       Swipe et afsnit til venstre for at slette det (••• → "Vis slettede afsnit" henter dem tilbage).
+       Hold på et podcast-cover og træk det for at ændre rækkefølgen.
+  v32: Appen henter selv nye versioner, når den åbnes eller kommer frem igen, og genstarter af sig selv.
+       Den tager ikke længere gamle filer fra Safaris cache.
+  v31: Swipe et afsnit til højre for at markere det som hørt (eller ikke hørt).
+       Vælg flere afsnit på én gang: hold fingeren på et afsnit, eller tryk ••• → "Vælg afsnit".
+  v30: Bundbjælken sidder nu helt nede i hjemmeskærms-appen (iOS 26 gav appen en for kort skærm).
+       Podcast-billeder gemmes på telefonen og vises med det samme; store Apple-covers hentes i mindre størrelse.
+  v29: Træk ned på Podcasts for at tjekke efter nye afsnit. Røde tal-bobler viser, hvor mange nye
+       afsnit der ikke er afspillet endnu (forsvinder først, når de er hørt). Blødere overgange
+       mellem skærme. Retter, at bundbjælken kunne hoppe op efter brug af tastaturet.
+  v28: Appens baggrund har samme mørke farveforløb og røde glød som ikonet; rækkerne er let gennemsigtige.
+  v27: Ikon uden node: båndoptager med stort kassettebånd i midten og taster ovenpå.
+  v26: Pænere ikon: noden står lige og midt over ghettoblasteren, lidt mere dybde.
+  v25: Enklere app-ikon i iOS-stil: hvid ghettoblaster og én rød node på mørk baggrund.
+  v24: Safaris egne grå popup-bokse er skiftet ud med appens egne bokse i Liquid Glass-stil
+       (ny playliste, omdøb, slet, find podcast, afmeld). Podcast-søgning viser nu covers.
+       Nyt app-ikon: old school ghettoblaster på mørk baggrund.
+  v23: Liquid Glass-menuer.
+-->
+<html lang="da">
+<head>
+<meta charset="utf-8">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self'; frame-src 'none'; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>Min Musik</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Musik">
+<meta name="theme-color" content="#2e2d36">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png?v=58">
+<style>
+  :root {
+    --bg:#0a0a0e; --cell:rgba(46,45,56,.62); --text:#fff; --dim:rgba(235,235,245,.6); --sep:rgba(84,84,88,.6);
+    --fill:rgba(118,118,128,.24); --bar:rgba(22,22,24,.85); --accent:#0a84ff; --star:#ffb800; --danger:#ff453a;
+    --sheet:#2c2c2e; color-scheme:dark;
+  }
+  /* Same dark background as the app icon, with a faint red glow, so the glass has something to show */
+  /* iOS 26 home screen app: the screen is one status bar too short while the page is shorter than the
+     screen, which leaves a gap under the tab bar. Making the page screen-tall fixes it. */
+  @media (display-mode: standalone), (display-mode: fullscreen) {
+    html { height:auto; min-height:min(100lvh, calc(100% + env(safe-area-inset-top))); }
+  }
+  body { background:transparent !important; }  /* let the gradient below show (html keeps the solid colour) */
+  body::before { content:""; position:fixed; inset:0; z-index:-1; pointer-events:none;
+    background:radial-gradient(90% 60% at 50% 55%, rgba(255,45,85,.18), rgba(255,45,85,0) 70%), linear-gradient(180deg, #2e2d36 0%, #16151c 55%, #0a0a0e 100%); }
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html,body { margin:0; height:100%; background:var(--bg); color:var(--text); overscroll-behavior:none;
+    font:17px/1.3 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", sans-serif;
+    -webkit-font-smoothing:antialiased; -webkit-user-select:none; user-select:none; }
+  button { font:inherit; color:inherit; background:none; border:none; padding:0; cursor:pointer; }
+  svg { display:block; }
+  .hidden { display:none !important; }
+
+  /* ---------- Main scroll area ---------- */
+  #main { position:fixed; inset:0; overflow-y:auto; -webkit-overflow-scrolling:touch;
+    padding:calc(env(safe-area-inset-top) + 8px) 0 calc(env(safe-area-inset-bottom) + 160px); }
+  .topbar { display:flex; align-items:center; justify-content:space-between; height:44px; padding:0 12px; }
+  .topbar .tb { display:flex; align-items:center; gap:2px; color:var(--accent); font-size:17px; padding:8px 4px; }
+  .topbar .round { width:34px; height:34px; border-radius:50%; background:var(--fill); color:var(--accent);
+    display:flex; align-items:center; justify-content:center; }
+  .topbar .right { display:flex; gap:10px; margin-left:auto; }
+  h1 { font-size:34px; font-weight:700; letter-spacing:.37px; margin:2px 16px 10px; }
+  .search { margin:0 16px 14px; position:relative; }
+  .search svg { position:absolute; left:8px; top:50%; transform:translateY(-50%); color:var(--dim); }
+  .search input { width:100%; height:36px; border:none; border-radius:10px; background:var(--fill); color:var(--text);
+    font:inherit; font-size:17px; padding:0 10px 0 32px; outline:none; -webkit-appearance:none; }
+  .search input::placeholder { color:var(--dim); }
+  #status { text-align:center; color:var(--dim); font-size:13px; min-height:0; margin:-6px 16px 8px; }
+  #status:empty { display:none; }
+  #syncBtn.spin svg { animation:spin 1s linear infinite; }
+  @keyframes spin { to { transform:rotate(360deg); } }
+
+  .group { margin:0 16px; background:var(--cell); border-radius:12px; overflow:hidden; }
+  .group:empty { display:none; }
+  .row { display:flex; align-items:center; gap:12px; padding:0 0 0 12px; min-height:60px; cursor:pointer; position:relative; }
+  .row:active { background:var(--fill); }
+  .row .body { flex:1; min-width:0; display:flex; align-items:center; align-self:stretch; gap:4px; padding-right:6px;
+    border-bottom:.5px solid var(--sep); }
+  .row:last-child .body { border-bottom:none; }
+  .row .txt { flex:1; min-width:0; display:flex; flex-direction:column; justify-content:center; }
+  .row .artist { color:var(--dim); font-size:14px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .art.img { background-size:cover !important; background-position:center !important; }
+  .row .name { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .row .sub { color:var(--dim); font-size:15px; margin-right:6px; white-space:nowrap; }
+  .row.playing .name { color:var(--accent); font-weight:600; }
+  .row .ic { width:40px; height:44px; display:flex; align-items:center; justify-content:center; color:var(--dim); }
+  .row .ic.fav { color:var(--star); }
+  .row .chev { color:var(--dim); opacity:.6; margin-right:8px; }
+  .art { width:44px; height:44px; border-radius:7px; flex:none; display:flex; align-items:center; justify-content:center;
+    color:rgba(255,255,255,.9); box-shadow:0 0 0 .5px rgba(0,0,0,.08) inset; }
+  .art.pl { border-radius:7px; }
+  .eq { display:flex; gap:2px; align-items:flex-end; height:14px; margin-right:4px; }
+  .eq i { width:3px; height:14px; background:var(--accent); border-radius:1px; transform-origin:50% 100%; transform:scaleY(.3); animation:eq .9s ease-in-out infinite; }
+  .eq i:nth-child(2){animation-delay:-.3s} .eq i:nth-child(3){animation-delay:-.6s}
+  .paused .eq i { animation-play-state:paused; }
+  @keyframes eq { 0%,100%{transform:scaleY(.3)} 50%{transform:scaleY(1)} }
+
+  #empty { text-align:center; color:var(--dim); padding:60px 32px; }
+  #empty svg { margin:0 auto 14px; color:var(--dim); opacity:.6; }
+  #empty .djhero { width:220px; height:220px; border-radius:48px; display:block; margin:0 auto 22px; box-shadow:0 18px 50px rgba(255,122,61,.25); }
+  #empty b { display:block; color:var(--text); font-size:20px; margin-bottom:6px; }
+  #empty .cta { margin-top:18px; display:inline-block; background:var(--accent); color:#fff; font-weight:600;
+    padding:12px 22px; border-radius:14px; }
+
+  /* ---------- Mini player + tab bar ---------- */
+  #bottom { position:fixed; left:0; right:0; bottom:0; z-index:5; }
+  #mini { margin:0 8px 8px; height:60px; border-radius:14px; display:flex; align-items:center; gap:12px; padding:0 8px;
+    background:var(--bar); -webkit-backdrop-filter:saturate(180%) blur(20px); backdrop-filter:saturate(180%) blur(20px);
+    box-shadow:0 4px 20px rgba(0,0,0,.12), 0 0 0 .5px var(--sep); cursor:pointer; }
+  #mini .art { width:44px; height:44px; }
+  #mini .t { flex:1; min-width:0; font-size:15px; font-weight:500; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  #mini button { width:40px; height:44px; display:flex; align-items:center; justify-content:center; }
+  nav { display:flex; background:var(--bar); -webkit-backdrop-filter:saturate(180%) blur(20px); backdrop-filter:saturate(180%) blur(20px);
+    border-top:.5px solid var(--sep); padding-bottom:env(safe-area-inset-bottom); }
+  nav button { flex:1; display:flex; flex-direction:column; align-items:center; gap:2px; padding:7px 0 4px;
+    font-size:10px; font-weight:500; color:#999; }
+  nav button.active { color:var(--accent); }
+  nav button { position:relative; }
+  nav .badge { position:absolute; top:3px; left:calc(50% + 6px); min-width:18px; height:18px; border-radius:9px; background:var(--danger);
+    color:#fff; font-size:12px; font-weight:600; line-height:18px; padding:0 5px; }
+  .art.photo { background-size:cover !important; background-position:center !important; background-color:var(--fill) !important; }
+  .row .name2 { white-space:normal; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; font-size:16px; }
+  .row.ep { min-height:72px; padding-top:10px; align-items:flex-start; gap:8px; }
+  .row.ep .body { padding-bottom:10px; }
+  .row.ep.heard .name2 { color:var(--dim); }
+  .dot { width:8px; height:8px; border-radius:50%; background:var(--accent); flex:none; margin-top:7px; }
+  .newc { background:var(--accent); color:#fff; font-size:13px; font-weight:600; border-radius:10px; padding:1px 8px; margin-right:6px; white-space:nowrap; }
+  .ic.dl { color:var(--accent) !important; font-size:12px; font-weight:600; }
+  .ic.done { color:var(--accent) !important; }
+  h1 { overflow-wrap:anywhere; }
+  h1.long { font-size:26px; }
+  .panel { padding:18px 16px; color:var(--text); font-size:15px; line-height:1.45; }
+  .panel b { display:block; font-size:17px; margin-bottom:6px; }
+  .panel ol { padding-left:20px; margin:8px 0 0; }
+  .panel textarea { width:100%; height:90px; margin-top:10px; border-radius:10px; border:none; background:var(--fill); color:var(--text);
+    font:12px/1.3 ui-monospace, Menlo, monospace; padding:8px; }
+
+  /* ---------- Now playing ---------- */
+  #np { position:fixed; inset:0; z-index:20; display:flex; flex-direction:column; color:#fff;
+    padding:calc(env(safe-area-inset-top) + 10px) 28px calc(env(safe-area-inset-bottom) + 24px);
+    transform:translateY(100%); visibility:hidden; transition:transform .45s cubic-bezier(.32,.72,0,1), visibility 0s .45s; overflow:hidden; }
+  #np.open { transform:none; visibility:visible; transition:transform .45s cubic-bezier(.32,.72,0,1), visibility 0s; }
+  #np .bgc { position:absolute; inset:0; z-index:-1; }
+  #np { background:#000; }
+  #np .big.img { background-size:cover !important; background-position:center !important; }
+  #np .bgc.img { background-size:cover !important; background-position:center !important; filter:blur(50px) saturate(1.5) brightness(.8); transform:scale(1.4); }
+  #np .bgc::after { content:""; position:absolute; inset:0; background:linear-gradient(rgba(0,0,0,.15), rgba(0,0,0,.55)); }
+  #np .grab { width:38px; height:5px; border-radius:3px; background:rgba(255,255,255,.5); margin:0 auto 6px; }
+  #np .close { align-self:center; padding:6px 20px 0; }
+  #np .big { width:100%; max-width:340px; aspect-ratio:1; margin:4vh auto 0; border-radius:14px;
+    display:flex; align-items:center; justify-content:center; box-shadow:0 20px 50px rgba(0,0,0,.35);
+    transition:transform .45s cubic-bezier(.32,.72,0,1); }
+  #np.paused .big { transform:scale(.86); }
+  #np .info { display:flex; align-items:center; margin-top:auto; padding-top:24px; }
+  #np .info .tt { flex:1; min-width:0; }
+  #np .info h2 { margin:0; font-size:22px; font-weight:700; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  #np .info p { margin:2px 0 0; font-size:17px; opacity:.65; }
+  #np .info button { width:36px; height:36px; border-radius:50%; background:rgba(255,255,255,.15);
+    display:flex; align-items:center; justify-content:center; }
+  #np .info button.fav { color:var(--star); }
+  .slider { margin-top:22px; }
+  input[type=range] { -webkit-appearance:none; appearance:none; width:100%; height:24px; background:transparent; margin:0; }
+  input[type=range]::-webkit-slider-runnable-track { height:6px; border-radius:3px;
+    background:linear-gradient(to right, rgba(255,255,255,.85) var(--p,0%), rgba(255,255,255,.25) var(--p,0%)); }
+  input[type=range]::-webkit-slider-thumb { -webkit-appearance:none; width:14px; height:14px; margin-top:-4px;
+    border-radius:50%; background:#fff; }
+  input[type=range]::-moz-range-track { height:6px; border-radius:3px; background:rgba(255,255,255,.25); }
+  input[type=range]::-moz-range-progress { height:6px; border-radius:3px; background:rgba(255,255,255,.85); }
+  input[type=range]::-moz-range-thumb { width:14px; height:14px; border:none; border-radius:50%; background:#fff; }
+  .times { display:flex; justify-content:space-between; font-size:12px; opacity:.6; margin-top:2px; font-variant-numeric:tabular-nums; }
+  .ctrl { display:flex; align-items:center; justify-content:space-between; margin:22px 4px 0; }
+  .ctrl button { display:flex; align-items:center; justify-content:center; opacity:.95; }
+  .ctrl .small { width:44px; height:44px; border-radius:10px; opacity:.55; }
+  .ctrl .small.on { opacity:1; background:rgba(255,255,255,.18); }
+  .ctrl .main { width:76px; height:76px; }
+  .ctrl button:active { transform:scale(.9); }
+
+  /* ---------- Action sheet ---------- */
+  #sheet { position:fixed; inset:0; z-index:30; background:rgba(0,0,0,.35); display:flex; flex-direction:column;
+    justify-content:flex-end; padding:0 8px calc(env(safe-area-inset-bottom) + 8px); opacity:0; pointer-events:none; transition:opacity .2s; }
+  #sheet.open { opacity:1; pointer-events:auto; }
+  #sheet .grp { background:var(--sheet); -webkit-backdrop-filter:blur(30px); backdrop-filter:blur(30px);
+    border-radius:14px; overflow:hidden; transform:translateY(40px); transition:transform .4s cubic-bezier(.32,.72,0,1); max-height:60vh; overflow-y:auto; }
+  #sheet.open .grp { transform:none; }
+  #sheet .grp + .grp { margin-top:8px; }
+  #sheet .title { text-align:center; font-size:13px; color:var(--dim); padding:14px 16px; border-bottom:.5px solid var(--sep); }
+  #sheet .opt { display:block; width:100%; height:57px; font-size:20px; color:var(--accent); border-bottom:.5px solid var(--sep); }
+  #sheet .opt:last-child { border-bottom:none; }
+  #sheet .opt.danger { color:var(--danger); }
+  #sheet .opt.bold { font-weight:600; }
+
+  /* ---------- Glass look (iOS style) ---------- */
+  :root { --glass:rgba(38,38,42,.62); --glassLine:rgba(255,255,255,.14); --badge:#5ac8fa; }
+  #main { padding-bottom:calc(env(safe-area-inset-bottom) + 160px); }
+  .topbar { position:relative; display:flex; align-items:center; justify-content:space-between; min-height:40px; padding:4px 16px 12px; }
+  .topbar #back { margin-right:auto; }
+  .topbar h1 { position:absolute; left:50%; top:calc(50% - 4px); transform:translate(-50%,-50%); margin:0;
+    font-size:17px; font-weight:600; letter-spacing:-.2px; text-align:center;
+    max-width:calc(100% - 220px); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; pointer-events:none; }
+  .topbar h1.long { font-size:15px; }
+  .topbar .right { margin-left:auto; gap:6px; }
+  .topbar .round, .topbar .tb { width:36px; height:36px; border-radius:50%; padding:0; justify-content:center;
+    background:var(--glass); color:var(--text); border:.5px solid var(--glassLine);
+    -webkit-backdrop-filter:saturate(180%) blur(24px); backdrop-filter:saturate(180%) blur(24px);
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.08), 0 4px 14px rgba(0,0,0,.35); }
+  .topbar .round svg { width:16px; height:16px; }
+  .topbar .tb svg { width:9px; height:15px; }
+  .search input { height:36px; border-radius:18px; background:rgba(118,118,128,.22); padding-left:34px; font-size:16px; }
+  .search svg { left:12px; width:14px; height:14px; }
+  #bottom { padding:0 12px calc(env(safe-area-inset-bottom) + 6px); }
+  #mini { margin:0 10px 8px; height:54px; border-radius:27px; padding:0 6px 0 8px; gap:8px;
+    background:var(--glass); border:.5px solid var(--glassLine);
+    -webkit-backdrop-filter:saturate(180%) blur(28px); backdrop-filter:saturate(180%) blur(28px);
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.08), 0 10px 30px rgba(0,0,0,.45); }
+  #mini .art { width:38px; height:38px; border-radius:8px; }
+  #mini .t { font-size:14px; }
+  #mini button { width:34px; height:40px; color:var(--text); }
+  #mini button svg { width:20px; height:20px; }
+  #mini #miniPlay { width:40px; height:40px; border-radius:50%; background:#fff; color:#000; }
+  #mini #miniPlay svg { width:18px; height:18px; }
+  nav { margin:0 10px; border-radius:30px; padding:4px; gap:2px; border:.5px solid var(--glassLine); background:var(--glass);
+    -webkit-backdrop-filter:saturate(180%) blur(28px); backdrop-filter:saturate(180%) blur(28px);
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.08), 0 10px 30px rgba(0,0,0,.45); }
+  nav button { border-radius:26px; padding:6px 0 5px; font-size:10px; font-weight:600; color:var(--text); opacity:.9; justify-content:center; }
+  nav button svg { width:22px; height:22px; }
+  nav button.active { background:rgba(255,255,255,.12); color:var(--badge); opacity:1; }
+  nav .badge { background:var(--badge); color:#000; top:1px; min-width:16px; height:16px; line-height:16px; font-size:11px; }
+  /* podcast cover grid */
+  #list.grid { display:grid; grid-template-columns:repeat(3,1fr); gap:10px; background:none; border-radius:0; overflow:visible; }
+  .tile { position:relative; aspect-ratio:1; border-radius:10px; background-size:cover; background-position:center; cursor:pointer;
+    display:flex; align-items:flex-end; padding:8px; font-size:13px; font-weight:600; color:#fff; box-shadow:0 2px 10px rgba(0,0,0,.4); }
+  .tile:active { transform:scale(.97); }
+  .tile .nb { position:absolute; top:-7px; right:-7px; min-width:28px; height:28px; border-radius:14px; background:var(--badge);
+    color:#000; font-size:15px; font-weight:700; display:flex; align-items:center; justify-content:center; padding:0 7px;
+    border:3px solid var(--bg); }
+  .qb { position:absolute; top:-4px; right:-4px; min-width:16px; height:16px; border-radius:8px; background:var(--badge); color:#000; font-size:10px; font-weight:700; line-height:16px; padding:0 4px; }
+  .tile.add { background:rgba(118,118,128,.18); align-items:center; justify-content:center; color:var(--text); font-size:40px; font-weight:300; box-shadow:none; }
+  /* ---------- Apple HIG polish ---------- */
+  :root { --badge:var(--accent); }
+  .topbar .round, .topbar .tb { position:relative; }
+  .topbar .round::after, .topbar .tb::after { content:""; position:absolute; inset:-4px; }   /* 44pt touch target */
+  .row .ic { width:44px; height:44px; }
+  #mini { height:58px; border-radius:29px; }
+  #mini button { width:44px; height:44px; }
+  #mini #miniPlay { width:44px; height:44px; }
+  nav button { min-height:48px; }
+  nav button.active { color:var(--accent); }
+  nav .badge, .qb { background:var(--danger) !important; color:#fff !important; }
+  .tile .nb { background:var(--danger); color:#fff; border:none; top:-6px; right:-6px; min-width:26px; height:26px; font-size:14px;
+    box-shadow:0 0 0 3px rgba(10,10,14,.9), 0 4px 10px rgba(0,0,0,.4); animation:pop .35s cubic-bezier(.2,.9,.3,1.4); }
+  @keyframes pop { from { transform:scale(.4); opacity:0; } }
+  .row .dot { background:var(--danger) !important; }
+  /* Smooth screen changes */
+  @keyframes viewIn { from { opacity:0; transform:translateY(10px); } }
+  .viewIn #list, .viewIn #empty, .viewIn h1 { animation:viewIn .28s cubic-bezier(.2,.8,.2,1); }
+  .tile, .row, nav button, .round, #mini { transition:transform .18s cubic-bezier(.2,.8,.2,1), background-color .18s; }
+  .tile:active { transform:scale(.95); }
+  .row:active { transform:scale(.985); }
+  .round:active, nav button:active { transform:scale(.92); }
+  #main { scroll-behavior:auto; }
+  /* Pull to refresh */
+  /* Swipe right to mark as played */
+  .row.ep { touch-action:pan-y; }
+  .row .swipeAct { position:absolute; top:0; bottom:0; right:100%; width:100vw; display:flex; align-items:center; justify-content:flex-end;
+    gap:8px; padding-right:20px; background:#30b158; color:#fff; font-size:15px; font-weight:600; pointer-events:none; }
+  .row .swipeAct.undo { background:#636366; }
+  .row .swipeAct svg { transition:transform .15s; }
+  .row .swipeAct.go svg { transform:scale(1.25); }
+  /* Select several episodes */
+  .check { width:24px; height:24px; border-radius:50%; flex:none; margin-top:2px; border:2px solid rgba(235,235,245,.35); transition:background-color .15s, border-color .15s; }
+  .check.on { background:var(--accent); border-color:var(--accent);
+    background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='m6.5 12.5 3.5 3.5 7.5-8' fill='none' stroke='%23fff' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+    background-size:18px; background-position:center; background-repeat:no-repeat; }
+  .row.selrow .txt { opacity:.95; }
+  body.selmode #bottom { opacity:0; transform:translateY(30px); pointer-events:none; }
+  #selbar { position:fixed; left:10px; right:10px; bottom:calc(env(safe-area-inset-bottom) + 8px); z-index:6; border-radius:28px; padding:10px 12px 12px;
+    background:linear-gradient(180deg, rgba(255,255,255,.14), rgba(255,255,255,.05)), rgba(40,40,46,.7);
+    -webkit-backdrop-filter:blur(40px) saturate(190%); backdrop-filter:blur(40px) saturate(190%);
+    border:.5px solid rgba(255,255,255,.22); box-shadow:inset 0 1px 0 rgba(255,255,255,.3), 0 12px 40px rgba(0,0,0,.45);
+    transform:translateY(140%); visibility:hidden; transition:transform .38s cubic-bezier(.32,.72,0,1), visibility 0s .38s; }
+  body.selmode #selbar { transform:none; visibility:visible; transition:transform .38s cubic-bezier(.32,.72,0,1), visibility 0s; }
+  #selbar .top { display:flex; align-items:center; justify-content:space-between; min-height:44px; }
+  #selbar .top button { color:var(--accent); font-size:17px; min-height:44px; padding:0 6px; }
+  #selbar .top .done { font-weight:600; }
+  #selbar .top b { font-size:15px; color:rgba(235,235,245,.8); font-weight:600; }
+  #selbar .acts { display:flex; gap:8px; margin-top:4px; }
+  #selbar .acts button { flex:1; min-height:44px; border-radius:22px; background:rgba(255,255,255,.12); color:#fff; font-size:15px; font-weight:500; }
+  #selbar .acts button:active { background:rgba(255,255,255,.22); }
+  #selbar .acts button:disabled { opacity:.35; }
+  /* ---- v33: smoother ---- */
+  .row { content-visibility:auto; contain-intrinsic-size:auto 60px; }
+  .row.ep { content-visibility:visible; }   /* episode rows show swipe buttons outside their box */
+  .row:active { transform:none; }
+  .row { transition:background-color .15s; }
+  #np { will-change:transform; }
+  #np .bgc.img { inset:auto; left:50%; top:50%; width:64px; height:128px; margin:-64px 0 0 -32px;
+    filter:blur(5px) saturate(1.6) brightness(.8); transform:scale(15); }   /* blur a tiny copy and scale it up: same look, far less work */
+  #bottom, nav, #mini, #selbar { will-change:transform; }   /* keep the glass bars on their own layer */
+  .row .swipeAct.del { left:100%; right:auto; justify-content:flex-start; padding:0 0 0 20px; background:#ff3b30; }
+  /* ---- v33: clearer Liquid Glass ---- */
+  :root { --glass:rgba(60,58,72,.28); --glassLine:rgba(255,255,255,.22); --cell:rgba(60,58,72,.34); }
+  #mini, nav { background:linear-gradient(180deg, rgba(255,255,255,.12), rgba(255,255,255,.03)), var(--glass) !important;
+    -webkit-backdrop-filter:blur(22px) saturate(200%) brightness(1.1) !important; backdrop-filter:blur(22px) saturate(200%) brightness(1.1) !important;
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.28), inset 0 -1px 0 rgba(255,255,255,.06), 0 10px 30px rgba(0,0,0,.35) !important; }
+  .topbar .round, .topbar .tb { background:linear-gradient(180deg, rgba(255,255,255,.14), rgba(255,255,255,.04)), var(--glass);
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.3), 0 4px 14px rgba(0,0,0,.3); }
+  .group:not(.grid) { border:.5px solid rgba(255,255,255,.08); box-shadow:inset 0 1px 0 rgba(255,255,255,.06); }
+  #sheet .grp, #dlg .box, #selbar { background:linear-gradient(180deg, rgba(255,255,255,.14), rgba(255,255,255,.04)), rgba(50,48,60,.45) !important; }
+  .search input { background:rgba(255,255,255,.1); border:.5px solid rgba(255,255,255,.1); }
+  /* Reorder podcast covers */
+  .tile.lift { z-index:3; box-shadow:0 18px 40px rgba(0,0,0,.6); transition:none !important; opacity:.95; }
+  .tile.moving { transition:transform .22s cubic-bezier(.2,.8,.2,1); }
+  #list.grid.reorder .tile:not(.lift) { opacity:.75; }
+  /* ---- v34: iOS 26/27 style pop-up menus ---- */
+  #sheet.menu { display:block; padding:0; background:rgba(0,0,0,.08); transition:opacity .18s; }
+  #sheet.menu .mn { position:absolute; max-height:70dvh; overflow-y:auto; -webkit-overflow-scrolling:touch; border-radius:26px; padding:6px;
+    background:linear-gradient(160deg, rgba(255,255,255,.16), rgba(255,255,255,.04) 40%, rgba(255,255,255,.07)), rgba(38,36,46,.44);
+    -webkit-backdrop-filter:blur(26px) saturate(210%) brightness(1.12); backdrop-filter:blur(26px) saturate(210%) brightness(1.12);
+    border:.5px solid rgba(255,255,255,.28);
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.4), inset 0 -1px 0 rgba(255,255,255,.08), 0 20px 50px rgba(0,0,0,.45);
+    opacity:0; transform:scale(.6); transition:transform .38s cubic-bezier(.3,1.15,.4,1), opacity .2s ease-out; }
+  #sheet.menu.open .mn { opacity:1; transform:none; }
+  #sheet.menu .title { padding:9px 14px 7px; font-size:13px; font-weight:500; color:rgba(235,235,245,.6); border:none; text-align:left;
+    white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  #sheet.menu .mi { display:flex; align-items:center; gap:10px; width:100%; min-height:46px; padding:0 14px; border-radius:20px;
+    font-size:17px; color:#fff; text-align:left; }
+  #sheet.menu .mi:active { background:rgba(255,255,255,.14); }
+  #sheet.menu .mi .lb { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  #sheet.menu .mi .mic { flex:none; opacity:.95; }
+  #sheet.menu .mi .ck { width:18px; flex:none; display:flex; color:#fff; }
+  #sheet.menu .mi.danger { color:#ff453a; }
+  #sheet.menu .mi.img { height:60px; padding:0 10px; gap:12px; }
+  #sheet.menu .mi.img img, #sheet.menu .mi.img .ph { width:42px; height:42px; border-radius:10px; object-fit:cover; flex:none; background:rgba(255,255,255,.1); }
+  #sheet.menu .mi.img span { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:16px; }
+  #sheet.menu .mi.img b { font-weight:500; display:block; overflow:hidden; text-overflow:ellipsis; }
+  #sheet.menu .mi.img small { display:block; color:rgba(235,235,245,.6); font-size:13px; }
+  #sheet.menu .mi + .mi.danger { margin-top:6px; position:relative; }
+  #sheet.menu .mi + .mi.danger::before { content:""; position:absolute; left:14px; right:14px; top:-4px; height:.5px; background:rgba(255,255,255,.14); }
+  /* more see-through alert boxes */
+  #dlg { background:rgba(0,0,0,.18); }
+  #dlg .box { background:linear-gradient(160deg, rgba(255,255,255,.16), rgba(255,255,255,.04) 40%, rgba(255,255,255,.07)), rgba(38,36,46,.38) !important;
+    -webkit-backdrop-filter:blur(26px) saturate(210%) brightness(1.12); backdrop-filter:blur(26px) saturate(210%) brightness(1.12);
+    border-color:rgba(255,255,255,.28); }
+  #dlg .btns .cancel { background:rgba(255,255,255,.14); }
+  /* gliding glass pill in the tab bar */
+  nav { position:relative; }
+  nav .pill { position:absolute; left:0; top:4px; bottom:4px; border-radius:26px; pointer-events:none;
+    background:linear-gradient(180deg, rgba(255,255,255,.2), rgba(255,255,255,.08));
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.35), 0 2px 10px rgba(0,0,0,.25);
+    transition:transform .38s cubic-bezier(.3,1.1,.4,1); will-change:transform; }
+  nav button { position:relative; z-index:1; transition:color .25s, transform .18s; }
+  nav button.active { background:none !important; }
+  /* ---- v35: more see-through ---- */
+  :root { --cell:rgba(70,66,84,.2); --glass:rgba(60,58,72,.2); }
+  .group:not(.grid) { -webkit-backdrop-filter:blur(14px) saturate(160%); backdrop-filter:blur(14px) saturate(160%); border-color:rgba(255,255,255,.1); }
+  #sheet.menu .mn { background:linear-gradient(160deg, rgba(255,255,255,.16), rgba(255,255,255,.03) 40%, rgba(255,255,255,.06)), rgba(38,36,46,.3) !important; }
+  #dlg .box, #selbar { background:linear-gradient(160deg, rgba(255,255,255,.16), rgba(255,255,255,.03) 40%, rgba(255,255,255,.06)), rgba(38,36,46,.3) !important; }
+  .row .sub, .row .artist { color:rgba(235,235,245,.62); }
+  #ptr { position:fixed; left:50%; top:calc(env(safe-area-inset-top) + 14px); z-index:4; width:34px; height:34px; margin-left:-17px;
+    border-radius:50%; display:flex; align-items:center; justify-content:center; opacity:0; pointer-events:none; color:rgba(235,235,245,.8);
+    background:rgba(255,255,255,.12); -webkit-backdrop-filter:blur(20px); backdrop-filter:blur(20px); border:.5px solid rgba(255,255,255,.2); }
+  #ptr.ready { color:#fff; background:rgba(255,255,255,.22); }
+  #ptr.spin svg { animation:spin .8s linear infinite; }
+
+  .row.playing .name, .row.playing .name2 { color:var(--accent); }
+  button:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation:none !important; transition:none !important; }
+  }
+  #np .info button { width:44px; height:44px; }
+  #np .close { min-height:44px; min-width:88px; display:flex; align-items:center; justify-content:center; padding:0; }
+  /* Liquid Glass action sheet */
+  #sheet { background:rgba(0,0,0,.18); padding:0 10px calc(env(safe-area-inset-bottom) + 10px); }
+  #sheet .grp { position:relative; border-radius:28px; overflow:hidden;
+    background:linear-gradient(180deg, rgba(255,255,255,.14), rgba(255,255,255,.05)) , rgba(40,40,46,.62);
+    -webkit-backdrop-filter:blur(40px) saturate(190%) brightness(1.08); backdrop-filter:blur(40px) saturate(190%) brightness(1.08);
+    border:.5px solid rgba(255,255,255,.22);
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.35), inset 0 -1px 0 rgba(255,255,255,.06), 0 18px 50px rgba(0,0,0,.45); }
+  #sheet .grp::before { content:""; position:absolute; inset:0; pointer-events:none; border-radius:inherit;
+    background:radial-gradient(120% 60% at 50% -10%, rgba(255,255,255,.18), transparent 60%); }
+  #sheet .grp + .grp { margin-top:10px; }
+  #sheet .title { color:rgba(235,235,245,.7); border-bottom:.5px solid rgba(255,255,255,.14); position:relative; }
+  #sheet .opt { position:relative; border-bottom:.5px solid rgba(255,255,255,.12); height:56px; font-size:19px; }
+  #sheet .opt:active { background:rgba(255,255,255,.12); }
+  #sheet .opt.bold { color:#fff; }
+  #bottom { transition:opacity .2s, transform .2s; }
+  body:has(#sheet.open:not(.menu)) #bottom, body:has(#dlg.open) #bottom { opacity:0; transform:translateY(20px); pointer-events:none; }
+  #sheet .opt.img { display:flex; align-items:center; gap:12px; text-align:left; padding:0 16px; height:64px; font-size:17px; color:var(--text); }
+  #sheet .opt.img img, #sheet .opt.img .ph { width:44px; height:44px; border-radius:9px; object-fit:cover; flex:none; background:rgba(255,255,255,.1); }
+  #sheet .opt.img span { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  #sheet .opt.img small { display:block; color:var(--dim); font-size:13px; overflow:hidden; text-overflow:ellipsis; }
+  #sheet .grp.scroll { max-height:58dvh; overflow-y:auto; -webkit-overflow-scrolling:touch; }
+  /* v35: Afspil / Bland buttons above song lists */
+  .actbar { display:flex; gap:12px; padding:4px 16px 14px; }
+  .actbar .act { flex:1; height:48px; border-radius:24px; display:flex; align-items:center; justify-content:center; gap:8px;
+    font-size:17px; font-weight:600; color:var(--accent);
+    background:linear-gradient(160deg, rgba(255,255,255,.16), rgba(255,255,255,.03) 45%, rgba(255,255,255,.06)), rgba(60,58,72,.22);
+    -webkit-backdrop-filter:blur(18px) saturate(170%); backdrop-filter:blur(18px) saturate(170%);
+    border:.5px solid rgba(255,255,255,.16); box-shadow:inset 0 1px 0 rgba(255,255,255,.25); transition:transform .15s; }
+  .actbar .act:active { transform:scale(.96); }
+  /* v35: other menus as see-through as the anchored menus */
+  #sheet:not(.menu) .grp { background:linear-gradient(160deg, rgba(255,255,255,.16), rgba(255,255,255,.03) 40%, rgba(255,255,255,.06)), rgba(38,36,46,.3) !important;
+    -webkit-backdrop-filter:blur(26px) saturate(180%); backdrop-filter:blur(26px) saturate(180%); }
+  #sheet:not(.menu) { background:rgba(0,0,0,.1); }
+  /* Liquid Glass alert (replaces Safari's prompt/confirm) */
+  #dlg { position:fixed; inset:0; z-index:40; display:flex; align-items:center; justify-content:center; padding:24px;
+    background:rgba(0,0,0,.32); opacity:0; pointer-events:none; transition:opacity .2s; }
+  #dlg.open { opacity:1; pointer-events:auto; }
+  #dlg .box { position:relative; width:100%; max-width:300px; border-radius:30px; overflow:hidden; text-align:center;
+    background:linear-gradient(180deg, rgba(255,255,255,.16), rgba(255,255,255,.05)), rgba(40,40,46,.7);
+    -webkit-backdrop-filter:blur(40px) saturate(190%) brightness(1.08); backdrop-filter:blur(40px) saturate(190%) brightness(1.08);
+    border:.5px solid rgba(255,255,255,.22);
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.35), 0 18px 50px rgba(0,0,0,.5);
+    transform:scale(1.08); transition:transform .25s cubic-bezier(.2,.9,.3,1.2); }
+  #dlg.open .box { transform:none; }
+  #dlg .box::before { content:""; position:absolute; inset:0; pointer-events:none; border-radius:inherit;
+    background:radial-gradient(120% 60% at 50% -10%, rgba(255,255,255,.18), transparent 60%); }
+  #dlg .in { position:relative; padding:22px 18px 18px; }
+  #dlg h3 { margin:0; font-size:17px; font-weight:600; }
+  #dlg p { margin:6px 0 0; font-size:13px; line-height:1.35; color:rgba(235,235,245,.75); }
+  #dlg input { display:block; width:100%; margin-top:14px; height:40px; border-radius:12px; border:.5px solid rgba(255,255,255,.18);
+    background:rgba(0,0,0,.28); color:#fff; font:inherit; font-size:16px; padding:0 12px; outline:none; -webkit-appearance:none; -webkit-user-select:text; user-select:text; }
+  #dlg input:focus { border-color:var(--accent); }
+  #dlg .btns { position:relative; display:flex; gap:8px; padding:0 14px 14px; }
+  #dlg .btns button { flex:1; height:48px; border-radius:24px; font-size:17px; background:rgba(255,255,255,.12); color:#fff; }
+  #dlg .btns button:active { background:rgba(255,255,255,.22); }
+  #dlg .btns .ok { background:var(--accent); font-weight:600; }
+  #dlg .btns .ok.danger { background:var(--danger); }
+  #dlg .btns .ok:disabled { opacity:.4; }
+  /* ---- v35: clear Liquid Glass (iOS 26/27 "klar" look): light blur, almost no tint, bright edges ---- */
+  :root { --glass:rgba(255,255,255,.05); --cell:rgba(255,255,255,.035); --glassLine:rgba(255,255,255,.28); }
+  #sheet.menu .mn, #sheet:not(.menu) .grp, #dlg .box, #selbar, #mini, nav, .actbar .act, .topbar .round, .topbar .tb {
+    background:linear-gradient(150deg, rgba(255,255,255,.11), rgba(255,255,255,.01) 35%, rgba(255,255,255,0) 65%, rgba(255,255,255,.05)), rgba(20,18,28,.05) !important;
+    -webkit-backdrop-filter:blur(2.5px) saturate(180%) brightness(1.04) !important; backdrop-filter:blur(2.5px) saturate(180%) brightness(1.04) !important;
+    border:.5px solid rgba(255,255,255,.3) !important;
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.45), inset 0 -1px 0 rgba(255,255,255,.12), inset 1px 0 0 rgba(255,255,255,.12), inset -1px 0 0 rgba(255,255,255,.12), 0 10px 34px rgba(0,0,0,.28) !important; }
+  #sheet .grp::before, #dlg .box::before { opacity:.5; }
+  .group:not(.grid) { background:rgba(255,255,255,.03) !important; -webkit-backdrop-filter:blur(3px) saturate(160%); backdrop-filter:blur(3px) saturate(160%); }
+  #sheet.menu .mi, #sheet .opt, #dlg h3, #dlg p, #mini, nav button { text-shadow:0 1px 3px rgba(0,0,0,.7), 0 0 8px rgba(0,0,0,.35); }
+  #sheet.menu, #sheet:not(.menu), #dlg { background:transparent !important; }
+  /* v36: smoother: no live blur behind the lists and small buttons (blur only on bars and menus) */
+  .group:not(.grid), .actbar .act, .topbar .round, .topbar .tb { -webkit-backdrop-filter:none !important; backdrop-filter:none !important; }
+  .group:not(.grid) { background:rgba(255,255,255,.04) !important; }
+  .actbar .act, .topbar .round, .topbar .tb { background:linear-gradient(150deg, rgba(255,255,255,.16), rgba(255,255,255,.04) 50%, rgba(255,255,255,.08)) !important; }
+  /* v36: bottom bar same look as the menus: a little more frosted so it does not look emptier */
+  #mini, nav { background:linear-gradient(150deg, rgba(255,255,255,.12), rgba(255,255,255,.02) 40%, rgba(255,255,255,.06)), rgba(24,22,32,.28) !important;
+    -webkit-backdrop-filter:blur(8px) saturate(170%) !important; backdrop-filter:blur(8px) saturate(170%) !important; }
+  #sheet.menu .mn, #sheet:not(.menu) .grp, #dlg .box, #selbar { background:linear-gradient(150deg, rgba(255,255,255,.12), rgba(255,255,255,.02) 40%, rgba(255,255,255,.06)), rgba(24,22,32,.28) !important;
+    -webkit-backdrop-filter:blur(8px) saturate(170%) !important; backdrop-filter:blur(8px) saturate(170%) !important; }
+  /* v36: no box behind the song list; small, quiet Afspil/Bland */
+  #list.group:not(.grid) { background:none !important; border:none !important; box-shadow:none !important; }
+  .actbar { gap:10px; padding:2px 0 10px; justify-content:flex-end; }
+  .actbar .act { flex:0 0 auto; height:34px; padding:0 16px; border-radius:17px; font-size:15px; font-weight:600; gap:6px;
+    color:rgba(255,255,255,.9); background:rgba(255,255,255,.08) !important; border:.5px solid rgba(255,255,255,.12) !important; box-shadow:none !important; }
+  .actbar .act svg { width:15px; height:15px; }
+  .heardck { width:16px; height:16px; flex:none; margin-top:3px; margin-left:-4px; border-radius:50%; display:flex; align-items:center; justify-content:center;
+    color:#30d158; background:rgba(48,209,88,.16); }
+  .row .swipeAct.next { background:#0a84ff; }
+  /* v53: a box with a text field floats in the middle of the part of the screen the keyboard leaves free */
+  #dlg.top { align-items:center; padding:16px 24px; bottom:auto; transition:top .25s cubic-bezier(.32,.72,0,1), height .25s cubic-bezier(.32,.72,0,1); }
+  #dlg.top .box { box-shadow:0 24px 60px rgba(0,0,0,.55), inset 0 1px 0 rgba(255,255,255,.3) !important; }
+  /* v53: text box lines up with the search field and list (same 16px edges), input and buttons as round pills like the rest */
+  #dlg.top { padding:16px 16px 12px; align-items:flex-end; background:rgba(0,0,0,.32) !important; }   /* sits just above the keyboard */
+  #dlg.top .box { max-width:none; border-radius:28px; }
+  #dlg.top .in { padding:20px 16px 16px; }
+  #dlg.top input { height:44px; border-radius:22px; padding:0 16px; }
+  #dlg.top .btns { padding:0 16px 16px; gap:10px; }
+  #dlg.top .btns button { height:44px; border-radius:22px; }
+  .art.big { width:64px; height:64px; border-radius:10px; }
+  .art.mosaic { display:grid; grid-template-columns:1fr 1fr; grid-template-rows:1fr 1fr; gap:1px; overflow:hidden; background:rgba(255,255,255,.08); }
+  .art.mosaic i { display:block; width:100%; height:100%; min-width:0; min-height:0; background-size:cover !important; background-position:center !important; background-repeat:no-repeat; }
+  .row:has(.art.big) { min-height:80px; }
+  /* v40: queues */
+  .row .swipeAct.del.q { background:#5e5ce6; } .row .swipeAct.del.unq { background:#636366; }
+  .handle { width:44px; height:44px; flex:none; display:flex; align-items:center; justify-content:center; color:rgba(235,235,245,.45); touch-action:none; margin-right:2px; }
+  .row.dragging { z-index:5; background:rgba(60,58,72,.85); border-radius:12px; box-shadow:0 10px 30px rgba(0,0,0,.45); transition:none !important; }
+  #np .npq { display:flex; justify-content:center; padding:4px 0 calc(env(safe-area-inset-bottom) + 6px); }
+  #np .npq button { width:48px; height:44px; display:flex; align-items:center; justify-content:center; color:rgba(255,255,255,.75); }
+  #qv { position:fixed; inset:0; z-index:25; display:flex; flex-direction:column; padding-top:env(safe-area-inset-top);
+    background:linear-gradient(150deg, rgba(255,255,255,.1), rgba(255,255,255,0) 50%), rgba(18,16,24,.55);
+    -webkit-backdrop-filter:blur(24px) saturate(170%); backdrop-filter:blur(24px) saturate(170%);
+    transform:translateY(100%); visibility:hidden; transition:transform .45s cubic-bezier(.32,.72,0,1), visibility 0s .45s; }
+  #qv.open { transform:none; visibility:visible; transition:transform .45s cubic-bezier(.32,.72,0,1), visibility 0s; }
+  #qv .qhead { display:flex; align-items:center; justify-content:space-between; padding:14px 16px 10px; font-size:20px; }
+  #qv .qhead button { font-size:17px; font-weight:600; color:var(--accent); min-height:44px; padding:0 4px; }
+  #qv .qlist { flex:1; overflow-y:auto; -webkit-overflow-scrolling:touch; padding:0 8px calc(env(safe-area-inset-bottom) + 20px); }
+  #qv .row { content-visibility:visible; }
+  .qempty { padding:24px 16px; color:rgba(235,235,245,.6); text-align:center; font-size:15px; }
+  /* v41: Video */
+    background:rgba(255,255,255,.08); border:.5px solid rgba(255,255,255,.14); color:#fff; white-space:nowrap; }
+  nav button { font-size:9.5px !important; }
+  .row .prog { height:4px; border-radius:2px; background:rgba(255,255,255,.14); margin-top:7px; max-width:160px; overflow:hidden; }
+  .row .prog i { display:block; width:100%; height:100%; background:var(--accent); border-radius:2px; transform-origin:0 50%; transform:scaleX(0); transition:transform 1s linear; }
+  #mini { position:relative; overflow:hidden; }
+  #mini .tw::after { content:""; display:block; height:2px; margin-top:4px; border-radius:1px; pointer-events:none; max-width:120px;
+    background:linear-gradient(90deg, rgba(255,255,255,.7) var(--p, 0%), rgba(255,255,255,.15) var(--p, 0%)); }
+  #mini .tw { flex:1; min-width:0; display:flex; flex-direction:column; justify-content:center; }
+  #mini .tw .t { flex:none; }
+  #mini .tm { font-size:12px; color:rgba(235,235,245,.65); font-variant-numeric:tabular-nums; margin-top:1px; }
+  #mini .tm:empty { display:none; }
+  #np .npq { display:grid !important; grid-template-columns:1fr 48px 1fr; gap:24px; align-items:center; justify-items:center; width:100%; max-width:334px; margin:0 auto; }
+  #np .npq #npRate { justify-self:end; } #np .npq #npSleep { justify-self:start; }
+  #np .npq .txtb { width:76px; min-width:76px; height:36px; padding:0 10px; border-radius:18px; font-size:15px; font-weight:700; color:rgba(255,255,255,.8); background:rgba(255,255,255,.12); display:flex; align-items:center; justify-content:center; gap:5px; }
+  #np .npq #npSleep.on { background:rgba(255,255,255,.9); color:#000; }
+  #np .npq #sleepLeft:empty { display:none; } #sleepLeft { font-size:13px; white-space:nowrap; }
+  #dlg p { white-space:pre-line; }
+  /* v43: more room around the cover in the player at the bottom, so it does not touch the rounded edge */
+  #mini { height:68px; border-radius:34px; padding-left:14px; gap:12px; }
+  #mini .art { width:44px; height:44px; border-radius:11px; }
+  #main { padding-bottom:calc(env(safe-area-inset-bottom) + 172px); }
+  .sechd { font-size:13px; font-weight:600; letter-spacing:.02em; text-transform:uppercase; color:rgba(235,235,245,.6); padding:14px 20px 4px; }   /* v44 */
+  #podx:empty { display:none; }
+  #list .sechd { padding-left:4px; }
+  /* v48: folded section with played episodes */
+  .playedTgl { position:relative; display:flex; align-items:center; justify-content:center; gap:4px; margin:12px auto 4px; height:28px; padding:0 12px; border-radius:14px;
+    font-size:13px; font-weight:600; color:rgba(235,235,245,.6); background:rgba(255,255,255,.07); border:.5px solid rgba(255,255,255,.12); }
+  .playedTgl::after { content:""; position:absolute; inset:-8px -4px; }   /* bigger invisible touch area (44px) */
+  .playedTgl svg { width:11px; height:11px; }
+  .playedTgl svg { transition:transform .3s cubic-bezier(.32,.72,0,1); }
+  .playedTgl.open svg { transform:rotate(180deg); }
+  .playedTgl:active { transform:scale(.96); }
+  .ghost { pointer-events:none; overflow:hidden !important; z-index:1; }
+  /* v48: podcast page like a real podcast app: big cover, round buttons, episodes as small floating bars */
+  .podhead { display:flex; flex-direction:column; align-items:center; text-align:center; padding:2px 20px 4px; }
+  .podhead .pcover { width:156px; height:156px; border-radius:30px; box-shadow:0 14px 40px rgba(0,0,0,.5), 0 0 0 .5px rgba(255,255,255,.12) inset; flex:none; }
+  .podhead h2 { margin:16px 0 0; font-size:24px; font-weight:700; line-height:1.2; letter-spacing:-.01em; }
+  .podhead .psub { margin-top:5px; font-size:14px; color:rgba(235,235,245,.6); }
+  .podhead .pacts { display:flex; gap:14px; justify-content:center; margin-top:16px; }
+  .podhead .pbtn { width:48px; height:48px; border-radius:50%; display:flex; align-items:center; justify-content:center; color:#fff;
+    background:rgba(255,255,255,.1); border:.5px solid rgba(255,255,255,.18); box-shadow:inset 0 1px 0 rgba(255,255,255,.2); transition:transform .15s; }
+  .podhead .pbtn.main { background:#fff; color:#111; }
+  .podhead .pbtn.main svg { transform:translateX(1px); }
+  .podhead .pbtn:active { transform:scale(.92); }
+  .podhead .psearch { align-self:stretch; display:flex; align-items:center; gap:8px; margin-top:18px; height:40px; padding:0 14px; border-radius:20px;
+    background:rgba(255,255,255,.08); color:rgba(235,235,245,.5); }
+  .podhead .psearch input { flex:1; min-width:0; height:100%; border:none; outline:none; background:none; color:#fff; font:inherit; font-size:16px; -webkit-appearance:none; }
+  .podhead .psearch input::-webkit-search-cancel-button { -webkit-appearance:none; }
+  #list.bars { margin:10px 18px 0; overflow:hidden; }
+  #list.bars .row.ep { margin:0 0 6px; padding:7px 2px 7px 18px; min-height:0; border-radius:24px; align-items:center;
+    background:rgba(255,255,255,.06); border:.5px solid rgba(255,255,255,.1); box-shadow:inset 0 1px 0 rgba(255,255,255,.06); }
+  #list.bars .row.ep .body { border:none; padding:0; align-items:center; }
+  #list.bars .row.ep > .dot, #list.bars .row.ep > .heardck { position:absolute; left:8px; top:12px; margin:0; }
+  #list.bars .row.ep > .dot { width:6px; height:6px; }
+  #list.bars .row.ep > .heardck { width:12px; height:12px; left:4px; top:12px; }
+  #list.bars .row.ep > .heardck svg { width:9px; height:9px; }
+  #list.bars .etop { font-size:10.5px; font-weight:600; letter-spacing:.04em; text-transform:uppercase; color:rgba(235,235,245,.45); margin-bottom:1px; }
+  #list.bars .name2 { font-size:14.5px; font-weight:600; line-height:1.22; -webkit-line-clamp:1; }
+  #list.bars .artist { font-size:12px; margin-top:1px; }
+  #list.bars .prog { margin-top:5px; height:3px; }
+  #list.bars .artist:empty { display:none; }
+  #list.bars .dlok { color:#30d158; font-weight:600; margin-right:6px; }
+  #list.bars .eplay { width:34px; height:34px; flex:none; border-radius:50%; margin-left:6px; color:var(--accent); border:2px solid var(--accent); }
+  #list.bars .eplay svg.pl { transform:translateX(1px); }
+  #list.bars .eplay svg.pa, #list.bars .row.playing:not(.paused) .eplay svg.pl { display:none; }
+  #list.bars .row.playing:not(.paused) .eplay svg.pa { display:block; }
+  #list.bars .row.playing .eplay { background:var(--accent); color:#fff; }
+  #list.bars .row.ep .ic:not(.eplay) { width:34px; }
+  #list.bars .row .swipeAct { border-radius:24px; right:calc(100% + 2px); }
+  #list.bars .row .swipeAct.del { left:calc(100% + 2px); right:auto; }
+  #list.bars .row.selrow > .check { margin:0 4px 0 0; align-self:center; }
+  #list.bars .row.ep.heard { background:rgba(255,255,255,.035); }
+  /* v48: music in the same style: songs and playlists as small floating bars */
+  #list.sbars { margin:6px 18px 0; overflow:hidden; }
+  #list.sbars > .row { margin:0 0 6px; padding:6px 2px 6px 6px; min-height:0; gap:10px; border-radius:26px; contain-intrinsic-size:auto 58px;
+    background:rgba(255,255,255,.06); border:.5px solid rgba(255,255,255,.1); }
+  #list.sbars > .row .body { border:none; padding:0; }
+  #list.sbars > .row .art { width:44px; height:44px; border-radius:20px; }
+  #list.sbars > .row .art.big { width:56px; height:56px; border-radius:22px; }
+  #list.sbars > .row:has(.art.big) { min-height:0; padding-right:10px; }
+  #list.sbars > .row .name { font-size:15px; font-weight:600; }
+  #list.sbars > .row .artist, #list.sbars > .row .sub { font-size:12.5px; }
+  #list.sbars > .row .ic { width:36px; }
+  #list.sbars > .row.playing { background:rgba(255,255,255,.1); border-color:rgba(255,255,255,.18); }
+  #list.sbars > .row .swipeAct { border-radius:26px; right:calc(100% + 2px); }
+  #list.sbars > .actbar { padding:2px 0 10px; }
+  .podhead .pcover.art { width:156px; height:156px; border-radius:30px; }
+  /* v44: modern player buttons – white round play button, soft rounded arrows */
+  #np .ctrl .main { width:66px; height:66px; border-radius:50%; background:#fff; color:#111; box-shadow:0 10px 30px rgba(0,0,0,.35), inset 0 -2px 0 rgba(0,0,0,.06); transition:transform .15s; }
+  #np .ctrl .main svg { display:block; margin:0; } #np.paused .ctrl .main svg { transform:translateX(-1.5px); }
+  #np .ctrl #prev, #np .ctrl #next { width:64px; height:64px; border-radius:50%; color:#fff; }
+  #np .ctrl #prev:active, #np .ctrl #next:active { background:rgba(255,255,255,.14); }
+  #setBtn.errdot, nav button.errdot { position:relative; }
+  #setBtn.errdot::after, nav button.errdot::after { content:''; position:absolute; top:2px; right:2px; width:10px; height:10px; border-radius:50%; background:#ff3b30; box-shadow:0 0 0 2px rgba(0,0,0,.35); }
+  nav button.errdot::after { top:6px; right:calc(50% - 20px); }
+  #np .npq.song { grid-template-columns:1fr 1fr; gap:20px; } #np .npq.song #npRate { display:none; } #np .npq.song #npQueue { justify-self:end; width:76px; height:36px; border-radius:18px; background:rgba(255,255,255,.12); } #np .npq.song #npSleep { justify-self:start; }   /* v44: centred pair for songs */
+  /* v54: queue/sleep pills sit at the bottom of the player; shuffle/repeat turn blue when on instead of a grey square */
+  #np .npq { margin-top:auto; padding-top:18px; padding-bottom:calc(env(safe-area-inset-bottom) + 18px) !important; }
+  .ctrl .small.on { background:none !important; opacity:1; color:var(--accent); }
+  /* v54: play and skip buttons in clear Liquid Glass like the rest of the app */
+  #np .ctrl .main, #np .ctrl #prev, #np .ctrl #next { position:relative; color:#fff;
+    background:linear-gradient(150deg, rgba(255,255,255,.26), rgba(255,255,255,.06) 45%, rgba(255,255,255,.12)) !important;
+    border:.5px solid rgba(255,255,255,.38); -webkit-backdrop-filter:blur(8px); backdrop-filter:blur(8px);
+    box-shadow:0 10px 28px rgba(0,0,0,.28), inset 0 1px 0 rgba(255,255,255,.45), inset 0 -1px 0 rgba(255,255,255,.08) !important; }
+  #np .ctrl .main { width:64px; height:64px; padding:0; }
+  #np .ctrl #prev, #np .ctrl #next { width:50px; height:50px; padding:0; }
+  #np .ctrl #prev svg, #np .ctrl #next svg { width:26px; height:26px; display:block; margin:0; }
+  #np .ctrl #prev svg { transform:translateX(-1px); } #np .ctrl #next svg { transform:translateX(1px); }
+  #np .ctrl .main svg, #np .ctrl #prev svg, #np .ctrl #next svg { filter:drop-shadow(0 1px 2px rgba(0,0,0,.35)); }
+  #np .ctrl .main:active, #np .ctrl #prev:active, #np .ctrl #next:active { transform:scale(.92); background:rgba(255,255,255,.28) !important; }
+  /* v55: mini player buttons in the same clear glass as the big player (no backdrop-filter: the bar is already glass) */
+  #mini #miniPlay, #mini #miniPrev, #mini #miniNext { border-radius:50%; color:#fff; padding:0;
+    background:linear-gradient(150deg, rgba(255,255,255,.26), rgba(255,255,255,.06) 45%, rgba(255,255,255,.12)) !important;
+    border:.5px solid rgba(255,255,255,.38); box-shadow:0 6px 16px rgba(0,0,0,.25), inset 0 1px 0 rgba(255,255,255,.45) !important; }
+  #mini #miniPlay { width:46px; height:46px; }
+  #mini #miniPrev, #mini #miniNext { width:38px; height:38px; }
+  #mini #miniPlay svg { width:18px; height:18px; display:block; } #mini #miniPrev svg, #mini #miniNext svg { width:17px; height:17px; display:block; }
+  #mini #miniPlay svg, #mini #miniPrev svg, #mini #miniNext svg { filter:drop-shadow(0 1px 2px rgba(0,0,0,.35)); }
+  #mini { padding-right:12px; gap:10px; }
+  #mini #miniPlay:active, #mini #miniPrev:active, #mini #miniNext:active { transform:scale(.9); }
+  /* v55: one glass look for every round/pill control (D: a new look must run through the whole app) */
+  .podhead .pbtn, .podhead .pbtn.main, #np .npq .txtb, #np .npq #npQueue, #np .info #npFav, #list.bars .eplay {
+    color:#fff; background:linear-gradient(150deg, rgba(255,255,255,.24), rgba(255,255,255,.05) 45%, rgba(255,255,255,.11)) !important;
+    border:.5px solid rgba(255,255,255,.36) !important; box-shadow:0 6px 16px rgba(0,0,0,.22), inset 0 1px 0 rgba(255,255,255,.42) !important; }
+  .podhead .pbtn svg, #list.bars .eplay svg { filter:drop-shadow(0 1px 2px rgba(0,0,0,.35)); }
+  #np .info #npFav.fav { color:var(--star); }
+  #np .npq #npSleep.on { color:var(--accent); }
+  #list.bars .row.playing .eplay { color:var(--accent); border-color:rgba(10,132,255,.7) !important; }
+  #np .npq:not(.song) #npQueue { width:44px; height:44px; border-radius:50%; }
+</style>
+</head>
+<body>
+<div id="main">
+  <div class="topbar">
+    <button id="back" class="tb hidden"><svg width="12" height="20" viewBox="0 0 12 20"><path d="M10 2 2 10l8 8" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg><span id="backLabel" hidden>Playlister</span></button>
+    <h1 id="title">Alle sange</h1>
+    <div class="right">
+      <button id="plMenu" class="round hidden" aria-label="Mere"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg></button>
+      <button id="sortBtn" class="round" aria-label="Sortér"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4v16M3.5 16.5 7 20l3.5-3.5M17 20V4M13.5 7.5 17 4l3.5 3.5"/></svg></button>
+      <button id="setBtn" class="round" aria-label="Indstillinger"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
+      <button id="syncBtn" class="round" aria-label="Synkronisér"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a8 8 0 0 1-14.3 4.9M4 12A8 8 0 0 1 18.3 7.1"/><path d="M18.5 3v4.4h-4.4M5.5 21v-4.4h4.4"/></svg></button>
+      <button id="addBtn" class="round" aria-label="Tilføj"><svg width="16" height="16" viewBox="0 0 16 16"><path d="M8 1v14M1 8h14" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg></button>
+    </div>
+  </div>
+  <div class="search" id="searchWrap">
+    <svg width="16" height="16" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="7" fill="none" stroke="currentColor" stroke-width="2.4"/><path d="m16 16 5.5 5.5" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>
+    <input id="search" type="search" placeholder="Søg" autocomplete="off">
+  </div>
+  <div id="status"></div>
+  <div id="podx"></div>
+  <div class="group" id="list"></div>
+  <div id="empty"></div>
+</div>
+<input id="file" type="file" accept="audio/*,.mp3,.m4a,.aac,.wav,.flac" multiple hidden>
+<input id="folder" type="file" webkitdirectory multiple hidden>
+
+<div id="bottom">
+  <div id="mini" class="hidden">
+    <div class="art" id="miniArt"></div>
+    <div class="tw"><div class="t" id="miniTitle"></div><div class="tm" id="miniTime"></div></div>
+    <button id="miniPrev" aria-label="Tilbage"></button>
+    <button id="miniPlay" aria-label="Afspil"></button>
+    <button id="miniNext" aria-label="Næste"></button>
+  </div>
+  <nav><span class="pill" aria-hidden="true"></span>
+    <button data-tab="all" class="active"><svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor"><path d="M9 18.5a3 3 0 1 1-2-2.83V5.5l12-2.5v12.5a3 3 0 1 1-2-2.83V6.6l-8 1.67z"/></svg>Alle sange</button>
+    <button data-tab="fav"><svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2.8l2.8 5.8 6.3.9-4.6 4.4 1.1 6.3L12 17.2l-5.6 3 1.1-6.3L2.9 9.5l6.3-.9z"/></svg>Favoritter</button>
+    <button data-tab="pl"><svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor"><rect x="3" y="5" width="12" height="2.2" rx="1.1"/><rect x="3" y="10" width="12" height="2.2" rx="1.1"/><rect x="3" y="15" width="8" height="2.2" rx="1.1"/><path d="M17 8.5l5-1.3v8.3a2.6 2.6 0 1 1-1.8-2.5V9.6l-1.4.4v7.3a2.6 2.6 0 1 1-1.8-2.5z"/></svg>Playlister</button>
+  </nav>
+</div>
+
+<div id="np" class="paused">
+  <div class="bgc" id="npBg"></div>
+  <button class="close" id="npClose" aria-label="Luk"><div class="grab"></div></button>
+  <div class="big" id="npArt"></div>
+  <div class="info">
+    <div class="tt"><h2 id="npTitle"></h2><p id="npArtist">Min Musik</p></div>
+    <button id="npFav" aria-label="Favorit"></button>
+  </div>
+  <div class="slider">
+    <input id="seek" type="range" min="0" max="0" step="0.1" value="0">
+    <div class="times"><span id="cur">0:00</span><span id="dur">0:00</span></div>
+  </div>
+  <div class="ctrl">
+    <button id="shuffle" class="small" aria-label="Bland"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7h3.5c4 0 6 10 11 10H21M3 17h3.5c1.8 0 3-2 4.2-4.3M13.3 9.3C14.5 8 15.7 7 17.5 7H21M18.5 4.5 21 7l-2.5 2.5M18.5 14.5 21 17l-2.5 2.5"/></svg></button>
+    <button id="prev" aria-label="Forrige"><svg width="40" height="40" viewBox="0 0 48 48" fill="currentColor" stroke="currentColor" stroke-width="3" stroke-linejoin="round"><path d="M41 13.5 25 24l16 10.5z"/><path d="M23 13.5 7 24l16 10.5z"/></svg></button>
+    <button id="play" class="main" aria-label="Afspil"></button>
+    <button id="next" aria-label="Næste"><svg width="40" height="40" viewBox="0 0 48 48" fill="currentColor" stroke="currentColor" stroke-width="3" stroke-linejoin="round"><path d="M7 13.5 23 24 7 34.5z"/><path d="M25 13.5 41 24 25 34.5z"/></svg></button>
+    <button id="repeat" class="small" aria-label="Gentag"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11V9a3 3 0 0 1 3-3h13M17 3l3 3-3 3M20 13v2a3 3 0 0 1-3 3H4M7 21l-3-3 3-3"/></svg></button>
+  </div>
+  <div class="npq song"><button id="npQueue" aria-label="Køen"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 6h12M4 12h12M4 18h8"/><path d="M17 15.5v5l4-2.5z" fill="currentColor"/></svg></button><button id="npSleep" class="txtb" aria-label="Sove-timer"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/></svg><span id="sleepLeft"></span></button></div>
+</div>
+<div id="qv" aria-label="Køen"><div class="qhead"><b>Næste i køen</b><button id="qvDone">Færdig</button></div><div class="qlist" id="qvList"></div></div>
+
+<div id="sheet"></div>
+<div id="dlg" role="dialog" aria-modal="true"></div>
+<audio id="audio" preload="auto"></audio>
+
+<script>
+// ---------- Icons ----------
+const I = {
+  playS: () => `<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M7 4.5v15a1 1 0 0 0 1.5.86l12.4-7.5a1 1 0 0 0 0-1.72L8.5 3.64A1 1 0 0 0 7 4.5z"/></svg>`,
+  shufS: () => `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7h3.5c4 0 6 10 11 10H21M3 17h3.5c1.8 0 3-2 4.2-4.3M13.3 9.3C14.5 8 15.7 7 17.5 7H21M18.5 4.5 21 7l-2.5 2.5M18.5 14.5 21 17l-2.5 2.5"/></svg>`,
+  play: s => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="currentColor"><path d="M7 4.5v15a1 1 0 0 0 1.5.86l12.4-7.5a1 1 0 0 0 0-1.72L8.5 3.64A1 1 0 0 0 7 4.5z"/></svg>`,
+  pause: s => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="currentColor"><rect x="5.5" y="4" width="4.5" height="16" rx="1.2"/><rect x="14" y="4" width="4.5" height="16" rx="1.2"/></svg>`,
+  prevS: s => `<svg width="${s}" height="${s}" viewBox="0 0 48 48" fill="currentColor"><path d="M23 24 40 13v22zM6 24l17-11v22z"/></svg>`,
+  next: s => `<svg width="${s}" height="${s}" viewBox="0 0 48 48" fill="currentColor"><path d="M25 24 8 13v22zM42 24 25 13v22z"/></svg>`,
+  star: s => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M12 3.2l2.6 5.4 5.9.8-4.3 4.1 1 5.9L12 16.6l-5.2 2.8 1-5.9-4.3-4.1 5.9-.8z"/></svg>`,
+  starF: s => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2.8l2.8 5.8 6.3.9-4.6 4.4 1.1 6.3L12 17.2l-5.6 3 1.1-6.3L2.9 9.5l6.3-.9z"/></svg>`,
+  more: s => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg>`,
+  minus: s => `<svg width="${s}" height="${s}" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" fill="#ff3b30"/><path d="M7 12h10" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/></svg>`,
+  note: s => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="currentColor"><path d="M9 18.5a3 3 0 1 1-2-2.83V5.5l12-2.5v12.5a3 3 0 1 1-2-2.83V6.6l-8 1.67z"/></svg>`,
+  list: s => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="currentColor"><rect x="3" y="5" width="12" height="2.2" rx="1.1"/><rect x="3" y="10" width="12" height="2.2" rx="1.1"/><rect x="3" y="15" width="8" height="2.2" rx="1.1"/><path d="M17 8.5l5-1.3v8.3a2.6 2.6 0 1 1-1.8-2.5V9.6l-1.4.4v7.3a2.6 2.6 0 1 1-1.8-2.5z"/></svg>`,
+  chev: () => `<svg class="chev" width="8" height="14" viewBox="0 0 8 14"><path d="m1 1 6 6-6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
+};
+
+// Colour "cover" from the song name
+const PALETTE = [['#ff5f6d','#ffc371'],['#4facfe','#00f2fe'],['#a18cd1','#fbc2eb'],['#43e97b','#38f9d7'],['#fa709a','#fee140'],
+  ['#667eea','#764ba2'],['#f093fb','#f5576c'],['#30cfd0','#330867'],['#5ee7df','#b490ca'],['#f6d365','#fda085']];
+function grad(name) { let h = 0; for (const c of name) h = (h * 31 + c.charCodeAt(0)) >>> 0; const [a,b] = PALETTE[h % PALETTE.length]; return `linear-gradient(135deg, ${a}, ${b})`; }
+function artHTML(name, size, icon = 'note') { return { bg: grad(name), html: I[icon](size) }; }
+function setArt(el, name, size, icon, cover) {
+  el.classList.toggle('img', !!cover);
+  if (cover) { el.style.background = `url("${String(cover).replace(/["\\\n]/g, encodeURIComponent)}")`; el.innerHTML = ''; return; }
+  const a = artHTML(name, size, icon); el.style.background = a.bg; el.innerHTML = a.html;
+}
+
+// ---------- Read title, artist and cover picture from the music file ----------
+const td = (enc, bytes) => {
+  try { return new TextDecoder(enc).decode(bytes).replace(/\0+$/, '').replace(/^\uFEFF/, '').trim(); } catch { return ''; }
+};
+function readTags(buf) {
+  const u = new Uint8Array(buf), dv = new DataView(buf);
+  const s4 = o => String.fromCharCode(u[o], u[o+1], u[o+2], u[o+3]);
+  try {
+    if (u[0] === 0x49 && u[1] === 0x44 && u[2] === 0x33) return readID3(u, dv);
+    if (s4(0) === 'fLaC') return readFLAC(u, dv, s4);
+    if (s4(4) === 'ftyp') return readMP4(u, dv, s4);
+  } catch (e) { console.warn('tags', e); }
+  return {};
+}
+function readID3(u, dv) {
+  const ver = u[3], syncsafe = o => (u[o]<<21)|(u[o+1]<<14)|(u[o+2]<<7)|u[o+3];
+  const end = 10 + syncsafe(6), out = {};
+  let o = 10;
+  if (u[5] & 0x40 && ver > 2) o += ver === 4 ? syncsafe(10) : dv.getUint32(10) + 4; // extended header
+  const encName = e => ['latin1','utf-16','utf-16be','utf-8'][e] || 'latin1';
+  const text = b => td(encName(b[0]), b.subarray(1)).split('\0')[0];
+  while (o < end - 10) {
+    let id, size, hdr;
+    if (ver === 2) { id = String.fromCharCode(u[o],u[o+1],u[o+2]); size = (u[o+3]<<16)|(u[o+4]<<8)|u[o+5]; hdr = 6; }
+    else { id = String.fromCharCode(u[o],u[o+1],u[o+2],u[o+3]); size = ver === 4 ? syncsafe(o+4) : dv.getUint32(o+4); hdr = 10; }
+    if (!/^[A-Z0-9]{3,4}$/.test(id) || size <= 0) break;
+    const b = u.subarray(o + hdr, o + hdr + size);
+    if (id === 'TIT2' || id === 'TT2') out.title = text(b);
+    else if (id === 'TPE1' || id === 'TP1') out.artist = text(b);
+    else if ((id === 'APIC' || id === 'PIC') && (!out.pic || b[ver === 2 ? 4 : 1 + b.indexOf(0, 1)] === 3)) {
+      const enc = b[0]; let i, mime;
+      if (ver === 2) { mime = 'image/' + td('latin1', b.subarray(1, 4)).toLowerCase().replace('jpg','jpeg'); i = 5; }
+      else { const z = b.indexOf(0, 1); mime = td('latin1', b.subarray(1, z)) || 'image/jpeg'; i = z + 2; }
+      if (enc === 1 || enc === 2) { while (i < b.length - 1 && !(b[i] === 0 && b[i+1] === 0)) i += 2; i += 2; }
+      else { while (i < b.length && b[i] !== 0) i++; i++; }
+      if (!mime.includes('/')) mime = 'image/' + mime.toLowerCase();
+      out.pic = { mime, data: b.slice(i) };
+    }
+    o += hdr + size;
+  }
+  return out;
+}
+function readFLAC(u, dv, s4) {
+  let o = 4; const out = {};
+  while (o < u.length) {
+    const last = u[o] & 0x80, type = u[o] & 0x7f, len = (u[o+1]<<16)|(u[o+2]<<8)|u[o+3]; o += 4;
+    if (type === 4) {
+      let p = o; const vl = dv.getUint32(p, true); p += 4 + vl; const n = dv.getUint32(p, true); p += 4;
+      for (let k = 0; k < n; k++) { const l = dv.getUint32(p, true); p += 4; const c = td('utf-8', u.subarray(p, p + l)); p += l;
+        const [key, ...v] = c.split('='); const K = key.toUpperCase();
+        if (K === 'TITLE') out.title = v.join('='); if (K === 'ARTIST') out.artist = v.join('='); }
+    } else if (type === 6 && !out.pic) {
+      let p = o + 4; const ml = dv.getUint32(p); p += 4; const mime = td('latin1', u.subarray(p, p + ml)); p += ml;
+      const dl = dv.getUint32(p); p += 4 + dl + 16; const sz = dv.getUint32(p); p += 4;
+      out.pic = { mime, data: u.slice(p, p + sz) };
+    }
+    o += len; if (last) break;
+  }
+  return out;
+}
+function readMP4(u, dv, s4) {
+  const out = {};
+  const walk = (start, end) => {
+    let o = start;
+    while (o + 8 <= end) {
+      let size = dv.getUint32(o); const type = s4(o + 4); let h = 8;
+      if (size === 1) { size = Number(dv.getBigUint64(o + 8)); h = 16; } else if (size === 0) size = end - o;
+      if (size < 8) break;
+      if (['moov','udta','ilst'].includes(type)) walk(o + h, o + size);
+      else if (type === 'meta') walk(o + h + 4, o + size);
+      else if (['covr','\u00a9nam','\u00a9ART'].includes(type)) {
+        const d = o + h; // child "data" atom: 8 header + 4 type + 4 locale
+        if (s4(d + 4) === 'data') {
+          const kind = dv.getUint32(d + 8) & 0xffffff, body = u.subarray(d + 16, d + dv.getUint32(d));
+          if (type === 'covr' && !out.pic) out.pic = { mime: kind === 14 ? 'image/png' : 'image/jpeg', data: body.slice() };
+          if (type === '\u00a9nam') out.title = td('utf-8', body);
+          if (type === '\u00a9ART') out.artist = td('utf-8', body);
+        }
+      }
+      o += size;
+    }
+  };
+  walk(0, u.length);
+  return out;
+}
+// Shrink the cover to a small JPEG so the list stays fast
+async function makeThumb(pic) {
+  if (!pic || !pic.data || pic.data.length < 100) return null;
+  const blob = new Blob([pic.data], { type: pic.mime });
+  try {
+    const img = await new Promise((res, rej) => { const i = new Image(); const url = URL.createObjectURL(blob);
+      i.onload = () => { URL.revokeObjectURL(url); res(i); }; i.onerror = () => { URL.revokeObjectURL(url); rej(); }; i.src = url; });
+    const S = 600, sc = Math.min(1, S / Math.max(img.naturalWidth, img.naturalHeight));
+    const c = document.createElement('canvas'); c.width = Math.round(img.naturalWidth * sc); c.height = Math.round(img.naturalHeight * sc);
+    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+    const out = await new Promise(r => c.toBlob(r, 'image/jpeg', .86));
+    return out ? await out.arrayBuffer() : null;
+  } catch { return null; }
+}
+async function buildInfo(id, fileName, buf) {
+  const tags = readTags(buf);
+  return { id, name: (tags.title || '').trim() || cleanName(fileName), artist: (tags.artist || '').trim(), cover: await makeThumb(tags.pic) };
+}
+
+// ---------- Storage ----------
+const DB_NAME = 'minmusik', STORE = 'songs';
+function openDB() {
+  return new Promise((res, rej) => {
+    const r = indexedDB.open(DB_NAME, 3);
+    r.onupgradeneeded = () => {
+      const d = r.result;
+      if (!d.objectStoreNames.contains(STORE)) d.createObjectStore(STORE, { keyPath: 'id', autoIncrement: true });
+      if (!d.objectStoreNames.contains('info')) d.createObjectStore('info', { keyPath: 'id' });
+      if (!d.objectStoreNames.contains('episodes')) d.createObjectStore('episodes', { keyPath: 'guid' });
+    };
+    r.onsuccess = () => res(r.result);
+    r.onerror = () => rej(r.error);
+  });
+}
+let db;
+function tx(mode, store = STORE) { return db.transaction(store, mode).objectStore(store); }
+function req(r) { return new Promise((res, rej) => { r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); }); }
+function loadMeta() { try { return JSON.parse(localStorage.getItem('minmusik-meta')) || {}; } catch { return {}; } }
+let meta = Object.assign({ favs: [], playlists: [] }, loadMeta());
+function saveMeta() { try { localStorage.setItem('minmusik-meta', JSON.stringify(meta)); } catch {} }
+
+// ---------- State ----------
+const $ = id => document.getElementById(id);
+const audio = $('audio');
+let songs = [], tab = 'all', openPl = null;
+// v42: open where you left off (tab, playlist and scroll position)
+const lastPlace = (() => { try { return JSON.parse(localStorage.view || '{}'); } catch { return {}; } })();
+if (['all', 'fav', 'pl'].includes(lastPlace.tab)) { tab = lastPlace.tab; openPl = lastPlace.openPl || null; }
+let nowItem = null;
+let queue = [], qpos = -1, shuffle = false, repeat = false, currentUrl = null, currentId = null;
+const byId = id => songs.find(s => s.id === id);
+const coverUrls = new Map();
+function cleanName(n) { return n.replace(/\.[^.]+$/, '').replace(/_/g, ' '); }
+function fmt(s) { if (!isFinite(s)) return '0:00'; s = Math.floor(s); return Math.floor(s/60) + ':' + String(s%60).padStart(2,'0'); }
+let stT; function status(t, ms) { $('status').textContent = t || ''; clearTimeout(stT); if (ms) stT = setTimeout(() => status(''), ms); }
+const plural = n => n + (n === 1 ? ' sang' : ' sange');
+
+async function loadSongs() {
+  const keys = await req(tx('readonly').getAllKeys());
+  const infos = await req(tx('readonly', 'info').getAll());
+  const have = new Set(infos.map(i => i.id));
+  for (const id of keys) if (!have.has(id)) { // songs added before covers were supported
+    const rec = await req(tx('readonly').get(id));
+    const info = await buildInfo(id, rec.name, rec.data);
+    if (!readTags(rec.data).title) info.name = rec.name;
+    await req(tx('readwrite', 'info').put(info)); infos.push(info);
+  }
+  coverUrls.forEach(u => URL.revokeObjectURL(u)); coverUrls.clear();
+  const keySet = new Set(keys);
+  const all = infos.filter(i => keySet.has(i.id)).map(i => {
+    let cover = null;
+    if (i.cover) { cover = URL.createObjectURL(new Blob([i.cover], { type: 'image/jpeg' })); coverUrls.set(i.id, cover); }
+    return { id: i.id, name: i.name, artist: i.artist || '', cover };
+  });
+  songs = all.sort((a,b) => a.name.localeCompare(b.name, 'da'));
+  const ids = new Set(songs.map(s => s.id));
+  meta.favs = meta.favs.filter(id => ids.has(id));
+  meta.playlists.forEach(p => p.songs = p.songs.filter(id => ids.has(id)));
+  saveMeta(); render();
+}
+const SORTS = { recent: 'Nyligt tilføjet', az: 'Alfabetisk', artist: 'Kunstner' };
+const COLL = new Intl.Collator('da', { sensitivity: 'base' }); // one shared sorter: much faster than localeCompare per pair
+function sorted(list, how) {
+  const by = how || meta.sort || 'az', a = [...list], c = COLL.compare;
+  if (by === 'recent') return a.sort((x, y) => y.id - x.id);
+  if (by === 'artist') return a.sort((x, y) => c(x.artist || '\uffff', y.artist || '\uffff') || c(x.name, y.name));
+  return a.sort((x, y) => c(x.name, y.name));
+}
+function viewSongs() {
+  if (tab === 'all') return sorted(songs);
+  if (tab === 'fav') {   // v54: favourites keep the order D starred them in, unless another order is chosen
+    const fs = meta.favSort || 'own';
+    return fs === 'own' ? meta.favs.map(byId).filter(Boolean) : sorted(songs.filter(s => meta.favs.includes(s.id)), fs); }
+  if (tab === 'pl' && openPl) { const p = meta.playlists.find(p => p.id === openPl); if (!p) return []; const l = p.songs.map(byId).filter(Boolean);
+    return p.sort && p.sort !== 'own' ? sorted(l, p.sort) : l; }   // v53: each playlist can have its own order
+  return [];
+}
+
+// ---------- Render ----------
+var rowsToken = 0;
+function render() {
+  rowsToken++; $('podx').textContent = ''; $('list').classList.remove('sbars', 'bars');
+  $('syncBtn').classList.toggle('hidden', tab !== 'all'); $('setBtn').classList.toggle('hidden', tab !== 'all'); $('syncBtn').classList.add('hidden'); $('sortBtn').classList.toggle('hidden', !(tab === 'all' || tab === 'fav')); $('backLabel').textContent = 'Playlister'; $('title').classList.remove('long');
+  const pl = openPl && meta.playlists.find(p => p.id === openPl);
+  const plList = tab === 'pl' && !pl;
+  $('syncBtn').classList.toggle('hidden', !plList);   // v44: sync folders right from Playlister
+  $('title').textContent = tab === 'all' ? 'Alle sange' : tab === 'fav' ? 'Favoritter' : pl ? '' : 'Playlister';   // v48: a playlist shows its name under the big cover
+  $('back').classList.toggle('hidden', !pl);
+  $('plMenu').classList.add('hidden');
+  $('addBtn').classList.toggle('hidden', !(tab === 'all' || plList));
+  $('searchWrap').classList.toggle('hidden', plList || !!pl);
+  document.querySelectorAll('nav button').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
+
+  const list = $('list'); list.innerHTML = ''; list.classList.remove('grid'); list.classList.add('sbars');   // v48: songs and playlists as small floating bars
+  if (pl) plHeader(pl);
+  if (plList) {
+    meta.playlists.forEach(p => {
+      const r = row();
+      const covers = [...new Set(p.songs.map(byId).filter(s => s && s.cover).map(s => s.cover))].slice(0, 4);
+      const a = div('art pl big');
+      if (covers.length === 4) { a.classList.add('mosaic'); a.innerHTML = covers.map(c => `<i style="background-image:url('${c}')"></i>`).join(''); }  // v39: four covers in one box
+      else setArt(a, p.name, 26, 'list', covers[0]);
+      r.prepend(a);
+      r.body.innerHTML = `<span class="name"></span><span class="sub">${plural(p.songs.length)}</span>${I.chev()}`;
+      r.body.querySelector('.name').textContent = p.name;
+      r.onclick = () => { openPl = p.id; $('search').value = ''; render(TOP); };
+      list.append(r);
+    });
+    return setEmpty(meta.playlists.length ? '' : ['list', 'Ingen playlister', 'Saml dine sange i playlister.', 'Ny playliste', async () => (await newPlaylist()) && render()]);
+  }
+
+  const q = $('search').value.trim().toLowerCase();
+  const view = viewSongs();
+  let shown = 0;
+  if (view.length > 1 && !q && !pl) {
+    const bar = div('actbar'); const ids = view.map(x => x.id);
+    const setSh = v => { shuffle = v; $('shuffle').classList.toggle('on', v); };
+    bar.append(btn(I.playS(), 'act', () => { setSh(false); playFrom(ids, ids[0], true); }, 'Afspil'), btn(I.shufS(), 'act', () => { setSh(true); playFrom(ids, ids[0]); }, 'Bland'));
+    bar.children[0].insertAdjacentText('beforeend', 'Afspil'); bar.children[1].insertAdjacentText('beforeend', 'Bland');
+    list.append(bar);
+  }
+  const ids = view.map(x => x.id);
+  const vis = q ? view.filter(s => (s.name + ' ' + s.artist).toLowerCase().includes(q)) : view; shown = vis.length;
+  const mk = s => {
+    const r = row(); r.dataset.id = s.id;
+    if (s.id === currentId) r.classList.add('playing');
+    if (s.id === currentId && audio.paused) r.classList.add('paused');
+    const a = div('art'); setArt(a, s.name, 20, 'note', s.cover); r.prepend(a);
+    if (s.id === currentId) { const eq = div('eq'); eq.innerHTML = '<i></i><i></i><i></i>'; r.body.append(eq); }
+    const txt = div('txt'); const name = div('name'); name.textContent = s.name; txt.append(name);
+    if (s.artist) { const ar = div('artist'); ar.textContent = s.artist; txt.append(ar); }
+    r.body.append(txt);
+    const isFav = meta.favs.includes(s.id);
+    r.body.append(btn(isFav ? I.starF(20) : I.star(20), 'ic' + (isFav ? ' fav' : ''), () => toggleFav(s.id), isFav ? 'Fjern fra favoritter' : 'Føj til favoritter'));
+    r.body.append(btn(I.more(20), 'ic', () => songMenu(s, pl), 'Flere muligheder'));
+    r.onclick = () => { if (r.dataset.noclick) return; playFrom(ids, s.id, true); };
+    addSongSwipe(r, s);
+    return r;
+  };
+  // v38: build the first screenful at once, the rest a moment later, so switching tabs is instant
+  const tok = ++rowsToken, first = document.createDocumentFragment();
+  vis.slice(0, 25).forEach(s => first.append(mk(s))); list.append(first);
+  (function more(k) { if (k >= vis.length || tok !== rowsToken) return;
+    setTimeout(() => { if (tok !== rowsToken) return; const f = document.createDocumentFragment(); vis.slice(k, k + 80).forEach(s => f.append(mk(s))); list.append(f); more(k + 80); }, k === 25 ? 420 : 40); })(25);
+  if (q && !shown && view.length) return setEmpty(['note', 'Ingen resultater', `Intet matcher "${q}".`]);
+  setEmpty(view.length ? '' :
+    tab === 'all' ? ['dj', 'Ingen sange endnu', 'Hent musik ind fra Filer-appen.', 'Tilføj sange', () => $('file').click()] :
+    tab === 'fav' ? ['star', 'Ingen favoritter', 'Tryk på stjernen ved en sang for at gemme den her.'] :
+    ['list', 'Playlisten er tom', 'Gå til Alle sange, tryk ••• ved en sang og vælg "Føj til playliste".']);
+}
+function row() { const r = div('row'); r.body = div('body'); r.append(r.body); return r; }
+function div(cls) { const d = document.createElement('div'); d.className = cls; return d; }
+function btn(html, cls, fn, label) { const b = document.createElement('button'); b.className = cls; b.innerHTML = html; if (label) b.setAttribute('aria-label', label); b.onclick = e => { e.stopPropagation(); fn(); }; return b; }
+function setEmpty(e) {
+  const el = $('empty');
+  if (!e) { el.innerHTML = ''; el.style.display = 'none'; return; }
+  const [icon, h, p, cta, fn] = e;
+  el.innerHTML = `${icon === 'dj' ? '<img src="dj.png" alt="" class="djhero">' : I[icon](56)}<b>${h}</b><div>${p.replace(/</g,'&lt;')}</div>${cta ? `<button class="cta">${cta}</button>` : ''}`;
+  if (cta) el.querySelector('.cta').onclick = fn;
+  el.style.display = 'block';
+}
+
+// ---------- Favorites / playlists ----------
+function toggleFav(id) {
+  meta.favs = meta.favs.includes(id) ? meta.favs.filter(x => x !== id) : [...meta.favs, id];
+  saveMeta(); if (nowItem?.kind === 'song') updateNP();
+  // Only the star changes, so update that button instead of rebuilding the list (smoother)
+  const r = tab !== 'fav' && document.querySelector(`#list .row[data-id="${id}"]`);
+  if (!r) return render();
+  const on = meta.favs.includes(id), old = r.querySelector('.ic.fav, .ic[aria-label$="favoritter"]');
+  if (old) old.replaceWith(btn(on ? I.starF(20) : I.star(20), 'ic' + (on ? ' fav' : ''), () => toggleFav(id), on ? 'Fjern fra favoritter' : 'Føj til favoritter'));
+}
+// Move the "playing" mark to another row without rebuilding the list
+function markPlaying() {
+  const list = $('main'), want = currentId == null ? null : String(currentId);
+  const cur = list.querySelector('.row.playing'), nxt = want != null && list.querySelector(`.row[data-id="${CSS.escape(want)}"]`);
+  if (cur && cur === nxt) return;
+  if (cur) { cur.classList.remove('playing', 'paused'); cur.querySelector('.eq')?.remove(); }
+  if (nxt) { nxt.classList.add('playing'); const eq = div('eq'); eq.innerHTML = '<i></i><i></i><i></i>';
+    const t = nxt.querySelector('.txt'); t ? t.before(eq) : nxt.querySelector('.body').prepend(eq); }
+}
+async function newPlaylist() {
+  const name = await dialog({ title: 'Ny playliste', msg: 'Giv playlisten et navn.', input: true, placeholder: 'Navn', ok: 'Opret' });
+  if (!name) return null;
+  const p = { id: Date.now(), name, songs: [] };
+  meta.playlists.push(p); saveMeta(); return p;
+}
+function removeFromPl(p, id) { p.songs = p.songs.filter(x => x !== id); saveMeta(); render(); }
+
+// Remember what was tapped, so a menu can unfold from that button (iOS 26/27 style)
+let menuAnchor = null;
+document.addEventListener('pointerdown', e => { const t = e.target.closest('button, .tile, .row'); if (t && !t.closest('#sheet')) menuAnchor = t; }, true);
+const MI = { // small icons for menu items, picked by the words in the label
+  play: '<path d="M8 5.5v13l10-6.5z" fill="currentColor" stroke="none"/>',
+  next: '<path d="M4 6h11M4 12h11M4 18h7M17 14l4 3-4 3z"/>',
+  queue: '<path d="M4 6h16M4 12h16M4 18h10M18 16v6M15 19h6"/>',
+  list: '<path d="M4 6h10M4 12h10M4 18h6M19 5v10a2.5 2.5 0 1 1-2-2.4"/>',
+  star: '<path d="M12 3.5l2.6 5.3 5.8.8-4.2 4.1 1 5.8L12 16.8l-5.2 2.7 1-5.8L3.6 9.6l5.8-.8z"/>',
+  trash: '<path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/>',
+  down: '<path d="M12 4v11M7.5 11 12 15.5 16.5 11M5 20h14"/>',
+  check: '<path d="m5 12.5 4.5 4.5L19 7.5"/>',
+  undo: '<path d="M4 12a8 8 0 1 0 2.4-5.7"/><path d="M4 4v5h5"/>',
+  edit: '<path d="M4 20h4L19 9l-4-4L4 16z"/>',
+  refresh: '<path d="M20 12a8 8 0 1 1-2.3-5.7"/><path d="M20 4v4.5h-4.5"/>',
+  bye: '<circle cx="12" cy="12" r="8.5"/><path d="M8 12h8"/>',
+  select: '<circle cx="12" cy="12" r="8.5"/><path d="m8.5 12.2 2.4 2.4 4.6-4.8"/>',
+  eye: '<path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/>',
+  folder: '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
+  note: '<path d="M9 18.5a2.5 2.5 0 1 1-2-2.4V5.5l11-2.3v11.3a2.5 2.5 0 1 1-2-2.4V7l-7 1.5z"/>',
+  plus: '<path d="M12 5v14M5 12h14"/>',
+};
+function menuIcon(label) {
+  const l = label.toLowerCase(), k =
+    /ikke hørt/.test(l) ? 'undo' : /hørt/.test(l) ? 'check' : /afspil som næste/.test(l) ? 'next' : /^afspil/.test(l) ? 'play' :
+    /kø/.test(l) ? 'queue' : /ny playliste/.test(l) ? 'plus' : /playliste/.test(l) ? 'list' : /favorit/.test(l) ? 'star' :
+    /slet|fjern|ryd/.test(l) ? 'trash' : /hent ned|download/.test(l) ? 'down' : /omdøb/.test(l) ? 'edit' : /opdater/.test(l) ? 'refresh' :
+    /afmeld/.test(l) ? 'bye' : /vælg afsnit/.test(l) ? 'select' : /vis slettede/.test(l) ? 'eye' : /mappe/.test(l) ? 'folder' : /sange/.test(l) ? 'note' : null;
+  return k ? `<svg class="mic" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${MI[k]}</svg>` : '';
+}
+function sheet(title, opts) {
+  const s = $('sheet'); s.classList.add('menu');
+  s.innerHTML = `<div class="mn" role="menu">${title ? '<div class="title"></div>' : ''}<div class="items"></div></div>`;
+  if (title) s.querySelector('.title').textContent = title;
+  const g = s.querySelector('.items'), mn = s.querySelector('.mn');
+  const anyCheck = opts.some(o => /^✓/.test(o[0]));
+  opts.forEach(([label, fn, cls, img, sub]) => {
+    const b = document.createElement('button'); b.className = 'mi ' + (cls || ''); b.setAttribute('role', 'menuitem');
+    if (img !== undefined) {
+      b.classList.add('img'); mn.classList.add('wide');
+      b.innerHTML = (img ? '<img alt="" loading="lazy">' : '<div class="ph"></div>') + '<span><b></b><small></small></span>';
+      if (img) b.querySelector('img').src = img; b.querySelector('b').textContent = label; b.querySelector('small').textContent = sub || '';
+    } else {
+      const checked = /^✓/.test(label), text = label.replace(/^✓\s*/, '');
+      b.innerHTML = (anyCheck ? `<span class="ck">${checked ? '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>' : ''}</span>` : '')
+        + '<span class="lb"></span>' + (anyCheck ? '' : menuIcon(text));
+      b.querySelector('.lb').textContent = text;
+    }
+    // 'kb' options open a text field: run at once so iOS shows the keyboard
+    b.onclick = () => { closeSheet(); if ((cls || '').includes('kb')) fn(); else setTimeout(fn, 180); }; g.append(b);
+  });
+  // Unfold from the tapped button when we know it; otherwise from the bottom of the screen
+  const W = innerWidth, H = innerHeight, w = Math.min(mn.classList.contains('wide') ? 340 : 270, W - 24);
+  mn.style.width = w + 'px';
+  const a = menuAnchor && menuAnchor.isConnected && !menuAnchor.closest('#dlg') ? menuAnchor.getBoundingClientRect() : null;
+  const h = Math.min(mn.offsetHeight, H * .7), safeB = 34;
+  let x, y, ox, oy;
+  if (false && a && a.width < W * .6) {   // v53: D wants choice boxes centered on the screen
+    const right = a.left + a.width / 2 > W / 2;
+    x = right ? a.right - w : a.left; x = Math.max(12, Math.min(W - w - 12, x));
+    const below = a.bottom + 8 + h < H - safeB - 8;
+    y = below ? a.bottom + 8 : Math.max(12, a.top - 8 - h);
+    ox = (right ? w - Math.min(w, a.width / 2) : Math.min(w, a.width / 2)) + 'px'; oy = below ? 'top' : 'bottom';
+  } else { x = (W - w) / 2; y = Math.max(12, (H - h) / 2); ox = '50%'; oy = '50%'; }
+  mn.style.left = x + 'px'; mn.style.top = y + 'px'; mn.style.transformOrigin = `${ox} ${oy}`;
+  requestAnimationFrame(() => s.classList.add('open'));
+}
+function closeSheet() { const s = $('sheet'); s.classList.remove('open'); setTimeout(() => { if (!s.classList.contains('open')) s.classList.remove('menu'); }, 250); }
+// v53: keep a text box floating in the free space above the keyboard
+function fitDlg() {
+  const d = $('dlg'), v = window.visualViewport;
+  if (!d.classList.contains('top') || !v) { d.style.top = d.style.height = ''; return; }
+  d.style.top = v.offsetTop + 'px'; d.style.height = v.height + 'px';
+}
+if (window.visualViewport) { visualViewport.addEventListener('resize', fitDlg); visualViewport.addEventListener('scroll', fitDlg); }
+// App-styled replacement for prompt()/confirm(). Resolves to text (input), true (confirm) or null (cancel).
+function dialog({ title, msg = '', input = false, value = '', placeholder = '', ok = 'OK', danger = false, type = 'text', alert = false }) {
+  return new Promise(resolve => {
+    const d = $('dlg');
+    d.innerHTML = `<div class="box"><div class="in"><h3></h3>${msg ? '<p></p>' : ''}${input ? `<input type="${type}" autocomplete="off" autocapitalize="sentences" enterkeyhint="done">` : ''}</div>
+      <div class="btns"><button class="cancel">Annuller</button><button class="ok${danger ? ' danger' : ''}"></button></div></div>`;
+    d.querySelector('h3').textContent = title; if (msg) d.querySelector('p').textContent = msg;
+    const okB = d.querySelector('.ok'); okB.textContent = ok; if (alert) d.querySelector('.cancel').remove(); d.classList.toggle('top', !!input); fitDlg(); // v53: boxes with a text field float above the keyboard
+    const inp = d.querySelector('input');
+    const done = v => { d.classList.remove('open'); inp && inp.blur(); setTimeout(() => { if (!d.classList.contains('open')) d.innerHTML = ''; }, 250); resolve(v); };
+    if (inp) { inp.value = value; inp.placeholder = placeholder; const upd = () => okB.disabled = !inp.value.trim(); upd(); inp.oninput = upd;
+      inp.onkeydown = e => { if (e.key === 'Enter' && inp.value.trim()) done(inp.value.trim()); }; }
+    okB.onclick = () => done(inp ? inp.value.trim() : true);
+    const cB = d.querySelector('.cancel'); if (cB) cB.onclick = () => done(null);
+    d.onclick = e => { if (e.target === d) done(null); };
+    // iOS only shows the keyboard if focus happens directly in the tap, so focus now (not in a timer)
+    if (inp) { inp.focus(); inp.select(); }
+    requestAnimationFrame(() => d.classList.add('open'));
+  });
+}
+$('sheet').onclick = e => { if (e.target.id === 'sheet') closeSheet(); };
+
+// v38: "Spil som næste" for a song: swipe right on it, or pick it in its ••• menu
+function playNextSong(s) {
+  if (currentId == null || !queue.length) { playFrom([s.id], s.id, true); return status(`Spiller "${s.name}"`, 1800); }
+  const i = queue.indexOf(s.id); if (i === qpos) return status('Den spiller allerede', 1500);
+  if (i >= 0) { queue.splice(i, 1); if (i < qpos) qpos--; }
+  queue.splice(qpos + 1, 0, s.id); status(`"${s.name}" spiller som næste`, 1800);
+}
+function addSongSwipe(r, song) {
+  const act = div('swipeAct next');
+  act.innerHTML = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h11M4 12h8M4 18h8"/><path d="M16 13.5v6l5-3z" fill="currentColor"/></svg>Næste';
+  r.prepend(act);
+  const GO = 90; let x0, y0, dx = 0, mode = null;
+  r.addEventListener('touchstart', ev => { x0 = ev.touches[0].clientX; y0 = ev.touches[0].clientY; dx = 0; mode = null; r.style.transition = 'none'; }, { passive: true });
+  r.addEventListener('touchmove', ev => {
+    if (x0 == null) return;
+    const mx = ev.touches[0].clientX - x0, my = ev.touches[0].clientY - y0;
+    if (!mode) { if (Math.abs(mx) < 8 && Math.abs(my) < 8) return; mode = mx > 0 && Math.abs(mx) > Math.abs(my) ? 'x' : 'y'; }
+    if (mode !== 'x') return;
+    ev.preventDefault(); swiping = true; dx = Math.max(0, mx); r.style.contentVisibility = 'visible';
+    r.style.transform = `translateX(${dx < GO ? dx : GO + (dx - GO) * .5}px)`; act.classList.toggle('go', dx >= GO);
+  }, { passive: false });
+  const end = () => {
+    if (x0 == null) return; x0 = null;
+    if (mode !== 'x') { mode = null; return; }
+    r.dataset.noclick = '1'; setTimeout(() => { delete r.dataset.noclick; swiping = false; }, 350);
+    r.style.transition = 'transform .3s cubic-bezier(.2,.8,.2,1)'; r.style.transform = ''; setTimeout(() => r.style.contentVisibility = '', 320);
+    if (dx >= GO) { if (navigator.vibrate) try { navigator.vibrate(10); } catch {} playNextSong(song); }
+    mode = null;
+  };
+  r.addEventListener('touchend', end); r.addEventListener('touchcancel', end);
+}
+function songMenu(s, pl) {
+  sheet(s.name, [
+    ['Spil som næste', () => playNextSong(s)],
+    ['Føj til playliste', () => pickPlaylist(s)],
+    [meta.favs.includes(s.id) ? 'Fjern fra favoritter' : 'Føj til favoritter', () => toggleFav(s.id)],
+    pl ? ['Fjern fra playlisten', () => removeFromPl(pl, s.id), 'danger'] : ['Slet sang', () => removeSong(s), 'danger'],
+  ]);
+}
+function pickPlaylist(s) {
+  const add = p => { if (!p.songs.includes(s.id)) p.songs.push(s.id); saveMeta(); status(`Føjet til "${p.name}"`, 2000); };
+  sheet('Føj til playliste', [
+    ...meta.playlists.map(p => [p.name, () => add(p)]),
+    ['Ny playliste…', async () => { const p = await newPlaylist(); if (p) add(p); }, 'kb'],
+  ]);
+}
+$('plMenu').onclick = () => {
+  const p = meta.playlists.find(p => p.id === openPl); if (!p) return;
+  sheet(p.name, [
+    ['Afspil', () => { const v = viewSongs(); if (v.length) playFrom(v.map(s => s.id), v[0].id, false); }],
+    ['Omdøb', async () => { const n = await dialog({ title: 'Omdøb playliste', input: true, value: p.name, placeholder: 'Navn', ok: 'Gem' }); if (n) { p.name = n; saveMeta(); render(); } }, 'kb'],
+    ['Slet playliste', async () => { if (await dialog({ title: `Slet "${p.name}"?`, msg: 'Sangene bliver ikke slettet.', ok: 'Slet', danger: true })) { meta.playlists = meta.playlists.filter(x => x !== p); openPl = null; saveMeta(); render(); } }, 'danger'],
+  ]);
+};
+$('addBtn').onclick = () => {
+  if (tab === 'pl') { newPlaylist().then(p => p && render()); return; }
+  sheet('Tilføj musik', [
+    ['Vælg en hel mappe', () => $('folder').click()],
+    ['Vælg enkelte sange', () => $('file').click()],
+  ]);
+};
+$('back').onclick = () => { openPl = null; render(); };
+// v37: tab taps feel instant: the pill moves at once, the list is built on the next frame,
+// and quick taps in a row only build the last tab (no glide while tapping fast)
+let tabFrame = 0, lastTabTap = 0;
+document.querySelectorAll('nav button').forEach(b => b.onclick = () => {
+  const now = performance.now(); fastTabs = now - lastTabTap < 450; lastTabTap = now;
+  tab = b.dataset.tab; openPl = null;
+  document.querySelectorAll('nav button').forEach(x => x.classList.toggle('active', x === b)); movePill();
+  cancelAnimationFrame(tabFrame);
+  tabFrame = requestAnimationFrame(() => { tabFrame = 0; $('search').value = ''; render(TOP); });
+});
+var fastTabs = false;
+$('search').oninput = render;
+
+// ---------- Import / delete ----------
+$('syncBtn').onclick = () => {
+  const name = meta.syncFolder;   // v44: short menu text that fits (only new songs are fetched)
+  sheet('Hent nye sange fra Filer', [
+    [name ? `Vælg mappen "${name}"` : 'Vælg din musikmappe', () => { syncing = true; $('folder').click(); }],
+  ]);
+};
+const AUDIO = /\.(mp3|m4a|aac|wav|flac|ogg|opus|aif|aiff|alac)$/i;
+$('file').onchange = e => { syncing = false; const f = [...e.target.files]; e.target.value = ''; importFiles(f); };
+$('folder').onchange = e => { const f = [...e.target.files]; e.target.value = ''; importFiles(f); };
+
+// Imports files. Songs from folders are put in a playlist named after their folder.
+let syncing = false, importing = false;
+async function importFiles(all) {
+  importing = true; if (syncing) $('syncBtn').classList.add('spin');
+  const root = all.find(f => f.webkitRelativePath)?.webkitRelativePath.split('/')[0];
+  if (root) { meta.syncFolder = root; saveMeta(); }
+  const files = all.filter(f => AUDIO.test(f.name) || (f.type || '').startsWith('audio/'));
+  if (!files.length) return all.length && status('Der var ingen musikfiler i det valgte', 3000);
+  const existing = await req(tx('readonly', 'info').getAll());
+  const known = new Set(existing.filter(i => i.file).map(i => i.file + '|' + i.size));
+  let n = 0, ok = 0, skipped = 0; const byFolder = new Map(), plain = [];
+  for (const f of files) {
+    status(`Henter ${++n} af ${files.length}…`);
+    const parts = (f.webkitRelativePath || '').split('/');
+    const folder = parts.length > 1 ? parts[parts.length - 2] : '';
+    let id = null;
+    if (known.has(f.name + '|' + f.size)) {               // already in the app: reuse it, don't import twice
+      id = existing.find(i => i.file === f.name && i.size === f.size).id; skipped++;
+    } else try {
+      const buf = await f.arrayBuffer();
+      id = await req(tx('readwrite').add({ name: cleanName(f.name), type: f.type || 'audio/mpeg', data: buf }));
+      const info = await buildInfo(id, f.name, buf); info.file = f.name; info.size = f.size;
+      await req(tx('readwrite', 'info').put(info)); ok++; known.add(f.name + '|' + f.size); existing.push(info);
+    } catch (err) { console.error(err); }
+    if (id == null) continue;
+    if (folder) { if (!byFolder.has(folder)) byFolder.set(folder, []); byFolder.get(folder).push(id); } else plain.push(id);
+  }
+  // one playlist per folder (added to if it already exists)
+  const made = [], grew = [];
+  for (const [name, ids] of byFolder) {
+    let p = meta.playlists.find(x => x.name.toLowerCase() === name.toLowerCase());
+    if (!p) { p = { id: Date.now() + made.length, name, songs: [] }; meta.playlists.push(p); }
+    let added = 0; ids.sort((a, b) => a - b).forEach(id => { if (!p.songs.includes(id)) { p.songs.push(id); added++; } }); if (added) grew.push(name);
+    made.push(name);
+  }
+  saveMeta();
+  const failed = files.length - ok - skipped;
+  importing = false;
+  if (syncing) { syncing = false; $('syncBtn').classList.remove('spin');
+    status(ok ? `Synkroniseret: ${ok} ny${ok > 1 ? 'e sange' : ' sang'}` + (grew.length ? ` i ${grew.join(', ')}` : '') : 'Alt er opdateret – ingen nye sange', 5000);
+    await loadSongs(); return; }
+  status((ok ? `${plural(ok)} tilføjet` : 'Ingen nye sange') + (skipped ? `, ${skipped} fandtes allerede` : '') +
+    (made.length ? ` · Playlister: ${made.join(', ')}` : '') + (failed ? ` · ${failed} kunne ikke gemmes (plads?)` : ''), 5000);
+  await loadSongs();
+  // plain files (no folder info): offer to put them in a playlist
+  if (plain.length > 1) askPlaylistFor(plain);
+}
+function askPlaylistFor(ids) {
+  const add = p => { ids.forEach(id => { if (!p.songs.includes(id)) p.songs.push(id); }); saveMeta(); status(`Lagt i "${p.name}"`, 2500); render(); };
+  sheet(`Læg de ${ids.length} sange i en playliste?`, [
+    ['Ny playliste (f.eks. mappens navn)…', async () => { const p = await newPlaylist(); if (p) add(p); }, 'kb'],
+    ...meta.playlists.map(p => [p.name, () => add(p)]),
+  ]);
+}
+async function removeSong(s) {
+  if (!await dialog({ title: `Slet "${s.name}"?`, msg: 'Sangen bliver fjernet fra telefonen og fra alle playlister.', ok: 'Slet', danger: true })) return;
+  if (currentId === s.id) { audio.pause(); audio.removeAttribute('src'); currentId = null; nowItem = null; closeNP(); updateNP(); }
+  queue = queue.filter(id => id !== s.id);
+  await req(tx('readwrite').delete(s.id)); await req(tx('readwrite', 'info').delete(s.id));
+  loadSongs();
+}
+
+// ---------- Playback ----------
+function shuffled(a) { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random()*(i+1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+function playFrom(ids, startId, keep) {
+  if (shuffle && !keep) startId = ids[Math.floor(Math.random() * ids.length)];
+  queue = shuffle ? [startId, ...shuffled(ids.filter(i => i !== startId))] : ids;
+  qpos = queue.indexOf(startId); playCurrent();
+}
+async function playCurrent(noplay, startAt) {
+  const id = queue[qpos]; if (id == null) return;
+  const rec = await req(tx('readonly').get(id)); if (!rec) return;
+  if (currentUrl) URL.revokeObjectURL(currentUrl);
+  currentUrl = URL.createObjectURL(new Blob([rec.data], { type: rec.type }));
+  audio.src = currentUrl; currentId = id; audio.playbackRate = 1;
+  if (startAt > 2) audio.addEventListener('loadedmetadata', () => { audio.currentTime = startAt; }, { once: true });
+  if (!noplay) try { await audio.play(); } catch (e) { console.warn(e); }
+  const s = byId(id); nowItem = s ? { kind: 'song', ...s } : null; setControls();
+  if (s) setMeta(s.name, s.artist || 'Min Musik', '', s.cover);
+  updateNP(); markPlaying(); syncPlay();
+}
+function next(auto) {
+  if (!queue.length) return;
+  if (qpos < queue.length - 1) qpos++;
+  else if (repeat || !auto) { if (shuffle) queue = shuffled(queue); qpos = 0; }
+  else { audio.pause(); audio.currentTime = 0; return; }
+  playCurrent();
+}
+function prev() {
+  if (!queue.length) return;
+  if (audio.currentTime > 3) { audio.currentTime = 0; return; }
+  qpos = qpos > 0 ? qpos - 1 : queue.length - 1; playCurrent();
+}
+function toggle() {
+  if (!audio.src) { const v = viewSongs(); if (v.length) playFrom(v.map(s => s.id), v[0].id, false); return; }
+  audio.paused ? audio.play() : audio.pause();
+}
+
+// Now playing screen + mini player
+function updateNP() {
+  const s = nowItem;
+  $('mini').classList.toggle('hidden', !s);
+  if (!s) return;
+  setArt($('miniArt'), s.name, 20, 'note', s.cover); $('miniTitle').textContent = s.name;
+  setArt($('npArt'), s.name, 120, 'note', s.cover || 'dj.png'); $('npTitle').textContent = s.name;
+  $('npArtist').textContent = s.artist || 'Min Musik';
+  $('npBg').style.background = s.cover ? `url("${s.cover}")` : 'radial-gradient(circle at 50% 35%, #3a2350, #120d20 60%, #06050a)';
+  $('npBg').classList.toggle('img', !!s.cover);
+  const fav = meta.favs.includes(s.id);
+  $('npFav').innerHTML = fav ? I.starF(20) : I.star(20); $('npFav').classList.toggle('fav', fav);
+  syncPlay();
+}
+function syncPlay() {
+  const p = audio.paused;
+  $('play').innerHTML = p ? I.play(30) : I.pause(28);
+  $('miniPlay').innerHTML = p ? I.play(26) : I.pause(26);
+  $('np').classList.toggle('paused', p);
+  document.querySelectorAll('.row.playing').forEach(r => r.classList.toggle('paused', p));
+}
+function openNP() { lastSec = -1; updNP(); $('np').classList.add('open'); }
+function closeNP() { $('np').classList.remove('open'); }
+$('mini').onclick = openNP;
+$('miniPlay').onclick = e => { e.stopPropagation(); toggle(); };
+$('miniPrev').onclick = e => { e.stopPropagation(); prev(); };
+$('miniNext').innerHTML = I.next(28);
+$('miniPrev').innerHTML = I.prevS(28);
+$('miniNext').onclick = e => { e.stopPropagation(); next(false); };
+$('npClose').onclick = closeNP;
+$('npFav').onclick = () => nowItem?.kind === 'song' && toggleFav(currentId);
+// swipe down to close
+let sy = null;
+$('np').addEventListener('touchstart', e => { if (e.target.type !== 'range') sy = e.touches[0].clientY; }, { passive: true });
+$('np').addEventListener('touchmove', e => { if (sy == null) return; const d = e.touches[0].clientY - sy; if (d > 0) { $('np').style.transition = 'none'; $('np').style.transform = `translateY(${d}px)`; } }, { passive: true });
+$('np').addEventListener('touchend', e => { if (sy == null) return; const d = e.changedTouches[0].clientY - sy; sy = null;
+  $('np').style.transition = ''; $('np').style.transform = ''; if (d > 120) closeNP(); });
+
+$('play').onclick = toggle; $('next').onclick = () => next(false); $('prev').onclick = prev;
+$('shuffle').onclick = () => {
+  shuffle = !shuffle; $('shuffle').classList.toggle('on', shuffle);
+  if (currentId != null && queue.length) { const rest = queue.filter(i => i !== currentId); queue = [currentId, ...(shuffle ? shuffled(rest) : rest)]; qpos = 0; }
+};
+$('repeat').onclick = () => { repeat = !repeat; $('repeat').classList.toggle('on', repeat); };
+
+audio.addEventListener('play', () => { if (metaNow) setMeta(...metaNow); });
+audio.onplay = audio.onpause = () => { syncPlay(); saveNow(true); if ('mediaSession' in navigator) try { navigator.mediaSession.playbackState = audio.paused ? 'paused' : 'playing'; } catch {} };
+audio.onended = () => { if (sleepAtEnd) { sleepAtEnd = false; updSleep(); return; } next(true); };
+let seeking = false;
+function paintSeek() { const m = +$('seek').max || 1; $('seek').style.setProperty('--p', ($('seek').value / m * 100) + '%'); }
+// v48: robust jumping in the track – from the bar in the app and from the lock screen
+const dur = () => isFinite(audio.duration) && audio.duration > 0 ? audio.duration : 0;
+function setMax() { if (dur()) { $('seek').max = dur(); $('dur').textContent = '-' + fmt(dur() - audio.currentTime); paintSeek(); posState(); } }
+function posState() {
+  if (!('mediaSession' in navigator) || !navigator.mediaSession.setPositionState || !dur()) return;
+  try { navigator.mediaSession.setPositionState({ duration: dur(), playbackRate: audio.paused ? 0 : (audio.playbackRate || 1), position: Math.min(audio.currentTime, dur()) }); } catch {}
+}
+// v49: a short log of the last jumps (only on this phone) – shown in the error report
+const seekLog = [];
+function noteSeek(src, from, to, how) {
+  const sk = audio.seekable && audio.seekable.length ? Math.round(audio.seekable.end(audio.seekable.length - 1)) : 0;
+  seekLog.push(`${new Date().toTimeString().slice(0, 8)} ${src} ${Math.round(from)}→${Math.round(to)} = ${Math.round(audio.currentTime)} (${how}, ${audio.src.startsWith('blob:') ? 'fil' : 'stream'}, klar ${audio.readyState}, kan spole til ${sk}, længde ${Math.round(dur())})`);
+  if (seekLog.length > 8) seekLog.shift();
+  try { localStorage.seekLog = JSON.stringify(seekLog); } catch {}
+}
+let seekGen = 0;
+function seekTo(t, src = 'app') {
+  t = Math.max(0, dur() ? Math.min(+t, dur() - 0.3) : +t); if (!isFinite(t)) return;
+  const from = audio.currentTime, gen = ++seekGen, isFile = audio.src.startsWith('blob:');
+  try { audio.currentTime = t; } catch {}
+  lastSec = -1; posState();
+  // v49.1: wait until the phone has finished the jump (it can take a while), then check it really landed there.
+  // If not: try again; as a last resort load the same sound again and jump as soon as it is ready
+  // (the way the app already restores your place on start – that works on iPhone). Files get no "#t=", only streams.
+  const started = Date.now();
+  const check = tries => {
+    if (gen !== seekGen) return;
+    if (audio.seeking && Date.now() - started < 2500) return setTimeout(() => check(tries), 200);
+    if (Math.abs(audio.currentTime - t) <= 3) { noteSeek(src, from, t, tries ? 'ok efter ' + (tries + 1) + '. forsøg' : 'ok'); posState(); return; }
+    if (tries === 0) { try { audio.currentTime = t; } catch {} return setTimeout(() => check(1), 500); }
+    const wasPaused = audio.paused, base = audio.src.split('#')[0], rate = audio.playbackRate;
+    const jump = () => { if (Math.abs(audio.currentTime - t) > 3) try { audio.currentTime = t; } catch {} audio.playbackRate = rate; };
+    audio.addEventListener('loadedmetadata', jump, { once: true }); audio.addEventListener('canplay', jump, { once: true });
+    audio.src = isFile ? base : base + '#t=' + Math.floor(t);
+    if (!wasPaused) audio.play().catch(() => {});
+    setTimeout(() => { noteSeek(src, from, t, 'genindlæst'); posState(); }, 1800);
+  };
+  setTimeout(() => check(0), 300);
+}
+audio.onloadedmetadata = setMax;
+audio.addEventListener('durationchange', setMax);
+audio.addEventListener('seeked', () => { posState(); saveNow(true); });
+audio.addEventListener('ratechange', posState);
+// v48: if the player gets stuck, write down why (only on this phone) so it can be found in the error report
+// v57: the report says WHICH song
+let errRetry = '', lastGoodT = 0;
+audio.addEventListener('timeupdate', () => { if (audio.currentTime > 0) lastGoodT = audio.currentTime; });
+audio.addEventListener('error', () => { if (!audio.src) return; const c = audio.error ? audio.error.code : '?', net = !audio.src.startsWith('blob:');
+  let host = ''; try { host = net ? new URL(audio.src).hostname : ''; } catch {}
+  const what = nowItem?.name || byId(currentId)?.name || 'sang';
+  const src = audio.src.split('#')[0], again = net && errRetry !== src;
+  logErr(`Afspilning stoppede: fejl ${c} (${{ 1: 'afbrudt', 2: 'netværk', 3: 'filen kunne ikke læses', 4: 'formatet/adressen virker ikke' }[c] || 'ukendt'}, ${net ? 'over internettet fra ' + host : 'hentet fil'}) · ${String(what).slice(0, 80)}${again ? ' · prøver igen' : ''}`, true);
+  if (again) { errRetry = src; const t = lastGoodT; setTimeout(() => { audio.src = src; audio.addEventListener('loadedmetadata', () => { if (t > 1) audio.currentTime = t; }, { once: true }); audio.play().catch(() => {}); }, 1500); } });
+audio.addEventListener('playing', () => { setTimeout(() => { if (!audio.paused) errRetry = ''; }, 20000); });
+let stallT = 0;
+audio.addEventListener('waiting', () => { clearTimeout(stallT); stallT = setTimeout(() => { if (!audio.paused && audio.readyState < 3) logErr(`Afspilning hænger (venter på data i 10 sek., ${audio.src.startsWith('blob:') ? 'hentet fil' : 'over internettet'})`); }, 10000); });
+audio.addEventListener('playing', () => clearTimeout(stallT));
+audio.addEventListener('play', posState); audio.addEventListener('pause', posState);
+// v47: the big player is only redrawn while it is open (less work = smoother animations)
+var lastSec = -1;
+function updNP() {
+  if (!seeking) $('seek').value = audio.currentTime;
+  if (seeking) return;   // while the finger is on the bar, the numbers follow the finger
+  const sec = Math.floor(audio.currentTime); if (sec === lastSec) { paintSeek(); return; } lastSec = sec;
+  $('cur').textContent = fmt(audio.currentTime); $('dur').textContent = '-' + fmt((audio.duration || 0) - audio.currentTime); paintSeek();
+}
+audio.ontimeupdate = () => {
+  saveNow(); showProgress();
+  if ($('np').classList.contains('open')) updNP();
+};
+$('seek').oninput = () => { seeking = true; $('cur').textContent = fmt($('seek').value); $('dur').textContent = '-' + fmt(Math.max(0, dur() - $('seek').value)); paintSeek(); };
+// commit when the finger is lifted ('change' alone is not always sent on iPhone)
+const commitSeek = () => { if (!seeking) return; seeking = false; seekTo($('seek').value, 'bjælke'); };
+$('seek').addEventListener('change', commitSeek);
+['pointerup', 'touchend', 'touchcancel', 'mouseup'].forEach(ev => $('seek').addEventListener(ev, () => setTimeout(commitSeek, 0)));
+
+if ('mediaSession' in navigator) {
+  navigator.mediaSession.setActionHandler('play', () => audio.play());
+  navigator.mediaSession.setActionHandler('pause', () => audio.pause());
+  // next/previous are set by setControls() when a song starts
+  try { navigator.mediaSession.setActionHandler('seekto', d => { if (d && d.seekTime != null) seekTo(d.seekTime, 'låseskærm'); }); } catch {}   // v48: the bar on the lock screen
+}
+// v51: iPhone ignores lock-screen buttons that were set up before the sound actually started ("Now Playing").
+// So every time playback starts, all of them are set up again – including the bar (seekto) – and the position is sent.
+function regMedia() {
+  if (!('mediaSession' in navigator)) return;
+  const set = (k, f) => { try { navigator.mediaSession.setActionHandler(k, f); } catch {} };
+  set('play', () => audio.play().catch(() => {})); set('pause', () => audio.pause());
+  set('seekto', d => { if (d && d.seekTime != null) seekTo(d.seekTime, 'låseskærm'); });
+  setControls();
+  posState();
+  lockLog = 'forrige/næste sang · ' + new Date().toLocaleTimeString('da-DK');
+}
+var lockLog = 'ikke sat endnu';
+audio.addEventListener('playing', regMedia);
+// v52: sound from the internet (streams) often only knows its length a little later – set the lock screen up again then too
+let regT = 0;
+audio.addEventListener('durationchange', () => { if (!audio.paused) regMedia(); });
+audio.addEventListener('playing', () => { clearTimeout(regT); regT = setTimeout(() => { if (!audio.paused) regMedia(); }, 2500); });
+
+// v42: progress under the mini player
+let lastProg = 0;
+function showProgress() {
+  const now = Date.now(); if (now - lastProg < 1000) return; lastProg = now;
+  const p = audio.duration ? audio.currentTime / audio.duration : 0;
+  $('mini').style.setProperty('--p', (p * 100).toFixed(2) + '%');
+  $('miniTime').textContent = audio.duration ? `${fmt(audio.currentTime)} / ${fmt(audio.duration)}` : '';
+}
+// v42: remember what is playing and where, so a phone call or iOS closing the app doesn't lose it
+let lastNowSave = 0;
+function saveNow(force) {
+  if (!nowItem || (!force && Date.now() - lastNowSave < 4000)) return; lastNowSave = Date.now();
+  const t = Math.floor(audio.currentTime || 0);
+  const v = { kind: 'song', t, queue: queue.slice(0, 3000), qpos };
+  try { localStorage.nowPlaying = JSON.stringify(v); } catch {}
+}
+async function restoreNow() {
+  if (nowItem) return; let v; try { v = JSON.parse(localStorage.nowPlaying || 'null'); } catch {} if (!v) return;
+  if (v.kind === 'song') { queue = (v.queue || []).filter(id => byId(id)); qpos = queue.indexOf((v.queue || [])[v.qpos]); if (qpos < 0) return; await playCurrent(true, v.t); }
+  if ('mediaSession' in navigator) try { navigator.mediaSession.playbackState = 'paused'; } catch {}
+}
+addEventListener('pagehide', () => saveNow(true));
+document.addEventListener('visibilitychange', () => { if (document.hidden) { saveNow(true); if (!audio.paused) regMedia(); } });
+// v58: podcasts removed – clear what they left behind on the phone (episode files, lists, notification sign-up)
+['yt', 'ytSeen', 'ytHidden', 'ytChOff', 'minmusik-pods', 'mmOwner', 'feeds'].forEach(k => localStorage.removeItem(k));
+// v42: picture for the lock screen and the car: several sizes, so Bluetooth car screens can pick one they understand
+let metaNow = null;
+function setMeta(title, artist, album, img) {
+  metaNow = [title, artist, album, img];
+  if (!('mediaSession' in navigator)) return;
+  const art = [];
+  if (img) {
+    const apple = /\/\d{3,4}x\d{3,4}(bb|cc)?\.(jpg|jpeg|png|webp)(\?.*)?$/i.test(img);
+    for (const n of [96, 128, 192, 256, 384, 512, 600]) art.push({ src: apple ? img.replace(/\/(\d{3,4})x\1(bb|cc)?\.(jpg|jpeg|png|webp)(\?.*)?$/i, `/${n}x${n}bb.jpg`) : img, sizes: `${n}x${n}`, type: 'image/jpeg' });
+  } else art.push({ src: new URL('icon-512.png', location.href).href, sizes: '512x512', type: 'image/png' });
+  try { navigator.mediaSession.metadata = new MediaMetadata({ title, artist, album: album || 'Min Musik', artwork: art }); } catch {}
+}
+
+// Lock-screen buttons: previous/next song (set again every time a song starts – iPhone forgets them otherwise)
+function setControls() {
+  if (!('mediaSession' in navigator)) return;
+  const set = (k, f) => { try { navigator.mediaSession.setActionHandler(k, f); } catch {} };
+  set('seekbackward', null); set('seekforward', null);
+  set('previoustrack', prev); set('nexttrack', () => next(false));
+}
+
+// v48: playlist page header in the same style as a podcast: big cover, name, number of songs, round buttons, search
+function plHeader(pl) {
+  const px = $('podx'), h = div('podhead');
+  const covers = [...new Set(pl.songs.map(byId).filter(s => s && s.cover).map(s => s.cover))].slice(0, 4);
+  const cov = div('pcover art');
+  if (covers.length === 4) { cov.classList.add('mosaic'); cov.innerHTML = covers.map(c => `<i style="background-image:url('${c}')"></i>`).join(''); }
+  else setArt(cov, pl.name, 56, 'list', covers[0]);
+  const t = document.createElement('h2'); t.textContent = pl.name;
+  const sub = div('psub'); sub.textContent = plural(pl.songs.length);
+  const ids = viewSongs().map(x => x.id);   // play in the order shown
+  const setSh = v => { shuffle = v; $('shuffle').classList.toggle('on', v); };
+  const acts = div('pacts');
+  const pb = (html, label, fn, cls) => btn(html, 'pbtn' + (cls ? ' ' + cls : ''), fn, label);
+  if (ids.length) {
+    acts.append(pb('<svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.5v13l11-6.5z"/></svg>', 'Afspil', () => { setSh(false); playFrom(ids, ids[0], true); }, 'main'));
+    acts.append(pb(I.shufS(), 'Bland', () => { setSh(true); playFrom(ids, ids[Math.floor(Math.random() * ids.length)]); }));
+  }
+  // v53: sort this playlist (own order, newest, A–Å, artist)
+  const PLS = { own: 'Egen rækkefølge', recent: 'Nyligt tilføjet', az: 'Alfabetisk', artist: 'Kunstner' };
+  if (ids.length > 1) acts.append(pb('<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4v16M3.5 16.5 7 20l3.5-3.5M17 20V4M13.5 7.5 17 4l3.5 3.5"/></svg>', 'Sortér',
+    () => sheet('Sortér playlisten efter', Object.entries(PLS).map(([k, label]) => [((pl.sort || 'own') === k ? '✓  ' : '') + label, () => { pl.sort = k; saveMeta(); render(); status(label, 1400); }]))));
+  acts.append(pb('<svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg>', 'Flere muligheder', () => $('plMenu').click()));
+  if (pl.sort && pl.sort !== 'own') sub.textContent += ' · ' + PLS[pl.sort].toLowerCase();
+  h.append(cov, t, sub, acts);
+  if (ids.length > 6) {
+    const sw = div('psearch'); sw.innerHTML = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>';
+    const inp = document.createElement('input'); inp.type = 'search'; inp.placeholder = 'Søg i playlisten'; inp.autocomplete = 'off'; inp.enterKeyHint = 'search';
+    inp.oninput = () => { const q = inp.value.trim().toLowerCase(); document.querySelectorAll('#list.sbars > .row').forEach(r => { r.style.display = !q || r.querySelector('.txt').textContent.toLowerCase().includes(q) ? '' : 'none'; }); };
+    sw.append(inp); h.append(sw);
+  }
+  px.append(h);
+}
+
+
+// ---------- v43: sleep timer, storage, backup ----------
+let sleepT = 0, sleepEnd = 0, sleepAtEnd = false, sleepTick = 0;
+function updSleep() {
+  const on = sleepEnd || sleepAtEnd; $('npSleep').classList.toggle('on', !!on);
+  $('sleepLeft').textContent = sleepAtEnd ? 'Slut' : sleepEnd ? Math.max(1, Math.ceil((sleepEnd - Date.now()) / 60000)) + ' min' : '';
+}
+function setSleep(min) {
+  clearTimeout(sleepT); clearInterval(sleepTick); sleepEnd = 0; sleepAtEnd = false;
+  if (min === 'end') sleepAtEnd = true;
+  else if (min) { sleepEnd = Date.now() + min * 60000; sleepT = setTimeout(() => { audio.pause(); sleepEnd = 0; clearInterval(sleepTick); updSleep(); status('Sove-timeren stoppede afspilningen', 3000); }, min * 60000); sleepTick = setInterval(updSleep, 20000); }
+  updSleep(); if (min) status(min === 'end' ? 'Stopper når sangen er slut' : `Stopper om ${min} min`, 2000);
+}
+$('npSleep').onclick = () => sheet('Sove-timer', [
+  ...[15, 30, 45, 60].map(m => [(sleepEnd && Math.abs((sleepEnd - Date.now()) / 60000 - m) < .5 ? '✓  ' : '') + m + ' minutter', () => setSleep(m)]),
+  [(sleepAtEnd ? '✓  ' : '') + 'Når den er slut', () => setSleep('end')],
+  ...(sleepEnd || sleepAtEnd ? [['Slå sove-timer fra', () => { setSleep(0); status('Sove-timer slået fra', 1500); }, 'danger']] : []),
+]);
+const mb = b => b >= 1e9 ? (b / 1e9).toFixed(1).replace('.', ',') + ' GB' : Math.round(b / 1e6) + ' MB';
+async function storageInfo() {
+  let songBytes = 0; await new Promise(res => { const c = tx('readonly').openCursor(); c.onsuccess = () => { const cur = c.result; if (!cur) return res();
+    songBytes += (cur.value.data && (cur.value.data.byteLength || cur.value.data.size)) || 0; cur.continue(); }; c.onerror = res; });
+  let free = ''; try { const est = await navigator.storage.estimate(); if (est.quota) free = ` Appen må bruge op til ca. ${mb(est.quota)}.`; } catch {}
+  await dialog({ title: 'Lagerplads', msg: `Sange: ${mb(songBytes)} (${songs.length} sange).${free}`, ok: 'OK', alert: true });
+}
+function backupData() {
+  const key = s => (s.name + '|' + (s.artist || '')).toLowerCase();
+  return { app: 'Min Musik', version: 1, saved: new Date().toISOString(),
+    favs: meta.favs.map(byId).filter(Boolean).map(key), sort: meta.sort, favSort: meta.favSort,
+    playlists: meta.playlists.map(p => ({ name: p.name, sort: p.sort, songs: p.songs.map(byId).filter(Boolean).map(key) })),
+  };
+}
+async function saveBackup() {
+  const d = new Date(), name = `Min-Musik-backup-${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}.json`;
+  const file = new File([JSON.stringify(backupData())], name, { type: 'application/json' });
+  if (navigator.canShare && navigator.canShare({ files: [file] })) { try { await navigator.share({ files: [file], title: 'Min Musik backup' }); meta.lastBackup = Date.now(); saveMeta(); return; } catch (e) { if (e.name === 'AbortError') return; } }
+  const a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+  meta.lastBackup = Date.now(); saveMeta();
+}
+function loadBackup() {
+  const inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'application/json,.json';
+  inp.onchange = async () => {
+    const f = inp.files[0]; if (!f) return; let b;
+    if (f.size > 20e6) return dialog({ title: 'Filen er for stor til at være en backup', ok: 'OK', alert: true });   // v43 safety
+    try { b = JSON.parse(await f.text()); if (b.app !== 'Min Musik') throw 0; } catch { return dialog({ title: 'Det er ikke en Min Musik-backup', ok: 'OK', alert: true }); }
+    if (!await dialog({ title: 'Gendan backup?', msg: `Fra ${new Date(b.saved).toLocaleString('da-DK')}. Playlister og favoritter lægges sammen med det, du har nu.`, ok: 'Gendan' })) return;
+    const byKey = new Map(songs.map(s => [(s.name + '|' + (s.artist || '')).toLowerCase(), s.id]));
+    const ids = l => (Array.isArray(l) ? l : []).map(k => byKey.get(k)).filter(x => x != null);
+    meta.favs = [...new Set([...meta.favs, ...ids(b.favs)])];
+    for (const p of b.playlists || []) { if (typeof p.name !== 'string') continue; let mine = meta.playlists.find(x => x.name === p.name);
+      if (!mine) { mine = { id: Date.now() + Math.random(), name: p.name.slice(0, 100), songs: [] }; meta.playlists.push(mine); }
+      mine.songs = [...new Set([...mine.songs, ...ids(p.songs)])]; if (['own', 'recent', 'az', 'artist'].includes(p.sort)) mine.sort = p.sort; }
+
+    if (['recent', 'az', 'artist'].includes(b.sort)) meta.sort = b.sort; if (['own', 'recent', 'az', 'artist'].includes(b.favSort)) meta.favSort = b.favSort; saveMeta();
+    status('Backup gendannet', 2500); render();
+  };
+  inp.click();
+}
+$('setBtn').onclick = () => sheet(`Indstillinger · version ${APP_VERSION}`, [
+  ['Gem backup', saveBackup],
+  ['Gendan backup', loadBackup],
+  ['Lagerplads', storageInfo],
+  ['Synkronisér med mappe', () => $('syncBtn').click()],
+  ['Nyt i denne version', () => whatsNew(true)],
+  [localStorage.errNew === '1' ? 'Kopiér fejlrapport  🔴' : 'Kopiér fejlrapport', copyReport],
+]);
+
+// ---------- v40: drag rows by their ≡ handle to change the order ----------
+function handle() { const h = document.createElement('div'); h.className = 'handle'; h.setAttribute('aria-label', 'Træk for at flytte');
+  h.innerHTML = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 8h16M4 12h16M4 16h16"/></svg>';
+  h.addEventListener('click', e => e.stopPropagation()); return h; }
+function makeSortable(box, sel, done) {
+  box.querySelectorAll(sel + ' .handle').forEach(h => {
+    const r = h.closest(sel);
+    h.addEventListener('touchstart', ev => {
+      ev.preventDefault(); ev.stopPropagation();
+      const rows = [...box.querySelectorAll(sel)], from = rows.indexOf(r), y0 = ev.touches[0].clientY;
+      const mids = rows.map(x => { const b = x.getBoundingClientRect(); return b.top + b.height / 2; }), hgt = r.offsetHeight;
+      let to = from; r.classList.add('dragging'); rows.forEach(x => { x.style.contentVisibility = 'visible'; if (x !== r) x.style.transition = 'transform .2s'; });
+      if (navigator.vibrate) try { navigator.vibrate(8); } catch {}
+      const move = e => { e.preventDefault(); const dy = e.touches[0].clientY - y0; r.style.transform = `translateY(${dy}px) scale(1.02)`;
+        const y = mids[from] + dy; to = 0; mids.forEach((m, i) => { if (i !== from && y > m) to = i >= from ? i : i + 1; }); if (to > from) to = Math.min(to, rows.length - 1);
+        to = 0; for (let i = 0; i < mids.length; i++) if (y > mids[i]) to = i; if (y < mids[0]) to = 0;
+        rows.forEach((x, i) => { if (x === r) return; x.style.transform = (from < to && i > from && i <= to) ? `translateY(${-hgt}px)` : (from > to && i >= to && i < from) ? `translateY(${hgt}px)` : ''; }); };
+      const end = () => { h.removeEventListener('touchmove', move); h.removeEventListener('touchend', end); h.removeEventListener('touchcancel', end);
+        rows.forEach(x => { x.style.transform = ''; x.style.transition = ''; x.style.contentVisibility = ''; }); r.classList.remove('dragging');
+        if (to !== from) done(from, to); };
+      h.addEventListener('touchmove', move, { passive: false }); h.addEventListener('touchend', end); h.addEventListener('touchcancel', end);
+    }, { passive: false });
+  });
+}
+
+// ---------- v40: the music queue (button in the player) ----------
+function openSongQueue() { renderSongQueue(); $('qv').classList.add('open'); }
+function renderSongQueue() {
+  const L = $('qvList'); L.innerHTML = '';
+  const mk = (id, pos, now) => { const s = byId(id); if (!s) return null; const r = row(); r.classList.add('qs'); if (now) r.classList.add('playing');
+    const a = div('art'); setArt(a, s.name, 20, 'note', s.cover); r.prepend(a);
+    const txt = div('txt'); const nm = div('name'); nm.textContent = s.name; const ar = div('artist'); ar.textContent = now ? 'Spiller nu' : (s.artist || ''); txt.append(nm, ar); r.body.append(txt);
+    if (!now) { r.body.append(btn('<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>', 'ic', () => { queue.splice(pos, 1); renderSongQueue(); }, 'Fjern fra køen'), handle());
+      r.onclick = () => { qpos = pos; playCurrent(); renderSongQueue(); }; }
+    return r; };
+  if (currentId == null || !queue.length) { L.innerHTML = '<div class="qempty">Ingen sange i køen. Start en sang, så vises de næste her.</div>'; return; }
+  const cur = mk(queue[qpos], qpos, true); if (cur) L.append(cur);
+  const box = div('group qbox'); L.append(box);
+  for (let p = qpos + 1; p < queue.length; p++) { const r = mk(queue[p], p, false); if (r) box.append(r); }
+  if (qpos + 1 >= queue.length) box.innerHTML = '<div class="qempty">Der kommer ikke flere sange efter denne.</div>';
+  makeSortable(box, '.row.qs', (from, to) => { const base = qpos + 1, [m] = queue.splice(base + from, 1); queue.splice(base + to, 0, m); renderSongQueue(); });
+}
+$('qvDone').onclick = () => $('qv').classList.remove('open');
+$('npQueue').onclick = () => {
+  openSongQueue();
+};
+
+
+// ---------- Start ----------
+
+// ---------- v44: version, "Nyt i denne version", error log, backup reminder, car view ----------
+const APP_VERSION = 58;
+const WHATS_NEW = ['Podcasts er fjernet – appen er nu kun til din egen musik, helt offline','Hentede afsnit er slettet, så der er mere plads på telefonen','Appen henter intet fra internettet (kun opdateringer af sig selv)'];
+// Error log: the app keeps its last errors (never your songs or data) so they can be sent to Claude
+function logErr(msg, real) { try { const l = JSON.parse(localStorage.errLog || '[]'); l.push({ t: new Date().toISOString().slice(0, 16), v: APP_VERSION, m: String(msg).slice(0, 220) });
+  localStorage.errLog = JSON.stringify(l.slice(-30));
+  if (real) { localStorage.errNew = '1'; errDot(); if (!errToldNow) { errToldNow = true; setTimeout(() => status('Appen har gemt en fejl – se tandhjulet under Alle sange', 4000), 800); } } } catch {} }
+// a red dot on the gear (and on "Alle sange") when a real error has been saved and not yet copied
+let errToldNow = false;
+function errDot() { const on = localStorage.errNew === '1'; $('setBtn').classList.toggle('errdot', on); document.querySelector('nav button[data-tab="all"]')?.classList.toggle('errdot', on); }
+addEventListener('error', e => logErr((e.message || 'Fejl') + (e.lineno ? ' @' + e.lineno : ''), true));
+// v49: expected hiccups (a sound that was interrupted, a file that could not be read) are not errors – no red dot for those
+const NOISE = /Load failed|aborted|AbortError|NotAllowedError|NetworkError|Failed to fetch|interrupted|The request is not allowed/i;
+try { const l = JSON.parse(localStorage.errLog || '[]'), k = l.filter(x => !NOISE.test(x.m)); if (k.length !== l.length) { localStorage.errLog = JSON.stringify(k); if (!k.some(x => x.v >= 48 && !/^Advarsel/.test(x.m))) localStorage.errNew = '0'; } } catch {}   // remove old noise
+addEventListener('unhandledrejection', e => { const m = (e.reason && (e.reason.message || e.reason.name || e.reason)) || '?'; if (NOISE.test(String(m)) || NOISE.test(String(e.reason?.name))) return; logErr('Promise: ' + m, true); });
+errDot();
+{ const w = console.warn.bind(console); console.warn = (...a) => { w(...a); const m = a.map(x => (x && x.message) || String(x)).join(' '); if (!NOISE.test(m)) logErr('Advarsel: ' + m); }; }
+async function copyReport() {
+  const l = JSON.parse(localStorage.errLog || '[]');
+  const txt = [`Min Musik v${APP_VERSION}`, `Hjemmeskærm: ${navigator.standalone ? 'ja' : 'nej'}`, `Enhed: ${navigator.userAgent.replace(/\) .*/, ')')}`,
+    `Sange: ${songs.length} · Playlister: ${meta.playlists.length} · Favoritter: ${meta.favs.length}`,
+    '', 'Låseskærm-knapper: ' + lockLog, '', 'Spolinger:', ...(JSON.parse(localStorage.seekLog || '[]').length ? JSON.parse(localStorage.seekLog) : ['ingen endnu']),
+    '', l.length ? l.map(x => `${x.t} v${x.v}: ${x.m}`).join('\n') : 'Ingen fejl gemt.'].join('\n');
+  localStorage.errNew = ''; errDot();
+  try { await navigator.clipboard.writeText(txt); await dialog({ title: 'Fejlrapport kopieret', msg: 'Sæt den ind i beskeden til Claude. Den indeholder kun fejlbeskeder – ingen sange eller personlige data.', ok: 'OK', alert: true }); }
+  catch { await dialog({ title: 'Fejlrapport', msg: txt.slice(0, 1500), ok: 'OK', alert: true }); }
+}
+function whatsNew(force) {
+  const seen = +localStorage.seenVersion || 0; localStorage.seenVersion = APP_VERSION;
+  if (!force && (!seen || seen >= APP_VERSION)) return;   // not on the very first start
+  dialog({ title: `Opdateret til version ${APP_VERSION}`, msg: WHATS_NEW.map(x => '• ' + x).join('\n'), ok: 'Fedt', alert: true });
+  const pEl = $('dlg').querySelector('p'); if (pEl) { pEl.style.textAlign = 'left'; pEl.style.whiteSpace = 'pre-line'; pEl.style.lineHeight = '1.45'; }
+}
+function backupReminder() {
+  if (!meta.firstRun) { meta.firstRun = Date.now(); saveMeta(); return; }
+  const last = Math.max(meta.lastBackup || 0, meta.firstRun, meta.backupAsk || 0);
+  if (!(songs.length || meta.playlists.length) || Date.now() - last < 30 * 864e5) return;
+  meta.backupAsk = Date.now() - 23 * 864e5; saveMeta();   // "Senere" = ask again in a week
+  dialog({ title: 'Tid til backup', msg: 'Gem dine playlister og favoritter i Filer, så du ikke mister dem, hvis du skifter telefon. Det tager 5 sekunder.', ok: 'Gem backup' })
+    .then(ok => { if (ok) saveBackup(); });
+}
+setTimeout(() => { whatsNew(); backupReminder(); }, 2500);
+syncPlay();
+(async () => {
+  db = await openDB();
+  if (navigator.storage?.persist) navigator.storage.persist();
+  loadSongs().then(restoreNow).catch(() => {});
+  // v58: podcasts removed – free the space their downloaded episodes used, and stop the old notification sign-up
+  try { if (db.objectStoreNames.contains('episodes')) req(tx('readwrite', 'episodes').clear()).catch(() => {}); } catch {}
+  if ('serviceWorker' in navigator) navigator.serviceWorker.ready.then(r => r.pushManager && r.pushManager.getSubscription()).then(sub => sub && sub.unsubscribe()).catch(() => {});
+  try { if (navigator.clearAppBadge) navigator.clearAppBadge().catch(() => {}); caches.delete('minmusik-badge').catch(() => {}); } catch {}   // no more number on the app icon
+  if ('serviceWorker' in navigator) {
+    // Look for a new version when the app opens and every time it comes back to the screen
+    navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(reg => {
+      const check = () => reg.update().catch(() => {});
+      check(); document.addEventListener('visibilitychange', () => { if (!document.hidden) check(); });
+    });
+    // A new version took over: reload once, unless something is playing
+    let reloaded = false;
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      if (reloaded) return; reloaded = true;
+      if (audio.paused) { saveNow(true); location.reload(); } else status('Ny version klar – den bruges næste gang du åbner appen', 4000);
+    });
+  }
+})();
+
+
+var swiping = false, eatClick = false; // the tap that ends a long press must not also count as a tap
+document.addEventListener('touchstart', () => { eatClick = false; }, { capture: true, passive: true });
+
+
+
+
+// ---------- Sort songs ----------
+$('sortBtn').onclick = () => {
+  if (tab === 'fav') {   // v54: own sort for favourites, default = the order they were starred
+    const cur = meta.favSort || 'own', opts = Object.assign({ own: 'Når de blev favorit' }, SORTS);
+    return sheet('Sortér favoritter efter', Object.entries(opts).map(([k, label]) => [(k === cur ? '✓  ' : '') + label, () => { meta.favSort = k; saveMeta(); render(TOP); }]));
+  }
+  const cur = meta.sort || 'az';
+  sheet('Sortér sange efter', Object.entries(SORTS).map(([k, label]) => [(k === cur ? '✓  ' : '') + label, () => { meta.sort = k; saveMeta(); render(TOP); }]));
+};
+
+
+// ---------- Smooth screen changes ----------
+let lastView = '';
+// Screen changes glide like in iOS: tabs slide sideways, opening a playlist slides in from the right
+const TABS = ['all', 'fav', 'pl'];
+const viewKey = () => tab + '|' + (openPl || '');
+const viewDepth = () => openPl ? 1 : 0;
+let lastTab = tab, lastDepth = 0, vtBusy = false;
+function animateView() {
+  const key = viewKey();
+  if (key === lastView) return; lastView = key;
+  if (document.startViewTransition) return;   // handled by the glide below
+  document.body.classList.remove('viewIn'); void document.body.offsetWidth; document.body.classList.add('viewIn');
+}
+function movePill() {
+  const b = document.querySelector('nav button.active'), p = document.querySelector('nav .pill'); if (!b || !p) return;
+  p.style.width = b.offsetWidth + 'px'; p.style.transform = `translateX(${b.offsetLeft}px)`;
+}
+var restoreScroll = +lastPlace.scroll || 0;
+const saveScroll = () => { try { const v = JSON.parse(localStorage.view || '{}'); v.scroll = Math.round($('main').scrollTop); localStorage.view = JSON.stringify(v); } catch {} };
+document.addEventListener('visibilitychange', () => { if (document.hidden) saveScroll(); }); addEventListener('pagehide', saveScroll);
+// v48: smooth screen changes, done like iOS – the screen is never empty:
+//  1) a light copy of what you see now (only the visible rows) is laid on top,
+//  2) the new screen is built underneath,
+//  3) two frames later – when the phone has finished drawing it – the copy glides/fades away while the new screen glides in.
+// Only transform + opacity are animated (done by the graphics chip), and nothing starts before the drawing is done.
+const TOP = 'top', reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const EASE = 'cubic-bezier(.32,.72,0,1)', scrollMem = {};
+let wantTop = false, ghost = null;
+const shown = m => [...m.children].filter(k => k.offsetParent !== null);
+function viewDir() {
+  const ti = TABS.indexOf(tab) - TABS.indexOf(lastTab), dd = viewDepth() - lastDepth;
+  return ti > 0 ? 'left' : ti < 0 ? 'right' : dd > 0 ? 'push' : dd < 0 ? 'pop' : 'fade';
+}
+// copy of the visible part of the screen (same look, no ids that the app looks up first – it sits after the real one)
+function makeGhost(m) {
+  const g = m.cloneNode(false), top = m.scrollTop, H = innerHeight;
+  g.removeAttribute('id'); g.id = 'main'; g.className = m.className + ' ghost'; g.setAttribute('aria-hidden', 'true'); g.inert = true;
+  for (const k of shown(m)) {
+    if (k.id !== 'list' || k.children.length < 40) { g.append(k.cloneNode(true)); continue; }
+    const l = k.cloneNode(false), kids = [...k.children]; let skipped = 0, first = null;
+    for (const r of kids) {
+      const rr = r.getBoundingClientRect();
+      if (rr.bottom < -60) { skipped = rr.bottom; continue; }
+      if (rr.top > H + 60) break;
+      if (!first) { first = r; const sp = document.createElement('div'); sp.style.height = Math.max(0, r.offsetTop - kids[0].offsetTop) + 'px'; l.append(sp); }
+      l.append(r.cloneNode(true));
+    }
+    g.append(l);
+  }
+  m.after(g); g.scrollTop = top;
+  return g;
+}
+const MOVE = { push: [-70, 90], pop: [110, -50], left: [-18, 24], right: [18, -24], fade: [0, 0] };   // px: old copy moves / new starts at
+const _render = render;
+render = function (arg) {
+  if (arg === TOP) wantTop = true;
+  const m = $('main'), key = viewKey(), changed = lastView && key !== lastView, dir = changed ? viewDir() : 'fade';
+  const anim = changed && !fastTabs && !reduceMotion;
+  if (changed) scrollMem[lastView] = m.scrollTop;
+  if (anim && ghost) { ghost.remove(); ghost = null; }
+  const g = anim ? makeGhost(m) : null;
+  document.documentElement.dataset.dir = dir;
+  lastTab = tab; lastDepth = viewDepth();
+  const r = _render.apply(this, arguments); movePill();
+  try { localStorage.view = JSON.stringify({ tab, openPl }); } catch {}
+  if (restoreScroll && $('list').children.length) { const y = restoreScroll; restoreScroll = 0; wantTop = false; setTimeout(() => { m.scrollTop = y; }, 450); }
+  if (changed) {
+    if (dir === 'pop' && scrollMem[key] != null) m.scrollTop = scrollMem[key];   // back = same place in the list as before
+    else if (wantTop || dir !== 'fade') m.scrollTop = 0;
+  } else if (wantTop) m.scrollTop = 0;
+  lastView = key; wantTop = false;
+  if (anim) {
+    const [out, inn] = MOVE[dir], ms = dir === 'push' || dir === 'pop' ? 380 : 260;
+    ghost = g;
+    const ga = g.animate([{ opacity: 1, transform: 'translate3d(0,0,0)' }, { opacity: 0, transform: `translate3d(${out}px,0,0)` }],
+      { duration: ms * .7, delay: 34, easing: 'cubic-bezier(.3,0,.6,1)', fill: 'both' });
+    ga.onfinish = () => { g.remove(); if (ghost === g) ghost = null; };
+    shown(m).forEach(k => k.animate([{ opacity: 0, transform: `translate3d(${inn}px,0,0)` }, { opacity: 1, transform: 'translate3d(0,0,0)' }],
+      { duration: ms, delay: 34, easing: EASE, fill: 'backwards' }));
+  }
+  fastTabs = false;
+  return r;
+};
+addEventListener('resize', movePill);
+// v49: swipe from the left edge = back (like iOS). The page follows the finger; let go past ~1/4 of the screen (or flick) to go back.
+(() => {
+  const m = $('main'); let x0 = null, y0 = 0, t0 = 0, dx = 0, on = false;
+  const canBack = () => !$('back').classList.contains('hidden') && !$('np').classList.contains('open');
+  const setX = (x, anim) => shown(m).forEach(k => { k.style.transition = anim ? 'transform .28s cubic-bezier(.32,.72,0,1), opacity .28s' : 'none';
+    k.style.transform = x ? `translate3d(${x}px,0,0)` : ''; k.style.opacity = x ? String(1 - Math.min(.5, x / innerWidth)) : ''; });
+  const clear = () => shown(m).forEach(k => { k.style.transition = k.style.transform = k.style.opacity = ''; });
+  m.addEventListener('touchstart', e => { const t = e.touches[0]; x0 = e.touches.length === 1 && t.clientX < 26 && canBack() ? t.clientX : null; y0 = t.clientY; t0 = performance.now(); dx = 0; on = false; }, { passive: true, capture: true });
+  m.addEventListener('touchmove', e => {
+    if (x0 == null) return; const t = e.touches[0], ddx = t.clientX - x0, ddy = t.clientY - y0;
+    if (!on) { if (Math.abs(ddy) > 12 && Math.abs(ddy) > ddx) { x0 = null; return; } if (ddx < 8) return; on = true; }
+    e.stopPropagation(); if (e.cancelable) e.preventDefault(); dx = Math.max(0, ddx); setX(dx);
+  }, { passive: false, capture: true });
+  const end = e => {
+    if (x0 == null) return; x0 = null; if (!on) return; e.stopPropagation(); on = false;
+    const fast = dx > 40 && dx / (performance.now() - t0) > .5;
+    if (dx > innerWidth * .25 || fast) { clear(); eatClick = true; setTimeout(() => { eatClick = false; }, 400); $('back').click(); }
+    else { setX(0, true); setTimeout(clear, 300); }
+  };
+  m.addEventListener('touchend', end, { capture: true }); m.addEventListener('touchcancel', end, { capture: true });
+})();
+
+// ---------- iOS: put the page back in place after the keyboard closes ----------
+document.addEventListener('focusout', () => setTimeout(() => { if (!document.activeElement || document.activeElement === document.body) window.scrollTo(0, 0); }, 80));
+if (window.visualViewport) visualViewport.addEventListener('resize', () => { if (visualViewport.height >= window.innerHeight - 1) window.scrollTo(0, 0); });
+
+// ---------- Pull down to read the music library again ----------
+(() => {
+  const main = $('main'), ptr = document.createElement('div'); ptr.id = 'ptr';
+  ptr.innerHTML = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M20 12a8 8 0 1 1-2.34-5.66"/><path d="M20 4v4.5h-4.5"/></svg>';
+  document.body.append(ptr);
+  const LIMIT = 70; let y0 = null, pull = 0, busy = false;
+  const set = (p, anim) => { const t = anim ? 'transform .35s cubic-bezier(.2,.8,.2,1), opacity .25s' : 'none';
+    main.style.transition = ptr.style.transition = t; main.style.transform = p ? `translateY(${p}px)` : '';
+    ptr.style.opacity = Math.min(1, p / 40); ptr.style.transform = `translateY(${Math.min(p, LIMIT) * .35}px) rotate(${p * 4}deg)`; };
+  main.addEventListener('touchstart', e => {
+    y0 = (!busy && main.scrollTop <= 0 && e.touches.length === 1) ? e.touches[0].clientY : null; pull = 0;   // v53: pull to refresh on every page
+  }, { passive: true });
+  main.addEventListener('touchmove', e => {
+    if (y0 == null) return;
+    if (swiping) { y0 = null; if (pull) set(0, true); pull = 0; return; }
+    const d = e.touches[0].clientY - y0;
+    if (d <= 0 || main.scrollTop > 0) { if (pull) set(0, false); y0 = d <= 0 ? y0 : null; pull = 0; return; }
+    e.preventDefault(); pull = Math.min(110, d * .5); set(pull, false); ptr.classList.toggle('ready', pull >= LIMIT);
+  }, { passive: false });
+  const end = async () => {
+    if (y0 == null) return; y0 = null;
+    if (pull < LIMIT) { pull = 0; set(0, true); return; }
+    busy = true; pull = 0; set(52, true); ptr.style.opacity = 1; ptr.classList.add('spin');
+    if (navigator.vibrate) try { navigator.vibrate(10); } catch {}
+    const n0 = songs.length; try { await loadSongs(); } catch (err) { console.warn(err); }   // read the library again (songs, covers, playlists)
+    await new Promise(r => setTimeout(r, 350));
+    status(songs.length > n0 ? `${songs.length - n0} nye sange` : `Opdateret · ${songs.length} sange`, 2000);
+    ptr.classList.remove('spin', 'ready'); set(0, true); busy = false;
+  };
+  main.addEventListener('touchend', end); main.addEventListener('touchcancel', end);
+})();
+</script>
+</body>
+</html>
