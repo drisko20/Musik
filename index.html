@@ -1,7 +1,8 @@
 <!doctype html>
 <!--
-  Min Musik – version 59 (16.12.2026)
+  Min Musik – version 60 (18.12.2026)
   Ændringslog:
+  v60: Nyt app-ikon (D20 med krone) + valg mellem mørkt og lyst ikon i Indstillinger.
   v59: Nyt app-ikon (D20, mikrofon gennem murstensvæg) – D's eget billede, beskåret til firkant.
   v58: PODCASTS FJERNET (D): kun offline musik. Podcast-fane, feeds, hentning, kø, notifikationer, hastighed og spol-indstillinger fjernet.
        Hentede afsnit og podcast-data slettes ved første start. CSP: ingen eksterne kilder (connect/img/media kun egen side + blob/data).
@@ -122,8 +123,10 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Musik">
 <meta name="theme-color" content="#2e2d36">
-<link rel="manifest" href="manifest.webmanifest">
-<link rel="apple-touch-icon" href="apple-touch-icon.png?v=59">
+<link rel="manifest" id="mfLink" href="manifest.webmanifest">
+<link rel="apple-touch-icon" id="iconLink" href="apple-touch-icon.png?v=60">
+<script>/* v60: chosen app icon (dark/light) – used when the app is added to the home screen */
+try { if (localStorage.getItem('mmIcon') === 'lys') { document.getElementById('iconLink').href = 'apple-touch-icon-lys.png?v=60'; document.getElementById('mfLink').href = 'manifest-lys.webmanifest'; } } catch {}</script>
 <style>
   :root {
     --bg:#0a0a0e; --cell:rgba(46,45,56,.62); --text:#fff; --dim:rgba(235,235,245,.6); --sep:rgba(84,84,88,.6);
@@ -1569,7 +1572,7 @@ function setMeta(title, artist, album, img) {
   if (img) {
     const apple = /\/\d{3,4}x\d{3,4}(bb|cc)?\.(jpg|jpeg|png|webp)(\?.*)?$/i.test(img);
     for (const n of [96, 128, 192, 256, 384, 512, 600]) art.push({ src: apple ? img.replace(/\/(\d{3,4})x\1(bb|cc)?\.(jpg|jpeg|png|webp)(\?.*)?$/i, `/${n}x${n}bb.jpg`) : img, sizes: `${n}x${n}`, type: 'image/jpeg' });
-  } else art.push({ src: new URL('icon-512.png', location.href).href, sizes: '512x512', type: 'image/png' });
+  } else art.push({ src: new URL(localStorage.getItem('mmIcon') === 'lys' ? 'icon-512-lys.png' : 'icon-512.png', location.href).href, sizes: '512x512', type: 'image/png' });
   try { navigator.mediaSession.metadata = new MediaMetadata({ title, artist, album: album || 'Min Musik', artwork: art }); } catch {}
 }
 
@@ -1672,10 +1675,30 @@ function loadBackup() {
   };
   inp.click();
 }
+// ---------- v60: dark or light app icon ----------
+// iOS reads the icon only when the app is added to the home screen, so the choice
+// is saved here and used the next time the app is added (from Safari).
+function pickIcon() {
+  const cur = localStorage.getItem('mmIcon') === 'lys' ? 'lys' : 'mork';
+  const set = v => {
+    if (v === 'lys') localStorage.setItem('mmIcon', 'lys'); else localStorage.removeItem('mmIcon');
+    $('iconLink').href = v === 'lys' ? 'apple-touch-icon-lys.png?v=60' : 'apple-touch-icon.png?v=60';
+    $('mfLink').href = v === 'lys' ? 'manifest-lys.webmanifest' : 'manifest.webmanifest';
+    dialog({ title: v === 'lys' ? 'Lyst ikon valgt' : 'Mørkt ikon valgt', alert: true, ok: 'OK',
+      msg: navigator.standalone || matchMedia('(display-mode: standalone)').matches
+        ? 'iPhone skifter ikke ikonet på en app, der allerede ligger på hjemmeskærmen. Vælg ikonet i Safari, lige før du trykker Del → Føj til hjemmeskærm.'
+        : 'Tryk nu Del → Føj til hjemmeskærm, så bruges dette ikon.' });
+  };
+  sheet('App-ikon', [
+    ['Mørkt', () => set('mork'), '', 'icon-192.png', cur === 'mork' ? '✓ Valgt' : ''],
+    ['Lyst', () => set('lys'), '', 'icon-192-lys.png', cur === 'lys' ? '✓ Valgt' : ''],
+  ]);
+}
 $('setBtn').onclick = () => sheet(`Indstillinger · version ${APP_VERSION}`, [
   ['Gem backup', saveBackup],
   ['Gendan backup', loadBackup],
   ['Lagerplads', storageInfo],
+  ['App-ikon', pickIcon],
   ['Synkronisér med mappe', () => $('syncBtn').click()],
   ['Nyt i denne version', () => whatsNew(true)],
   [localStorage.errNew === '1' ? 'Kopiér fejlrapport  🔴' : 'Kopiér fejlrapport', copyReport],
@@ -1732,8 +1755,8 @@ $('npQueue').onclick = () => {
 // ---------- Start ----------
 
 // ---------- v44: version, "Nyt i denne version", error log, backup reminder, car view ----------
-const APP_VERSION = 59;
-const WHATS_NEW = ['Nyt app-ikon: D20 med mikrofon gennem muren'];
+const APP_VERSION = 60;
+const WHATS_NEW = ['Nyt app-ikon: D20 med krone', 'Vælg mørkt eller lyst ikon under Indstillinger → App-ikon'];
 // Error log: the app keeps its last errors (never your songs or data) so they can be sent to Claude
 function logErr(msg, real) { try { const l = JSON.parse(localStorage.errLog || '[]'); l.push({ t: new Date().toISOString().slice(0, 16), v: APP_VERSION, m: String(msg).slice(0, 220) });
   localStorage.errLog = JSON.stringify(l.slice(-30));

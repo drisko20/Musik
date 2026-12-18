@@ -23,7 +23,7 @@ jobs:
       # only the app's own files go online (not README, not the workflow)
       - run: |
           mkdir site
-          cp index.html sw.js manifest.webmanifest icon-192.png icon-512.png apple-touch-icon.png dj.png site/
+          cp index.html sw.js manifest.webmanifest icon-192.png icon-512.png apple-touch-icon.png dj.png manifest-lys.webmanifest icon-192-lys.png icon-512-lys.png apple-touch-icon-lys.png site/
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
