@@ -1,7 +1,9 @@
 <!doctype html>
 <!--
-  Min Musik – version 60 (18.12.2026)
+  Min Musik – version 61 (23.12.2026)
   Ændringslog:
+  v61: Ny Hjem-side (Dagens mix, spillet for nylig, mest spillet, senest tilføjet, favoritter). "Alle sange" hedder nu
+       Bibliotek med Sange / Album / Kunstnere. Swipe til venstre på en sang = Føj til kø (også i •••-menuen).
   v60: Nyt app-ikon (D20 med krone) + valg mellem mørkt og lyst ikon i Indstillinger.
   v59: Nyt app-ikon (D20, mikrofon gennem murstensvæg) – D's eget billede, beskåret til firkant.
   v58: PODCASTS FJERNET (D): kun offline musik. Podcast-fane, feeds, hentning, kø, notifikationer, hastighed og spol-indstillinger fjernet.
@@ -124,9 +126,9 @@
 <meta name="apple-mobile-web-app-title" content="Musik">
 <meta name="theme-color" content="#2e2d36">
 <link rel="manifest" id="mfLink" href="manifest.webmanifest">
-<link rel="apple-touch-icon" id="iconLink" href="apple-touch-icon.png?v=60">
+<link rel="apple-touch-icon" id="iconLink" href="apple-touch-icon.png?v=61">
 <script>/* v60: chosen app icon (dark/light) – used when the app is added to the home screen */
-try { if (localStorage.getItem('mmIcon') === 'lys') { document.getElementById('iconLink').href = 'apple-touch-icon-lys.png?v=60'; document.getElementById('mfLink').href = 'manifest-lys.webmanifest'; } } catch {}</script>
+try { if (localStorage.getItem('mmIcon') === 'lys') { document.getElementById('iconLink').href = 'apple-touch-icon-lys.png?v=61'; document.getElementById('mfLink').href = 'manifest-lys.webmanifest'; } } catch {}</script>
 <style>
   :root {
     --bg:#0a0a0e; --cell:rgba(46,45,56,.62); --text:#fff; --dim:rgba(235,235,245,.6); --sep:rgba(84,84,88,.6);
@@ -715,13 +717,48 @@ try { if (localStorage.getItem('mmIcon') === 'lys') { document.getElementById('i
   #np .npq #npSleep.on { color:var(--accent); }
   #list.bars .row.playing .eplay { color:var(--accent); border-color:rgba(10,132,255,.7) !important; }
   #np .npq:not(.song) #npQueue { width:44px; height:44px; border-radius:50%; }
+  /* ---- v61: swipe left = add to the queue ---- */
+  .row .swipeAct.addq { left:100%; right:auto; justify-content:flex-start; padding:0 0 0 20px; background:#ff9f0a; }
+  #list.sbars > .row .swipeAct.addq { right:auto; left:calc(100% + 2px); }
+  /* ---- v61: Home page ---- */
+  #list.home { padding:0 0 8px; margin:6px 0 0 !important; overflow:visible !important; background:none !important; border:0 !important; box-shadow:none !important; }
+  .hmix { margin:6px 18px 6px; min-height:84px; border-radius:24px; display:flex; align-items:center; gap:14px; padding:14px 18px; cursor:pointer;
+    background:linear-gradient(120deg, rgba(255,55,95,.5), rgba(94,92,230,.5)); border:.5px solid var(--glassLine);
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.3), 0 10px 30px rgba(0,0,0,.3); -webkit-backdrop-filter:blur(20px) saturate(160%); backdrop-filter:blur(20px) saturate(160%); }
+  .hmix .pb { width:52px; height:52px; border-radius:50%; flex:none; display:grid; place-items:center; color:#111;
+    background:linear-gradient(160deg, #fff, rgba(255,255,255,.8)); box-shadow:inset 0 1px 0 #fff, 0 4px 12px rgba(0,0,0,.3); }
+  .hmix b { display:block; font-size:18px; font-weight:700; } .hmix small { display:block; font-size:14px; color:rgba(255,255,255,.82); margin-top:2px; }
+  .hmix:active { transform:scale(.97); }
+  .hsec { display:flex; align-items:baseline; justify-content:space-between; padding:18px 22px 8px; }
+  .hsec b { font-size:21px; font-weight:700; }
+  .hsec button { min-height:44px; padding:0 4px; margin:-12px 0; background:none; border:0; color:var(--accent); font:500 15px -apple-system, system-ui, sans-serif; }
+  .hrow { display:flex; gap:12px; overflow-x:auto; padding:2px 18px 6px; scroll-snap-type:x mandatory; scroll-padding:0 18px; -webkit-overflow-scrolling:touch; scrollbar-width:none; overscroll-behavior-x:contain; }
+  .hrow::-webkit-scrollbar { display:none; }
+  .hcard { flex:none; width:132px; scroll-snap-align:start; cursor:pointer; }
+  .hcard .art { width:132px !important; height:132px !important; border-radius:16px !important; box-shadow:0 8px 22px rgba(0,0,0,.4), inset 0 0 0 .5px rgba(255,255,255,.15); }
+  .hcard .n, .hcard .a { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .hcard .n { font-size:14px; font-weight:600; margin-top:7px; } .hcard .a { font-size:13px; color:var(--dim); }
+  .hcard:active { transform:scale(.96); } .hcard.playing .n { color:var(--accent); }
+  /* ---- v61: Bibliotek – songs / albums / artists ---- */
+  .lseg { position:relative; display:flex; margin:2px 18px 10px; padding:3px; border-radius:22px; background:var(--glass); border:.5px solid var(--glassLine);
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.12); -webkit-backdrop-filter:blur(20px) saturate(160%); backdrop-filter:blur(20px) saturate(160%); }
+  .lseg button { flex:1; min-height:38px; border:0; border-radius:19px; background:none; color:var(--text); opacity:.85; font:600 14px -apple-system, system-ui, sans-serif; }
+  .lseg button.on { opacity:1; background:linear-gradient(160deg, rgba(255,255,255,.26), rgba(255,255,255,.08)); box-shadow:inset 0 1px 0 rgba(255,255,255,.35), 0 0 0 .5px rgba(255,255,255,.3), 0 4px 12px rgba(0,0,0,.25); }
+  #list.agrid { display:grid; grid-template-columns:1fr 1fr; gap:18px 14px; margin:4px 18px 0 !important; overflow:visible !important; background:none !important; border:0 !important; box-shadow:none !important; }
+  .acard { cursor:pointer; min-width:0; }
+  .acard .art { width:100% !important; height:auto !important; aspect-ratio:1; border-radius:18px !important; box-shadow:0 8px 22px rgba(0,0,0,.4), inset 0 0 0 .5px rgba(255,255,255,.15); }
+  .acard .n, .acard .a { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .acard .n { font-size:15px; font-weight:600; margin-top:8px; } .acard .a { font-size:13px; color:var(--dim); margin-top:1px; }
+  .acard:active { transform:scale(.96); }
+  #list.sbars > .row.artist .art { border-radius:50% !important; }
+  .podhead .pcover.round50 { border-radius:50% !important; }
 </style>
 </head>
 <body>
 <div id="main">
   <div class="topbar">
     <button id="back" class="tb hidden"><svg width="12" height="20" viewBox="0 0 12 20"><path d="M10 2 2 10l8 8" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg><span id="backLabel" hidden>Playlister</span></button>
-    <h1 id="title">Alle sange</h1>
+    <h1 id="title">Bibliotek</h1>
     <div class="right">
       <button id="plMenu" class="round hidden" aria-label="Mere"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg></button>
       <button id="sortBtn" class="round" aria-label="Sortér"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4v16M3.5 16.5 7 20l3.5-3.5M17 20V4M13.5 7.5 17 4l3.5 3.5"/></svg></button>
@@ -751,7 +788,8 @@ try { if (localStorage.getItem('mmIcon') === 'lys') { document.getElementById('i
     <button id="miniNext" aria-label="Næste"></button>
   </div>
   <nav><span class="pill" aria-hidden="true"></span>
-    <button data-tab="all" class="active"><svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor"><path d="M9 18.5a3 3 0 1 1-2-2.83V5.5l12-2.5v12.5a3 3 0 1 1-2-2.83V6.6l-8 1.67z"/></svg>Alle sange</button>
+    <button data-tab="home"><svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor"><path d="M12 3.2 2.8 11a1 1 0 0 0 1.3 1.5l.9-.8V19a2 2 0 0 0 2 2h3v-5.5h4V21h3a2 2 0 0 0 2-2v-7.3l.9.8a1 1 0 0 0 1.3-1.5z"/></svg>Hjem</button>
+    <button data-tab="all" class="active"><svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor"><path d="M9 18.5a3 3 0 1 1-2-2.83V5.5l12-2.5v12.5a3 3 0 1 1-2-2.83V6.6l-8 1.67z"/></svg>Bibliotek</button>
     <button data-tab="fav"><svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2.8l2.8 5.8 6.3.9-4.6 4.4 1.1 6.3L12 17.2l-5.6 3 1.1-6.3L2.9 9.5l6.3-.9z"/></svg>Favoritter</button>
     <button data-tab="pl"><svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor"><rect x="3" y="5" width="12" height="2.2" rx="1.1"/><rect x="3" y="10" width="12" height="2.2" rx="1.1"/><rect x="3" y="15" width="8" height="2.2" rx="1.1"/><path d="M17 8.5l5-1.3v8.3a2.6 2.6 0 1 1-1.8-2.5V9.6l-1.4.4v7.3a2.6 2.6 0 1 1-1.8-2.5z"/></svg>Playlister</button>
   </nav>
@@ -842,6 +880,7 @@ function readID3(u, dv) {
     const b = u.subarray(o + hdr, o + hdr + size);
     if (id === 'TIT2' || id === 'TT2') out.title = text(b);
     else if (id === 'TPE1' || id === 'TP1') out.artist = text(b);
+    else if (id === 'TALB' || id === 'TAL') out.album = text(b);
     else if ((id === 'APIC' || id === 'PIC') && (!out.pic || b[ver === 2 ? 4 : 1 + b.indexOf(0, 1)] === 3)) {
       const enc = b[0]; let i, mime;
       if (ver === 2) { mime = 'image/' + td('latin1', b.subarray(1, 4)).toLowerCase().replace('jpg','jpeg'); i = 5; }
@@ -863,7 +902,7 @@ function readFLAC(u, dv, s4) {
       let p = o; const vl = dv.getUint32(p, true); p += 4 + vl; const n = dv.getUint32(p, true); p += 4;
       for (let k = 0; k < n; k++) { const l = dv.getUint32(p, true); p += 4; const c = td('utf-8', u.subarray(p, p + l)); p += l;
         const [key, ...v] = c.split('='); const K = key.toUpperCase();
-        if (K === 'TITLE') out.title = v.join('='); if (K === 'ARTIST') out.artist = v.join('='); }
+        if (K === 'TITLE') out.title = v.join('='); if (K === 'ARTIST') out.artist = v.join('='); if (K === 'ALBUM') out.album = v.join('='); }
     } else if (type === 6 && !out.pic) {
       let p = o + 4; const ml = dv.getUint32(p); p += 4; const mime = td('latin1', u.subarray(p, p + ml)); p += ml;
       const dl = dv.getUint32(p); p += 4 + dl + 16; const sz = dv.getUint32(p); p += 4;
@@ -883,13 +922,14 @@ function readMP4(u, dv, s4) {
       if (size < 8) break;
       if (['moov','udta','ilst'].includes(type)) walk(o + h, o + size);
       else if (type === 'meta') walk(o + h + 4, o + size);
-      else if (['covr','\u00a9nam','\u00a9ART'].includes(type)) {
+      else if (['covr','\u00a9nam','\u00a9ART','\u00a9alb'].includes(type)) {
         const d = o + h; // child "data" atom: 8 header + 4 type + 4 locale
         if (s4(d + 4) === 'data') {
           const kind = dv.getUint32(d + 8) & 0xffffff, body = u.subarray(d + 16, d + dv.getUint32(d));
           if (type === 'covr' && !out.pic) out.pic = { mime: kind === 14 ? 'image/png' : 'image/jpeg', data: body.slice() };
           if (type === '\u00a9nam') out.title = td('utf-8', body);
           if (type === '\u00a9ART') out.artist = td('utf-8', body);
+          if (type === '\u00a9alb') out.album = td('utf-8', body);
         }
       }
       o += size;
@@ -914,7 +954,7 @@ async function makeThumb(pic) {
 }
 async function buildInfo(id, fileName, buf) {
   const tags = readTags(buf);
-  return { id, name: (tags.title || '').trim() || cleanName(fileName), artist: (tags.artist || '').trim(), cover: await makeThumb(tags.pic) };
+  return { id, name: (tags.title || '').trim() || cleanName(fileName), artist: (tags.artist || '').trim(), album: (tags.album || '').trim(), cover: await makeThumb(tags.pic) };
 }
 
 // ---------- Storage ----------
@@ -942,10 +982,10 @@ function saveMeta() { try { localStorage.setItem('minmusik-meta', JSON.stringify
 // ---------- State ----------
 const $ = id => document.getElementById(id);
 const audio = $('audio');
-let songs = [], tab = 'all', openPl = null;
+let songs = [], tab = 'all', openPl = null, openGrp = null;   // v61: openGrp = an open album or artist
 // v42: open where you left off (tab, playlist and scroll position)
 const lastPlace = (() => { try { return JSON.parse(localStorage.view || '{}'); } catch { return {}; } })();
-if (['all', 'fav', 'pl'].includes(lastPlace.tab)) { tab = lastPlace.tab; openPl = lastPlace.openPl || null; }
+if (['home', 'all', 'fav', 'pl'].includes(lastPlace.tab)) { tab = lastPlace.tab; openPl = lastPlace.openPl || null; }
 let nowItem = null;
 let queue = [], qpos = -1, shuffle = false, repeat = false, currentUrl = null, currentId = null;
 const byId = id => songs.find(s => s.id === id);
@@ -970,13 +1010,14 @@ async function loadSongs() {
   const all = infos.filter(i => keySet.has(i.id)).map(i => {
     let cover = null;
     if (i.cover) { cover = URL.createObjectURL(new Blob([i.cover], { type: 'image/jpeg' })); coverUrls.set(i.id, cover); }
-    return { id: i.id, name: i.name, artist: i.artist || '', cover };
+    return { id: i.id, name: i.name, artist: i.artist || '', album: i.album || '', cover };
   });
   songs = all.sort((a,b) => a.name.localeCompare(b.name, 'da'));
   const ids = new Set(songs.map(s => s.id));
   meta.favs = meta.favs.filter(id => ids.has(id));
   meta.playlists.forEach(p => p.songs = p.songs.filter(id => ids.has(id)));
   saveMeta(); render();
+  setTimeout(() => upgradeAlbums(infos), 1500);
 }
 const SORTS = { recent: 'Nyligt tilføjet', az: 'Alfabetisk', artist: 'Kunstner' };
 const COLL = new Intl.Collator('da', { sensitivity: 'base' }); // one shared sorter: much faster than localeCompare per pair
@@ -987,6 +1028,7 @@ function sorted(list, how) {
   return a.sort((x, y) => c(x.name, y.name));
 }
 function viewSongs() {
+  if (tab === 'all' && openGrp) return grpSongs(openGrp);
   if (tab === 'all') return sorted(songs);
   if (tab === 'fav') {   // v54: favourites keep the order D starred them in, unless another order is chosen
     const fs = meta.favSort || 'own';
@@ -1000,18 +1042,22 @@ function viewSongs() {
 var rowsToken = 0;
 function render() {
   rowsToken++; $('podx').textContent = ''; $('list').classList.remove('sbars', 'bars');
-  $('syncBtn').classList.toggle('hidden', tab !== 'all'); $('setBtn').classList.toggle('hidden', tab !== 'all'); $('syncBtn').classList.add('hidden'); $('sortBtn').classList.toggle('hidden', !(tab === 'all' || tab === 'fav')); $('backLabel').textContent = 'Playlister'; $('title').classList.remove('long');
+  $('syncBtn').classList.toggle('hidden', tab !== 'all'); $('setBtn').classList.toggle('hidden', tab !== 'all' && tab !== 'home'); $('syncBtn').classList.add('hidden'); $('sortBtn').classList.toggle('hidden', !(tab === 'all' || tab === 'fav')); $('backLabel').textContent = 'Playlister'; $('title').classList.remove('long');
   const pl = openPl && meta.playlists.find(p => p.id === openPl);
   const plList = tab === 'pl' && !pl;
   $('syncBtn').classList.toggle('hidden', !plList);   // v44: sync folders right from Playlister
-  $('title').textContent = tab === 'all' ? 'Alle sange' : tab === 'fav' ? 'Favoritter' : pl ? '' : 'Playlister';   // v48: a playlist shows its name under the big cover
-  $('back').classList.toggle('hidden', !pl);
+  $('title').textContent = tab === 'home' ? 'Hjem' : tab === 'all' ? (openGrp ? '' : 'Bibliotek') : tab === 'fav' ? 'Favoritter' : pl ? '' : 'Playlister';   // v48: a playlist shows its name under the big cover
+  $('back').classList.toggle('hidden', !pl && !(tab === 'all' && openGrp));
+  if (tab !== 'all') openGrp = null;
   $('plMenu').classList.add('hidden');
   $('addBtn').classList.toggle('hidden', !(tab === 'all' || plList));
-  $('searchWrap').classList.toggle('hidden', plList || !!pl);
+  $('searchWrap').classList.toggle('hidden', plList || !!pl || tab === 'home');
   document.querySelectorAll('nav button').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
 
-  const list = $('list'); list.innerHTML = ''; list.classList.remove('grid'); list.classList.add('sbars');   // v48: songs and playlists as small floating bars
+  const list = $('list'); list.innerHTML = ''; list.classList.remove('grid', 'home', 'agrid'); list.classList.add('sbars');   // v48: songs and playlists as small floating bars
+  if (tab === 'home') return renderHome(list);
+  if (tab === 'all' && openGrp) { $('backLabel').textContent = 'Bibliotek'; grpHeader(openGrp); $('addBtn').classList.add('hidden'); $('setBtn').classList.add('hidden'); $('sortBtn').classList.add('hidden'); $('searchWrap').classList.add('hidden'); }
+  else if (tab === 'all') { libSeg(); const lv = meta.libView || 'songs'; $('sortBtn').classList.toggle('hidden', lv !== 'songs'); if (lv !== 'songs') return renderGroups(list, lv); }
   if (pl) plHeader(pl);
   if (plList) {
     meta.playlists.forEach(p => {
@@ -1032,7 +1078,7 @@ function render() {
   const q = $('search').value.trim().toLowerCase();
   const view = viewSongs();
   let shown = 0;
-  if (view.length > 1 && !q && !pl) {
+  if (view.length > 1 && !q && !pl && !openGrp) {
     const bar = div('actbar'); const ids = view.map(x => x.id);
     const setSh = v => { shuffle = v; $('shuffle').classList.toggle('on', v); };
     bar.append(btn(I.playS(), 'act', () => { setSh(false); playFrom(ids, ids[0], true); }, 'Afspil'), btn(I.shufS(), 'act', () => { setSh(true); playFrom(ids, ids[0]); }, 'Bland'));
@@ -1066,11 +1112,134 @@ function render() {
   setEmpty(view.length ? '' :
     tab === 'all' ? ['dj', 'Ingen sange endnu', 'Hent musik ind fra Filer-appen.', 'Tilføj sange', () => $('file').click()] :
     tab === 'fav' ? ['star', 'Ingen favoritter', 'Tryk på stjernen ved en sang for at gemme den her.'] :
-    ['list', 'Playlisten er tom', 'Gå til Alle sange, tryk ••• ved en sang og vælg "Føj til playliste".']);
+    ['list', 'Playlisten er tom', 'Gå til Bibliotek, tryk ••• ved en sang og vælg "Føj til playliste".']);
 }
 function row() { const r = div('row'); r.body = div('body'); r.append(r.body); return r; }
 function div(cls) { const d = document.createElement('div'); d.className = cls; return d; }
 function btn(html, cls, fn, label) { const b = document.createElement('button'); b.className = cls; b.innerHTML = html; if (label) b.setAttribute('aria-label', label); b.onclick = e => { e.stopPropagation(); fn(); }; return b; }
+// ---------- v61: Home page ----------
+// Counts a song as played after 30 seconds (or half of a short song). Only kept on the phone.
+let countedUrl = null;
+audio.addEventListener('timeupdate', () => {
+  if (currentId == null || countedUrl === currentUrl || !(audio.currentTime >= Math.min(30, (audio.duration || 60) / 2))) return;
+  countedUrl = currentUrl; const id = currentId;
+  meta.plays = meta.plays && typeof meta.plays === 'object' ? meta.plays : {};
+  meta.plays[id] = (meta.plays[id] || 0) + 1;
+  meta.recent = [id, ...(Array.isArray(meta.recent) ? meta.recent : []).filter(x => x !== id)].slice(0, 30);
+  saveMeta();
+});
+// Same "random" order all day, a new one tomorrow
+function dayShuffle(list) {
+  const d = new Date(); let h = d.getFullYear() * 400 + d.getMonth() * 31 + d.getDate();
+  const rnd = () => { h = (h * 1103515245 + 12345) % 2147483648; return h / 2147483648; };
+  const a = [...list]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a;
+}
+function dailyMix() {
+  const recent = new Set((meta.recent || []).slice(0, 20)), plays = meta.plays || {};
+  const fresh = dayShuffle(songs.filter(s => !recent.has(s.id))).sort((a, b) => (plays[a.id] || 0) - (plays[b.id] || 0));
+  const pick = dayShuffle(fresh.slice(0, 60)).slice(0, 30);
+  return pick.length >= 30 ? pick : [...pick, ...dayShuffle(songs.filter(s => !pick.includes(s)))].slice(0, 30);
+}
+// ---------- v61: Bibliotek: Sange / Album / Kunstnere ----------
+const NOALB = 'Ukendt album', NOART = 'Ukendt kunstner';
+function grpOf(s, kind) { return kind === 'album' ? (s.album || NOALB) : (s.artist || NOART); }
+function grpSongs(g) {
+  const l = songs.filter(s => grpOf(s, g.kind) === g.key);
+  return g.kind === 'album' ? l : sorted(l, 'az');   // an album keeps the order the songs were added
+}
+function libSeg() {
+  const seg = div('lseg'), cur = meta.libView || 'songs';
+  [['songs', 'Sange'], ['albums', 'Album'], ['artists', 'Kunstnere']].forEach(([k, label]) => {
+    const b = document.createElement('button'); b.textContent = label; b.classList.toggle('on', k === cur);
+    b.onclick = () => { if (meta.libView === k || (!meta.libView && k === 'songs')) return; meta.libView = k; saveMeta(); $('search').value = ''; render(TOP); };
+    seg.append(b);
+  });
+  $('podx').append(seg);
+}
+function renderGroups(list, lv) {
+  const kind = lv === 'albums' ? 'album' : 'artist', q = $('search').value.trim().toLowerCase(), map = new Map();
+  for (const s of songs) { const k = grpOf(s, kind); if (!map.has(k)) map.set(k, []); map.get(k).push(s); }
+  let groups = [...map.entries()].sort((a, b) => (a[0] === NOALB || a[0] === NOART) - (b[0] === NOALB || b[0] === NOART) || COLL.compare(a[0], b[0]));
+  if (q) groups = groups.filter(([k, l]) => (k + ' ' + l.map(s => s.artist).join(' ')).toLowerCase().includes(q));
+  const open = k => { openGrp = { kind, key: k }; $('search').value = ''; render(TOP); };
+  if (kind === 'album') {
+    list.classList.remove('sbars'); list.classList.add('agrid');
+    groups.forEach(([k, l]) => {
+      const c = div('acard'), a = div('art'), cov = l.find(s => s.cover);
+      setArt(a, k, 44, 'note', cov && cov.cover); c.append(a);
+      const arts = [...new Set(l.map(s => s.artist).filter(Boolean))];
+      const n = div('n'); n.textContent = k; const ar = div('a'); ar.textContent = (arts.length > 1 ? 'Flere kunstnere' : arts[0] || NOART) + ' · ' + plural(l.length);
+      c.append(n, ar); c.onclick = () => open(k); list.append(c);
+    });
+  } else {
+    groups.forEach(([k, l]) => {
+      const r = row(); r.classList.add('artist'); const a = div('art'), cov = l.find(s => s.cover);
+      setArt(a, k, 20, 'note', cov && cov.cover); r.prepend(a);
+      r.body.innerHTML = `<span class="name"></span><span class="sub">${plural(l.length)}</span>${I.chev()}`;
+      r.body.querySelector('.name').textContent = k; r.onclick = () => open(k); list.append(r);
+    });
+  }
+  if (!songs.length) return setEmpty(['dj', 'Ingen sange endnu', 'Hent musik ind fra Filer-appen.', 'Tilføj sange', () => $('file').click()]);
+  setEmpty(groups.length ? '' : ['note', 'Ingen resultater', `Intet matcher "${q}".`]);
+}
+function grpHeader(g) {
+  const px = $('podx'), h = div('podhead'), l = grpSongs(g), cov = div('pcover art' + (g.kind === 'artist' ? ' round50' : ''));
+  const c = l.find(s => s.cover); setArt(cov, g.key, 56, 'note', c && c.cover);
+  const t = document.createElement('h2'); t.textContent = g.key;
+  const arts = [...new Set(l.map(s => s.artist).filter(Boolean))];
+  const sub = div('psub'); sub.textContent = (g.kind === 'album' ? (arts.length > 1 ? 'Flere kunstnere' : arts[0] || NOART) + ' · ' : '') + plural(l.length);
+  const ids = l.map(s => s.id), acts = div('pacts'), setSh = v => { shuffle = v; $('shuffle').classList.toggle('on', v); };
+  const pb = (html, label, fn, cls) => btn(html, 'pbtn' + (cls ? ' ' + cls : ''), fn, label);
+  if (ids.length) {
+    acts.append(pb('<svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.5v13l11-6.5z"/></svg>', 'Afspil', () => { setSh(false); playFrom(ids, ids[0], true); }, 'main'));
+    acts.append(pb(I.shufS(), 'Bland', () => { setSh(true); playFrom(ids, ids[Math.floor(Math.random() * ids.length)]); }));
+  }
+  h.append(cov, t, sub, acts); px.append(h);
+}
+// Songs added before v61 have no album saved yet: read it from the files once, quietly in the background
+let albumsBusy = false;
+async function upgradeAlbums(infos) {
+  if (albumsBusy) return; const todo = infos.filter(i => i.album === undefined); if (!todo.length) return; albumsBusy = true;
+  let changed = false;
+  try {
+    for (const i of todo) {
+      const rec = await req(tx('readonly').get(i.id)); if (!rec) continue;
+      let album = ''; try { album = (readTags(rec.data).album || '').trim(); } catch {}
+      i.album = album; await req(tx('readwrite', 'info').put(i));
+      const s = byId(i.id); if (s && album) { s.album = album; changed = true; }
+      await new Promise(r => setTimeout(r, 30));
+    }
+  } finally { albumsBusy = false; }
+  if (changed && tab === 'all' && (meta.libView === 'albums' || openGrp)) render();
+}
+function renderHome(list) {
+  list.classList.remove('sbars'); list.classList.add('home');
+  if (!songs.length) return setEmpty(['dj', 'Ingen sange endnu', 'Hent musik ind fra Filer-appen.', 'Tilføj sange', () => $('file').click()]);
+  setEmpty('');
+  const mix = dailyMix(), m = div('hmix'); m.setAttribute('role', 'button');
+  m.innerHTML = `<div class="pb">${I.playS()}</div><div><b>Dagens mix</b><small></small></div>`;
+  m.querySelector('small').textContent = `${plural(mix.length)} du ikke har hørt længe`;
+  m.onclick = () => { const ids = mix.map(s => s.id); shuffle = false; $('shuffle').classList.remove('on'); playFrom(ids, ids[0], true); };
+  list.append(m);
+  const plays = meta.plays || {};
+  const section = (title, items, seeAll) => {
+    if (!items.length) return;
+    const h = div('hsec'); h.innerHTML = '<b></b>'; h.querySelector('b').textContent = title;
+    if (seeAll) { const b = document.createElement('button'); b.textContent = 'Se alle'; b.onclick = seeAll; h.append(b); }
+    const rowEl = div('hrow'), ids = items.map(s => s.id);
+    items.forEach(s => {
+      const c = div('hcard'); if (s.id === currentId) c.classList.add('playing');
+      const a = div('art'); setArt(a, s.name, 40, 'note', s.cover); c.append(a);
+      const n = div('n'); n.textContent = s.name; const ar = div('a'); ar.textContent = s.artist || ' ';
+      c.append(n, ar); c.onclick = () => playFrom(ids, s.id, true); rowEl.append(c);
+    });
+    list.append(h, rowEl);
+  };
+  section('Spillet for nylig', (meta.recent || []).map(byId).filter(Boolean).slice(0, 15));
+  section('Mest spillet', songs.filter(s => plays[s.id] > 0).sort((a, b) => plays[b.id] - plays[a.id]).slice(0, 15));
+  section('Senest tilføjet', sorted(songs, 'recent').slice(0, 15), () => { meta.sort = 'recent'; meta.libView = 'songs'; saveMeta(); document.querySelector('nav button[data-tab="all"]').click(); });
+  section('Favoritter', meta.favs.map(byId).filter(Boolean).slice(0, 15), () => document.querySelector('nav button[data-tab="fav"]').click());
+}
 function setEmpty(e) {
   const el = $('empty');
   if (!e) { el.innerHTML = ''; el.style.display = 'none'; return; }
@@ -1211,19 +1380,29 @@ function playNextSong(s) {
   if (i >= 0) { queue.splice(i, 1); if (i < qpos) qpos--; }
   queue.splice(qpos + 1, 0, s.id); status(`"${s.name}" spiller som næste`, 1800);
 }
+// v61: "Føj til kø" – the song is put last in the queue (swipe left, or the ••• menu)
+function addToQueue(s) {
+  if (currentId == null || !queue.length) { playFrom([s.id], s.id, true); return status(`Spiller "${s.name}"`, 1800); }
+  const i = queue.indexOf(s.id); if (i === qpos) return status('Den spiller allerede', 1500);
+  if (i >= 0) { queue.splice(i, 1); if (i < qpos) qpos--; }
+  queue.push(s.id); status(`"${s.name}" er føjet til køen`, 1800);
+}
 function addSongSwipe(r, song) {
   const act = div('swipeAct next');
   act.innerHTML = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h11M4 12h8M4 18h8"/><path d="M16 13.5v6l5-3z" fill="currentColor"/></svg>Næste';
-  r.prepend(act);
+  const act2 = div('swipeAct addq');   // v61: swipe left = add to the end of the queue
+  act2.innerHTML = 'Føj til kø<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M4 12h16M4 18h10M18 15v6M15 18h6"/></svg>';
+  r.prepend(act, act2);
   const GO = 90; let x0, y0, dx = 0, mode = null;
   r.addEventListener('touchstart', ev => { x0 = ev.touches[0].clientX; y0 = ev.touches[0].clientY; dx = 0; mode = null; r.style.transition = 'none'; }, { passive: true });
   r.addEventListener('touchmove', ev => {
     if (x0 == null) return;
     const mx = ev.touches[0].clientX - x0, my = ev.touches[0].clientY - y0;
-    if (!mode) { if (Math.abs(mx) < 8 && Math.abs(my) < 8) return; mode = mx > 0 && Math.abs(mx) > Math.abs(my) ? 'x' : 'y'; }
+    if (!mode) { if (Math.abs(mx) < 8 && Math.abs(my) < 8) return; mode = Math.abs(mx) > Math.abs(my) ? 'x' : 'y'; }
     if (mode !== 'x') return;
-    ev.preventDefault(); swiping = true; dx = Math.max(0, mx); r.style.contentVisibility = 'visible';
-    r.style.transform = `translateX(${dx < GO ? dx : GO + (dx - GO) * .5}px)`; act.classList.toggle('go', dx >= GO);
+    ev.preventDefault(); swiping = true; dx = mx; r.style.contentVisibility = 'visible';
+    const ax = Math.abs(dx), sh = ax < GO ? ax : GO + (ax - GO) * .5;
+    r.style.transform = `translateX(${dx < 0 ? -sh : sh}px)`; act.classList.toggle('go', dx >= GO); act2.classList.toggle('go', dx <= -GO);
   }, { passive: false });
   const end = () => {
     if (x0 == null) return; x0 = null;
@@ -1231,6 +1410,7 @@ function addSongSwipe(r, song) {
     r.dataset.noclick = '1'; setTimeout(() => { delete r.dataset.noclick; swiping = false; }, 350);
     r.style.transition = 'transform .3s cubic-bezier(.2,.8,.2,1)'; r.style.transform = ''; setTimeout(() => r.style.contentVisibility = '', 320);
     if (dx >= GO) { if (navigator.vibrate) try { navigator.vibrate(10); } catch {} playNextSong(song); }
+    else if (dx <= -GO) { if (navigator.vibrate) try { navigator.vibrate(10); } catch {} addToQueue(song); }
     mode = null;
   };
   r.addEventListener('touchend', end); r.addEventListener('touchcancel', end);
@@ -1238,6 +1418,7 @@ function addSongSwipe(r, song) {
 function songMenu(s, pl) {
   sheet(s.name, [
     ['Spil som næste', () => playNextSong(s)],
+    ['Føj til kø', () => addToQueue(s)],
     ['Føj til playliste', () => pickPlaylist(s)],
     [meta.favs.includes(s.id) ? 'Fjern fra favoritter' : 'Føj til favoritter', () => toggleFav(s.id)],
     pl ? ['Fjern fra playlisten', () => removeFromPl(pl, s.id), 'danger'] : ['Slet sang', () => removeSong(s), 'danger'],
@@ -1265,13 +1446,13 @@ $('addBtn').onclick = () => {
     ['Vælg enkelte sange', () => $('file').click()],
   ]);
 };
-$('back').onclick = () => { openPl = null; render(); };
+$('back').onclick = () => { if (tab === 'all' && openGrp) openGrp = null; else openPl = null; render(); };
 // v37: tab taps feel instant: the pill moves at once, the list is built on the next frame,
 // and quick taps in a row only build the last tab (no glide while tapping fast)
 let tabFrame = 0, lastTabTap = 0;
 document.querySelectorAll('nav button').forEach(b => b.onclick = () => {
   const now = performance.now(); fastTabs = now - lastTabTap < 450; lastTabTap = now;
-  tab = b.dataset.tab; openPl = null;
+  tab = b.dataset.tab; openPl = null; openGrp = null;
   document.querySelectorAll('nav button').forEach(x => x.classList.toggle('active', x === b)); movePill();
   cancelAnimationFrame(tabFrame);
   tabFrame = requestAnimationFrame(() => { tabFrame = 0; $('search').value = ''; render(TOP); });
@@ -1682,7 +1863,7 @@ function pickIcon() {
   const cur = localStorage.getItem('mmIcon') === 'lys' ? 'lys' : 'mork';
   const set = v => {
     if (v === 'lys') localStorage.setItem('mmIcon', 'lys'); else localStorage.removeItem('mmIcon');
-    $('iconLink').href = v === 'lys' ? 'apple-touch-icon-lys.png?v=60' : 'apple-touch-icon.png?v=60';
+    $('iconLink').href = v === 'lys' ? 'apple-touch-icon-lys.png?v=61' : 'apple-touch-icon.png?v=61';
     $('mfLink').href = v === 'lys' ? 'manifest-lys.webmanifest' : 'manifest.webmanifest';
     dialog({ title: v === 'lys' ? 'Lyst ikon valgt' : 'Mørkt ikon valgt', alert: true, ok: 'OK',
       msg: navigator.standalone || matchMedia('(display-mode: standalone)').matches
@@ -1755,12 +1936,12 @@ $('npQueue').onclick = () => {
 // ---------- Start ----------
 
 // ---------- v44: version, "Nyt i denne version", error log, backup reminder, car view ----------
-const APP_VERSION = 60;
-const WHATS_NEW = ['Nyt app-ikon: D20 med krone', 'Vælg mørkt eller lyst ikon under Indstillinger → App-ikon'];
+const APP_VERSION = 61;
+const WHATS_NEW = ['Ny Hjem-side med Dagens mix, spillet for nylig og mest spillet', 'Bibliotek: se dine sange som album eller kunstnere', 'Swipe til venstre på en sang for at føje den til køen'];
 // Error log: the app keeps its last errors (never your songs or data) so they can be sent to Claude
 function logErr(msg, real) { try { const l = JSON.parse(localStorage.errLog || '[]'); l.push({ t: new Date().toISOString().slice(0, 16), v: APP_VERSION, m: String(msg).slice(0, 220) });
   localStorage.errLog = JSON.stringify(l.slice(-30));
-  if (real) { localStorage.errNew = '1'; errDot(); if (!errToldNow) { errToldNow = true; setTimeout(() => status('Appen har gemt en fejl – se tandhjulet under Alle sange', 4000), 800); } } } catch {} }
+  if (real) { localStorage.errNew = '1'; errDot(); if (!errToldNow) { errToldNow = true; setTimeout(() => status('Appen har gemt en fejl – se tandhjulet under Bibliotek', 4000), 800); } } } catch {} }
 // a red dot on the gear (and on "Alle sange") when a real error has been saved and not yet copied
 let errToldNow = false;
 function errDot() { const on = localStorage.errNew === '1'; $('setBtn').classList.toggle('errdot', on); document.querySelector('nav button[data-tab="all"]')?.classList.toggle('errdot', on); }
@@ -1841,9 +2022,9 @@ $('sortBtn').onclick = () => {
 // ---------- Smooth screen changes ----------
 let lastView = '';
 // Screen changes glide like in iOS: tabs slide sideways, opening a playlist slides in from the right
-const TABS = ['all', 'fav', 'pl'];
-const viewKey = () => tab + '|' + (openPl || '');
-const viewDepth = () => openPl ? 1 : 0;
+const TABS = ['home', 'all', 'fav', 'pl'];
+const viewKey = () => tab + '|' + (openPl || '') + '|' + (openGrp ? openGrp.kind + ':' + openGrp.key : '') + '|' + (tab === 'all' ? meta.libView || '' : '');
+const viewDepth = () => openPl || (tab === 'all' && openGrp) ? 1 : 0;
 let lastTab = tab, lastDepth = 0, vtBusy = false;
 function animateView() {
   const key = viewKey();
