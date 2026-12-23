@@ -1,7 +1,9 @@
 <!doctype html>
 <!--
-  Min Musik – version 61 (23.12.2026)
+  Min Musik – version 62 (23.12.2026)
   Ændringslog:
+  v62: Gennemgang: nye telefoner starter på Hjem, Afspil/Bland centreret, tom liste skjuler søg/sortér,
+       "Synkronisér med mappe" fjernet fra Indstillinger (ligger under +), ca. 10 KB gammel podcast-kode fjernet.
   v61: Ny Hjem-side (Dagens mix, spillet for nylig, mest spillet, senest tilføjet, favoritter). "Alle sange" hedder nu
        Bibliotek med Sange / Album / Kunstnere. Swipe til venstre på en sang = Føj til kø (også i •••-menuen).
   v60: Nyt app-ikon (D20 med krone) + valg mellem mørkt og lyst ikon i Indstillinger.
@@ -126,9 +128,9 @@
 <meta name="apple-mobile-web-app-title" content="Musik">
 <meta name="theme-color" content="#2e2d36">
 <link rel="manifest" id="mfLink" href="manifest.webmanifest">
-<link rel="apple-touch-icon" id="iconLink" href="apple-touch-icon.png?v=61">
+<link rel="apple-touch-icon" id="iconLink" href="apple-touch-icon.png?v=62">
 <script>/* v60: chosen app icon (dark/light) – used when the app is added to the home screen */
-try { if (localStorage.getItem('mmIcon') === 'lys') { document.getElementById('iconLink').href = 'apple-touch-icon-lys.png?v=61'; document.getElementById('mfLink').href = 'manifest-lys.webmanifest'; } } catch {}</script>
+try { if (localStorage.getItem('mmIcon') === 'lys') { document.getElementById('iconLink').href = 'apple-touch-icon-lys.png?v=62'; document.getElementById('mfLink').href = 'manifest-lys.webmanifest'; } } catch {}</script>
 <style>
   :root {
     --bg:#0a0a0e; --cell:rgba(46,45,56,.62); --text:#fff; --dim:rgba(235,235,245,.6); --sep:rgba(84,84,88,.6);
@@ -192,9 +194,9 @@ try { if (localStorage.getItem('mmIcon') === 'lys') { document.getElementById('i
   .art.pl { border-radius:7px; }
   .eq { display:flex; gap:2px; align-items:flex-end; height:14px; margin-right:4px; }
   .eq i { width:3px; height:14px; background:var(--accent); border-radius:1px; transform-origin:50% 100%; transform:scaleY(.3); animation:eq .9s ease-in-out infinite; }
-  .eq i:nth-child(2){animation-delay:-.3s} .eq i:nth-child(3){animation-delay:-.6s}
+  .eq i:nth-child(2) {animation-delay:-.3s} .eq i:nth-child(3) {animation-delay:-.6s}
   .paused .eq i { animation-play-state:paused; }
-  @keyframes eq { 0%,100%{transform:scaleY(.3)} 50%{transform:scaleY(1)} }
+  @keyframes eq { 0%,100% {transform:scaleY(.3)} 50% {transform:scaleY(1)} }
 
   #empty { text-align:center; color:var(--dim); padding:60px 32px; }
   #empty svg { margin:0 auto 14px; color:var(--dim); opacity:.6; }
@@ -219,22 +221,21 @@ try { if (localStorage.getItem('mmIcon') === 'lys') { document.getElementById('i
   nav button { position:relative; }
   nav .badge { position:absolute; top:3px; left:calc(50% + 6px); min-width:18px; height:18px; border-radius:9px; background:var(--danger);
     color:#fff; font-size:12px; font-weight:600; line-height:18px; padding:0 5px; }
-  .art.photo { background-size:cover !important; background-position:center !important; background-color:var(--fill) !important; }
-  .row .name2 { white-space:normal; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; font-size:16px; }
-  .row.ep { min-height:72px; padding-top:10px; align-items:flex-start; gap:8px; }
-  .row.ep .body { padding-bottom:10px; }
-  .row.ep.heard .name2 { color:var(--dim); }
+  
+  
+  
+  
+  
   .dot { width:8px; height:8px; border-radius:50%; background:var(--accent); flex:none; margin-top:7px; }
-  .newc { background:var(--accent); color:#fff; font-size:13px; font-weight:600; border-radius:10px; padding:1px 8px; margin-right:6px; white-space:nowrap; }
+  
   .ic.dl { color:var(--accent) !important; font-size:12px; font-weight:600; }
   .ic.done { color:var(--accent) !important; }
   h1 { overflow-wrap:anywhere; }
   h1.long { font-size:26px; }
-  .panel { padding:18px 16px; color:var(--text); font-size:15px; line-height:1.45; }
-  .panel b { display:block; font-size:17px; margin-bottom:6px; }
-  .panel ol { padding-left:20px; margin:8px 0 0; }
-  .panel textarea { width:100%; height:90px; margin-top:10px; border-radius:10px; border:none; background:var(--fill); color:var(--text);
-    font:12px/1.3 ui-monospace, Menlo, monospace; padding:8px; }
+  
+  
+  
+  
 
   /* ---------- Now playing ---------- */
   #np { position:fixed; inset:0; z-index:20; display:flex; flex-direction:column; color:#fff;
@@ -280,15 +281,14 @@ try { if (localStorage.getItem('mmIcon') === 'lys') { document.getElementById('i
   #sheet { position:fixed; inset:0; z-index:30; background:rgba(0,0,0,.35); display:flex; flex-direction:column;
     justify-content:flex-end; padding:0 8px calc(env(safe-area-inset-bottom) + 8px); opacity:0; pointer-events:none; transition:opacity .2s; }
   #sheet.open { opacity:1; pointer-events:auto; }
-  #sheet .grp { background:var(--sheet); -webkit-backdrop-filter:blur(30px); backdrop-filter:blur(30px);
-    border-radius:14px; overflow:hidden; transform:translateY(40px); transition:transform .4s cubic-bezier(.32,.72,0,1); max-height:60vh; overflow-y:auto; }
-  #sheet.open .grp { transform:none; }
-  #sheet .grp + .grp { margin-top:8px; }
+  
+  
+  
   #sheet .title { text-align:center; font-size:13px; color:var(--dim); padding:14px 16px; border-bottom:.5px solid var(--sep); }
-  #sheet .opt { display:block; width:100%; height:57px; font-size:20px; color:var(--accent); border-bottom:.5px solid var(--sep); }
-  #sheet .opt:last-child { border-bottom:none; }
-  #sheet .opt.danger { color:var(--danger); }
-  #sheet .opt.bold { font-weight:600; }
+  
+  
+  
+  
 
   /* ---------- Glass look (iOS style) ---------- */
   :root { --glass:rgba(38,38,42,.62); --glassLine:rgba(255,255,255,.14); --badge:#5ac8fa; }
@@ -326,16 +326,12 @@ try { if (localStorage.getItem('mmIcon') === 'lys') { document.getElementById('i
   nav button svg { width:22px; height:22px; }
   nav button.active { background:rgba(255,255,255,.12); color:var(--badge); opacity:1; }
   nav .badge { background:var(--badge); color:#000; top:1px; min-width:16px; height:16px; line-height:16px; font-size:11px; }
-  /* podcast cover grid */
   #list.grid { display:grid; grid-template-columns:repeat(3,1fr); gap:10px; background:none; border-radius:0; overflow:visible; }
-  .tile { position:relative; aspect-ratio:1; border-radius:10px; background-size:cover; background-position:center; cursor:pointer;
-    display:flex; align-items:flex-end; padding:8px; font-size:13px; font-weight:600; color:#fff; box-shadow:0 2px 10px rgba(0,0,0,.4); }
-  .tile:active { transform:scale(.97); }
-  .tile .nb { position:absolute; top:-7px; right:-7px; min-width:28px; height:28px; border-radius:14px; background:var(--badge);
-    color:#000; font-size:15px; font-weight:700; display:flex; align-items:center; justify-content:center; padding:0 7px;
-    border:3px solid var(--bg); }
-  .qb { position:absolute; top:-4px; right:-4px; min-width:16px; height:16px; border-radius:8px; background:var(--badge); color:#000; font-size:10px; font-weight:700; line-height:16px; padding:0 4px; }
-  .tile.add { background:rgba(118,118,128,.18); align-items:center; justify-content:center; color:var(--text); font-size:40px; font-weight:300; box-shadow:none; }
+  
+  
+  
+  
+  
   /* ---------- Apple HIG polish ---------- */
   :root { --badge:var(--accent); }
   .topbar .round, .topbar .tb { position:relative; }
@@ -346,58 +342,52 @@ try { if (localStorage.getItem('mmIcon') === 'lys') { document.getElementById('i
   #mini #miniPlay { width:44px; height:44px; }
   nav button { min-height:48px; }
   nav button.active { color:var(--accent); }
-  nav .badge, .qb { background:var(--danger) !important; color:#fff !important; }
-  .tile .nb { background:var(--danger); color:#fff; border:none; top:-6px; right:-6px; min-width:26px; height:26px; font-size:14px;
-    box-shadow:0 0 0 3px rgba(10,10,14,.9), 0 4px 10px rgba(0,0,0,.4); animation:pop .35s cubic-bezier(.2,.9,.3,1.4); }
+  nav .badge { background:var(--danger) !important; color:#fff !important; }
+  
   @keyframes pop { from { transform:scale(.4); opacity:0; } }
   .row .dot { background:var(--danger) !important; }
   /* Smooth screen changes */
   @keyframes viewIn { from { opacity:0; transform:translateY(10px); } }
   .viewIn #list, .viewIn #empty, .viewIn h1 { animation:viewIn .28s cubic-bezier(.2,.8,.2,1); }
-  .tile, .row, nav button, .round, #mini { transition:transform .18s cubic-bezier(.2,.8,.2,1), background-color .18s; }
-  .tile:active { transform:scale(.95); }
+  .row, nav button, .round, #mini { transition:transform .18s cubic-bezier(.2,.8,.2,1), background-color .18s; }
+  
   .row:active { transform:scale(.985); }
   .round:active, nav button:active { transform:scale(.92); }
   #main { scroll-behavior:auto; }
   /* Pull to refresh */
   /* Swipe right to mark as played */
-  .row.ep { touch-action:pan-y; }
+  
   .row .swipeAct { position:absolute; top:0; bottom:0; right:100%; width:100vw; display:flex; align-items:center; justify-content:flex-end;
     gap:8px; padding-right:20px; background:#30b158; color:#fff; font-size:15px; font-weight:600; pointer-events:none; }
   .row .swipeAct.undo { background:#636366; }
   .row .swipeAct svg { transition:transform .15s; }
   .row .swipeAct.go svg { transform:scale(1.25); }
-  /* Select several episodes */
   .check { width:24px; height:24px; border-radius:50%; flex:none; margin-top:2px; border:2px solid rgba(235,235,245,.35); transition:background-color .15s, border-color .15s; }
   .check.on { background:var(--accent); border-color:var(--accent);
     background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='m6.5 12.5 3.5 3.5 7.5-8' fill='none' stroke='%23fff' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
     background-size:18px; background-position:center; background-repeat:no-repeat; }
-  .row.selrow .txt { opacity:.95; }
-  body.selmode #bottom { opacity:0; transform:translateY(30px); pointer-events:none; }
-  #selbar { position:fixed; left:10px; right:10px; bottom:calc(env(safe-area-inset-bottom) + 8px); z-index:6; border-radius:28px; padding:10px 12px 12px;
-    background:linear-gradient(180deg, rgba(255,255,255,.14), rgba(255,255,255,.05)), rgba(40,40,46,.7);
-    -webkit-backdrop-filter:blur(40px) saturate(190%); backdrop-filter:blur(40px) saturate(190%);
-    border:.5px solid rgba(255,255,255,.22); box-shadow:inset 0 1px 0 rgba(255,255,255,.3), 0 12px 40px rgba(0,0,0,.45);
-    transform:translateY(140%); visibility:hidden; transition:transform .38s cubic-bezier(.32,.72,0,1), visibility 0s .38s; }
-  body.selmode #selbar { transform:none; visibility:visible; transition:transform .38s cubic-bezier(.32,.72,0,1), visibility 0s; }
-  #selbar .top { display:flex; align-items:center; justify-content:space-between; min-height:44px; }
-  #selbar .top button { color:var(--accent); font-size:17px; min-height:44px; padding:0 6px; }
-  #selbar .top .done { font-weight:600; }
-  #selbar .top b { font-size:15px; color:rgba(235,235,245,.8); font-weight:600; }
-  #selbar .acts { display:flex; gap:8px; margin-top:4px; }
-  #selbar .acts button { flex:1; min-height:44px; border-radius:22px; background:rgba(255,255,255,.12); color:#fff; font-size:15px; font-weight:500; }
-  #selbar .acts button:active { background:rgba(255,255,255,.22); }
-  #selbar .acts button:disabled { opacity:.35; }
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
   /* ---- v33: smoother ---- */
   .row { content-visibility:auto; contain-intrinsic-size:auto 60px; }
-  .row.ep { content-visibility:visible; }   /* episode rows show swipe buttons outside their box */
+     /* episode rows show swipe buttons outside their box */
   .row:active { transform:none; }
   .row { transition:background-color .15s; }
   #np { will-change:transform; }
   #np .bgc.img { inset:auto; left:50%; top:50%; width:64px; height:128px; margin:-64px 0 0 -32px;
     filter:blur(5px) saturate(1.6) brightness(.8); transform:scale(15); }   /* blur a tiny copy and scale it up: same look, far less work */
-  #bottom, nav, #mini, #selbar { will-change:transform; }   /* keep the glass bars on their own layer */
-  .row .swipeAct.del { left:100%; right:auto; justify-content:flex-start; padding:0 0 0 20px; background:#ff3b30; }
+  #bottom, nav, #mini { will-change:transform; }   /* keep the glass bars on their own layer */
+  
   /* ---- v33: clearer Liquid Glass ---- */
   :root { --glass:rgba(60,58,72,.28); --glassLine:rgba(255,255,255,.22); --cell:rgba(60,58,72,.34); }
   #mini, nav { background:linear-gradient(180deg, rgba(255,255,255,.12), rgba(255,255,255,.03)), var(--glass) !important;
@@ -406,12 +396,11 @@ try { if (localStorage.getItem('mmIcon') === 'lys') { document.getElementById('i
   .topbar .round, .topbar .tb { background:linear-gradient(180deg, rgba(255,255,255,.14), rgba(255,255,255,.04)), var(--glass);
     box-shadow:inset 0 1px 0 rgba(255,255,255,.3), 0 4px 14px rgba(0,0,0,.3); }
   .group:not(.grid) { border:.5px solid rgba(255,255,255,.08); box-shadow:inset 0 1px 0 rgba(255,255,255,.06); }
-  #sheet .grp, #dlg .box, #selbar { background:linear-gradient(180deg, rgba(255,255,255,.14), rgba(255,255,255,.04)), rgba(50,48,60,.45) !important; }
+  #dlg .box { background:linear-gradient(180deg, rgba(255,255,255,.14), rgba(255,255,255,.04)), rgba(50,48,60,.45) !important; }
   .search input { background:rgba(255,255,255,.1); border:.5px solid rgba(255,255,255,.1); }
-  /* Reorder podcast covers */
-  .tile.lift { z-index:3; box-shadow:0 18px 40px rgba(0,0,0,.6); transition:none !important; opacity:.95; }
-  .tile.moving { transition:transform .22s cubic-bezier(.2,.8,.2,1); }
-  #list.grid.reorder .tile:not(.lift) { opacity:.75; }
+  
+  
+  
   /* ---- v34: iOS 26/27 style pop-up menus ---- */
   #sheet.menu { display:block; padding:0; background:rgba(0,0,0,.08); transition:opacity .18s; }
   #sheet.menu .mn { position:absolute; max-height:70dvh; overflow-y:auto; -webkit-overflow-scrolling:touch; border-radius:26px; padding:6px;
@@ -455,7 +444,7 @@ try { if (localStorage.getItem('mmIcon') === 'lys') { document.getElementById('i
   :root { --cell:rgba(70,66,84,.2); --glass:rgba(60,58,72,.2); }
   .group:not(.grid) { -webkit-backdrop-filter:blur(14px) saturate(160%); backdrop-filter:blur(14px) saturate(160%); border-color:rgba(255,255,255,.1); }
   #sheet.menu .mn { background:linear-gradient(160deg, rgba(255,255,255,.16), rgba(255,255,255,.03) 40%, rgba(255,255,255,.06)), rgba(38,36,46,.3) !important; }
-  #dlg .box, #selbar { background:linear-gradient(160deg, rgba(255,255,255,.16), rgba(255,255,255,.03) 40%, rgba(255,255,255,.06)), rgba(38,36,46,.3) !important; }
+  #dlg .box { background:linear-gradient(160deg, rgba(255,255,255,.16), rgba(255,255,255,.03) 40%, rgba(255,255,255,.06)), rgba(38,36,46,.3) !important; }
   .row .sub, .row .artist { color:rgba(235,235,245,.62); }
   #ptr { position:fixed; left:50%; top:calc(env(safe-area-inset-top) + 14px); z-index:4; width:34px; height:34px; margin-left:-17px;
     border-radius:50%; display:flex; align-items:center; justify-content:center; opacity:0; pointer-events:none; color:rgba(235,235,245,.8);
@@ -463,7 +452,7 @@ try { if (localStorage.getItem('mmIcon') === 'lys') { document.getElementById('i
   #ptr.ready { color:#fff; background:rgba(255,255,255,.22); }
   #ptr.spin svg { animation:spin .8s linear infinite; }
 
-  .row.playing .name, .row.playing .name2 { color:var(--accent); }
+  .row.playing .name { color:var(--accent); }
   button:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
   @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after { animation:none !important; transition:none !important; }
@@ -472,25 +461,20 @@ try { if (localStorage.getItem('mmIcon') === 'lys') { document.getElementById('i
   #np .close { min-height:44px; min-width:88px; display:flex; align-items:center; justify-content:center; padding:0; }
   /* Liquid Glass action sheet */
   #sheet { background:rgba(0,0,0,.18); padding:0 10px calc(env(safe-area-inset-bottom) + 10px); }
-  #sheet .grp { position:relative; border-radius:28px; overflow:hidden;
-    background:linear-gradient(180deg, rgba(255,255,255,.14), rgba(255,255,255,.05)) , rgba(40,40,46,.62);
-    -webkit-backdrop-filter:blur(40px) saturate(190%) brightness(1.08); backdrop-filter:blur(40px) saturate(190%) brightness(1.08);
-    border:.5px solid rgba(255,255,255,.22);
-    box-shadow:inset 0 1px 0 rgba(255,255,255,.35), inset 0 -1px 0 rgba(255,255,255,.06), 0 18px 50px rgba(0,0,0,.45); }
-  #sheet .grp::before { content:""; position:absolute; inset:0; pointer-events:none; border-radius:inherit;
-    background:radial-gradient(120% 60% at 50% -10%, rgba(255,255,255,.18), transparent 60%); }
-  #sheet .grp + .grp { margin-top:10px; }
+  
+  
+  
   #sheet .title { color:rgba(235,235,245,.7); border-bottom:.5px solid rgba(255,255,255,.14); position:relative; }
-  #sheet .opt { position:relative; border-bottom:.5px solid rgba(255,255,255,.12); height:56px; font-size:19px; }
-  #sheet .opt:active { background:rgba(255,255,255,.12); }
-  #sheet .opt.bold { color:#fff; }
+  
+  
+  
   #bottom { transition:opacity .2s, transform .2s; }
   body:has(#sheet.open:not(.menu)) #bottom, body:has(#dlg.open) #bottom { opacity:0; transform:translateY(20px); pointer-events:none; }
-  #sheet .opt.img { display:flex; align-items:center; gap:12px; text-align:left; padding:0 16px; height:64px; font-size:17px; color:var(--text); }
-  #sheet .opt.img img, #sheet .opt.img .ph { width:44px; height:44px; border-radius:9px; object-fit:cover; flex:none; background:rgba(255,255,255,.1); }
-  #sheet .opt.img span { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-  #sheet .opt.img small { display:block; color:var(--dim); font-size:13px; overflow:hidden; text-overflow:ellipsis; }
-  #sheet .grp.scroll { max-height:58dvh; overflow-y:auto; -webkit-overflow-scrolling:touch; }
+  
+  
+  
+  
+  
   /* v35: Afspil / Bland buttons above song lists */
   .actbar { display:flex; gap:12px; padding:4px 16px 14px; }
   .actbar .act { flex:1; height:48px; border-radius:24px; display:flex; align-items:center; justify-content:center; gap:8px;
@@ -500,8 +484,7 @@ try { if (localStorage.getItem('mmIcon') === 'lys') { document.getElementById('i
     border:.5px solid rgba(255,255,255,.16); box-shadow:inset 0 1px 0 rgba(255,255,255,.25); transition:transform .15s; }
   .actbar .act:active { transform:scale(.96); }
   /* v35: other menus as see-through as the anchored menus */
-  #sheet:not(.menu) .grp { background:linear-gradient(160deg, rgba(255,255,255,.16), rgba(255,255,255,.03) 40%, rgba(255,255,255,.06)), rgba(38,36,46,.3) !important;
-    -webkit-backdrop-filter:blur(26px) saturate(180%); backdrop-filter:blur(26px) saturate(180%); }
+  
   #sheet:not(.menu) { background:rgba(0,0,0,.1); }
   /* Liquid Glass alert (replaces Safari's prompt/confirm) */
   #dlg { position:fixed; inset:0; z-index:40; display:flex; align-items:center; justify-content:center; padding:24px;
@@ -530,14 +513,14 @@ try { if (localStorage.getItem('mmIcon') === 'lys') { document.getElementById('i
   #dlg .btns .ok:disabled { opacity:.4; }
   /* ---- v35: clear Liquid Glass (iOS 26/27 "klar" look): light blur, almost no tint, bright edges ---- */
   :root { --glass:rgba(255,255,255,.05); --cell:rgba(255,255,255,.035); --glassLine:rgba(255,255,255,.28); }
-  #sheet.menu .mn, #sheet:not(.menu) .grp, #dlg .box, #selbar, #mini, nav, .actbar .act, .topbar .round, .topbar .tb {
+  #sheet.menu .mn, #dlg .box, #mini, nav, .actbar .act, .topbar .round, .topbar .tb {
     background:linear-gradient(150deg, rgba(255,255,255,.11), rgba(255,255,255,.01) 35%, rgba(255,255,255,0) 65%, rgba(255,255,255,.05)), rgba(20,18,28,.05) !important;
     -webkit-backdrop-filter:blur(2.5px) saturate(180%) brightness(1.04) !important; backdrop-filter:blur(2.5px) saturate(180%) brightness(1.04) !important;
     border:.5px solid rgba(255,255,255,.3) !important;
     box-shadow:inset 0 1px 0 rgba(255,255,255,.45), inset 0 -1px 0 rgba(255,255,255,.12), inset 1px 0 0 rgba(255,255,255,.12), inset -1px 0 0 rgba(255,255,255,.12), 0 10px 34px rgba(0,0,0,.28) !important; }
-  #sheet .grp::before, #dlg .box::before { opacity:.5; }
+  #dlg .box::before { opacity:.5; }
   .group:not(.grid) { background:rgba(255,255,255,.03) !important; -webkit-backdrop-filter:blur(3px) saturate(160%); backdrop-filter:blur(3px) saturate(160%); }
-  #sheet.menu .mi, #sheet .opt, #dlg h3, #dlg p, #mini, nav button { text-shadow:0 1px 3px rgba(0,0,0,.7), 0 0 8px rgba(0,0,0,.35); }
+  #sheet.menu .mi, #dlg h3, #dlg p, #mini, nav button { text-shadow:0 1px 3px rgba(0,0,0,.7), 0 0 8px rgba(0,0,0,.35); }
   #sheet.menu, #sheet:not(.menu), #dlg { background:transparent !important; }
   /* v36: smoother: no live blur behind the lists and small buttons (blur only on bars and menus) */
   .group:not(.grid), .actbar .act, .topbar .round, .topbar .tb { -webkit-backdrop-filter:none !important; backdrop-filter:none !important; }
@@ -546,16 +529,15 @@ try { if (localStorage.getItem('mmIcon') === 'lys') { document.getElementById('i
   /* v36: bottom bar same look as the menus: a little more frosted so it does not look emptier */
   #mini, nav { background:linear-gradient(150deg, rgba(255,255,255,.12), rgba(255,255,255,.02) 40%, rgba(255,255,255,.06)), rgba(24,22,32,.28) !important;
     -webkit-backdrop-filter:blur(8px) saturate(170%) !important; backdrop-filter:blur(8px) saturate(170%) !important; }
-  #sheet.menu .mn, #sheet:not(.menu) .grp, #dlg .box, #selbar { background:linear-gradient(150deg, rgba(255,255,255,.12), rgba(255,255,255,.02) 40%, rgba(255,255,255,.06)), rgba(24,22,32,.28) !important;
+  #sheet.menu .mn, #dlg .box { background:linear-gradient(150deg, rgba(255,255,255,.12), rgba(255,255,255,.02) 40%, rgba(255,255,255,.06)), rgba(24,22,32,.28) !important;
     -webkit-backdrop-filter:blur(8px) saturate(170%) !important; backdrop-filter:blur(8px) saturate(170%) !important; }
   /* v36: no box behind the song list; small, quiet Afspil/Bland */
   #list.group:not(.grid) { background:none !important; border:none !important; box-shadow:none !important; }
-  .actbar { gap:10px; padding:2px 0 10px; justify-content:flex-end; }
+  .actbar { gap:10px; padding:2px 0 10px; justify-content:center; }
   .actbar .act { flex:0 0 auto; height:34px; padding:0 16px; border-radius:17px; font-size:15px; font-weight:600; gap:6px;
     color:rgba(255,255,255,.9); background:rgba(255,255,255,.08) !important; border:.5px solid rgba(255,255,255,.12) !important; box-shadow:none !important; }
   .actbar .act svg { width:15px; height:15px; }
-  .heardck { width:16px; height:16px; flex:none; margin-top:3px; margin-left:-4px; border-radius:50%; display:flex; align-items:center; justify-content:center;
-    color:#30d158; background:rgba(48,209,88,.16); }
+  
   .row .swipeAct.next { background:#0a84ff; }
   /* v53: a box with a text field floats in the middle of the part of the screen the keyboard leaves free */
   #dlg.top { align-items:center; padding:16px 24px; bottom:auto; transition:top .25s cubic-bezier(.32,.72,0,1), height .25s cubic-bezier(.32,.72,0,1); }
@@ -572,7 +554,7 @@ try { if (localStorage.getItem('mmIcon') === 'lys') { document.getElementById('i
   .art.mosaic i { display:block; width:100%; height:100%; min-width:0; min-height:0; background-size:cover !important; background-position:center !important; background-repeat:no-repeat; }
   .row:has(.art.big) { min-height:80px; }
   /* v40: queues */
-  .row .swipeAct.del.q { background:#5e5ce6; } .row .swipeAct.del.unq { background:#636366; }
+   
   .handle { width:44px; height:44px; flex:none; display:flex; align-items:center; justify-content:center; color:rgba(235,235,245,.45); touch-action:none; margin-right:2px; }
   .row.dragging { z-index:5; background:rgba(60,58,72,.85); border-radius:12px; box-shadow:0 10px 30px rgba(0,0,0,.45); transition:none !important; }
   #np .npq { display:flex; justify-content:center; padding:4px 0 calc(env(safe-area-inset-bottom) + 6px); }
@@ -590,8 +572,8 @@ try { if (localStorage.getItem('mmIcon') === 'lys') { document.getElementById('i
   /* v41: Video */
     background:rgba(255,255,255,.08); border:.5px solid rgba(255,255,255,.14); color:#fff; white-space:nowrap; }
   nav button { font-size:9.5px !important; }
-  .row .prog { height:4px; border-radius:2px; background:rgba(255,255,255,.14); margin-top:7px; max-width:160px; overflow:hidden; }
-  .row .prog i { display:block; width:100%; height:100%; background:var(--accent); border-radius:2px; transform-origin:0 50%; transform:scaleX(0); transition:transform 1s linear; }
+  
+  
   #mini { position:relative; overflow:hidden; }
   #mini .tw::after { content:""; display:block; height:2px; margin-top:4px; border-radius:1px; pointer-events:none; max-width:120px;
     background:linear-gradient(90deg, rgba(255,255,255,.7) var(--p, 0%), rgba(255,255,255,.15) var(--p, 0%)); }
@@ -600,7 +582,7 @@ try { if (localStorage.getItem('mmIcon') === 'lys') { document.getElementById('i
   #mini .tm { font-size:12px; color:rgba(235,235,245,.65); font-variant-numeric:tabular-nums; margin-top:1px; }
   #mini .tm:empty { display:none; }
   #np .npq { display:grid !important; grid-template-columns:1fr 48px 1fr; gap:24px; align-items:center; justify-items:center; width:100%; max-width:334px; margin:0 auto; }
-  #np .npq #npRate { justify-self:end; } #np .npq #npSleep { justify-self:start; }
+   #np .npq #npSleep { justify-self:start; }
   #np .npq .txtb { width:76px; min-width:76px; height:36px; padding:0 10px; border-radius:18px; font-size:15px; font-weight:700; color:rgba(255,255,255,.8); background:rgba(255,255,255,.12); display:flex; align-items:center; justify-content:center; gap:5px; }
   #np .npq #npSleep.on { background:rgba(255,255,255,.9); color:#000; }
   #np .npq #sleepLeft:empty { display:none; } #sleepLeft { font-size:13px; white-space:nowrap; }
@@ -609,17 +591,16 @@ try { if (localStorage.getItem('mmIcon') === 'lys') { document.getElementById('i
   #mini { height:68px; border-radius:34px; padding-left:14px; gap:12px; }
   #mini .art { width:44px; height:44px; border-radius:11px; }
   #main { padding-bottom:calc(env(safe-area-inset-bottom) + 172px); }
-  .sechd { font-size:13px; font-weight:600; letter-spacing:.02em; text-transform:uppercase; color:rgba(235,235,245,.6); padding:14px 20px 4px; }   /* v44 */
+     /* v44 */
   #podx:empty { display:none; }
-  #list .sechd { padding-left:4px; }
+  
   /* v48: folded section with played episodes */
-  .playedTgl { position:relative; display:flex; align-items:center; justify-content:center; gap:4px; margin:12px auto 4px; height:28px; padding:0 12px; border-radius:14px;
-    font-size:13px; font-weight:600; color:rgba(235,235,245,.6); background:rgba(255,255,255,.07); border:.5px solid rgba(255,255,255,.12); }
-  .playedTgl::after { content:""; position:absolute; inset:-8px -4px; }   /* bigger invisible touch area (44px) */
-  .playedTgl svg { width:11px; height:11px; }
-  .playedTgl svg { transition:transform .3s cubic-bezier(.32,.72,0,1); }
-  .playedTgl.open svg { transform:rotate(180deg); }
-  .playedTgl:active { transform:scale(.96); }
+  
+     /* bigger invisible touch area (44px) */
+  
+  
+  
+  
   .ghost { pointer-events:none; overflow:hidden !important; z-index:1; }
   /* v48: podcast page like a real podcast app: big cover, round buttons, episodes as small floating bars */
   .podhead { display:flex; flex-direction:column; align-items:center; text-align:center; padding:2px 20px 4px; }
@@ -637,29 +618,28 @@ try { if (localStorage.getItem('mmIcon') === 'lys') { document.getElementById('i
   .podhead .psearch input { flex:1; min-width:0; height:100%; border:none; outline:none; background:none; color:#fff; font:inherit; font-size:16px; -webkit-appearance:none; }
   .podhead .psearch input::-webkit-search-cancel-button { -webkit-appearance:none; }
   #list.bars { margin:10px 18px 0; overflow:hidden; }
-  #list.bars .row.ep { margin:0 0 6px; padding:7px 2px 7px 18px; min-height:0; border-radius:24px; align-items:center;
-    background:rgba(255,255,255,.06); border:.5px solid rgba(255,255,255,.1); box-shadow:inset 0 1px 0 rgba(255,255,255,.06); }
-  #list.bars .row.ep .body { border:none; padding:0; align-items:center; }
-  #list.bars .row.ep > .dot, #list.bars .row.ep > .heardck { position:absolute; left:8px; top:12px; margin:0; }
-  #list.bars .row.ep > .dot { width:6px; height:6px; }
-  #list.bars .row.ep > .heardck { width:12px; height:12px; left:4px; top:12px; }
-  #list.bars .row.ep > .heardck svg { width:9px; height:9px; }
-  #list.bars .etop { font-size:10.5px; font-weight:600; letter-spacing:.04em; text-transform:uppercase; color:rgba(235,235,245,.45); margin-bottom:1px; }
-  #list.bars .name2 { font-size:14.5px; font-weight:600; line-height:1.22; -webkit-line-clamp:1; }
+  
+  
+  
+  
+  
+  
+  
+  
   #list.bars .artist { font-size:12px; margin-top:1px; }
-  #list.bars .prog { margin-top:5px; height:3px; }
+  
   #list.bars .artist:empty { display:none; }
-  #list.bars .dlok { color:#30d158; font-weight:600; margin-right:6px; }
-  #list.bars .eplay { width:34px; height:34px; flex:none; border-radius:50%; margin-left:6px; color:var(--accent); border:2px solid var(--accent); }
-  #list.bars .eplay svg.pl { transform:translateX(1px); }
-  #list.bars .eplay svg.pa, #list.bars .row.playing:not(.paused) .eplay svg.pl { display:none; }
-  #list.bars .row.playing:not(.paused) .eplay svg.pa { display:block; }
-  #list.bars .row.playing .eplay { background:var(--accent); color:#fff; }
-  #list.bars .row.ep .ic:not(.eplay) { width:34px; }
+  
+  
+  
+  
+  
+  
+  
   #list.bars .row .swipeAct { border-radius:24px; right:calc(100% + 2px); }
-  #list.bars .row .swipeAct.del { left:calc(100% + 2px); right:auto; }
-  #list.bars .row.selrow > .check { margin:0 4px 0 0; align-self:center; }
-  #list.bars .row.ep.heard { background:rgba(255,255,255,.035); }
+  
+  
+  
   /* v48: music in the same style: songs and playlists as small floating bars */
   #list.sbars { margin:6px 18px 0; overflow:hidden; }
   #list.sbars > .row { margin:0 0 6px; padding:6px 2px 6px 6px; min-height:0; gap:10px; border-radius:26px; contain-intrinsic-size:auto 58px;
@@ -683,7 +663,7 @@ try { if (localStorage.getItem('mmIcon') === 'lys') { document.getElementById('i
   #setBtn.errdot, nav button.errdot { position:relative; }
   #setBtn.errdot::after, nav button.errdot::after { content:''; position:absolute; top:2px; right:2px; width:10px; height:10px; border-radius:50%; background:#ff3b30; box-shadow:0 0 0 2px rgba(0,0,0,.35); }
   nav button.errdot::after { top:6px; right:calc(50% - 20px); }
-  #np .npq.song { grid-template-columns:1fr 1fr; gap:20px; } #np .npq.song #npRate { display:none; } #np .npq.song #npQueue { justify-self:end; width:76px; height:36px; border-radius:18px; background:rgba(255,255,255,.12); } #np .npq.song #npSleep { justify-self:start; }   /* v44: centred pair for songs */
+  #np .npq.song { grid-template-columns:1fr 1fr; gap:20px; }  #np .npq.song #npQueue { justify-self:end; width:76px; height:36px; border-radius:18px; background:rgba(255,255,255,.12); } #np .npq.song #npSleep { justify-self:start; }   /* v44: centred pair for songs */
   /* v54: queue/sleep pills sit at the bottom of the player; shuffle/repeat turn blue when on instead of a grey square */
   #np .npq { margin-top:auto; padding-top:18px; padding-bottom:calc(env(safe-area-inset-bottom) + 18px) !important; }
   .ctrl .small.on { background:none !important; opacity:1; color:var(--accent); }
@@ -709,13 +689,13 @@ try { if (localStorage.getItem('mmIcon') === 'lys') { document.getElementById('i
   #mini { padding-right:12px; gap:10px; }
   #mini #miniPlay:active, #mini #miniPrev:active, #mini #miniNext:active { transform:scale(.9); }
   /* v55: one glass look for every round/pill control (D: a new look must run through the whole app) */
-  .podhead .pbtn, .podhead .pbtn.main, #np .npq .txtb, #np .npq #npQueue, #np .info #npFav, #list.bars .eplay {
+  .podhead .pbtn, .podhead .pbtn.main, #np .npq .txtb, #np .npq #npQueue, #np .info #npFav {
     color:#fff; background:linear-gradient(150deg, rgba(255,255,255,.24), rgba(255,255,255,.05) 45%, rgba(255,255,255,.11)) !important;
     border:.5px solid rgba(255,255,255,.36) !important; box-shadow:0 6px 16px rgba(0,0,0,.22), inset 0 1px 0 rgba(255,255,255,.42) !important; }
-  .podhead .pbtn svg, #list.bars .eplay svg { filter:drop-shadow(0 1px 2px rgba(0,0,0,.35)); }
+  .podhead .pbtn svg { filter:drop-shadow(0 1px 2px rgba(0,0,0,.35)); }
   #np .info #npFav.fav { color:var(--star); }
   #np .npq #npSleep.on { color:var(--accent); }
-  #list.bars .row.playing .eplay { color:var(--accent); border-color:rgba(10,132,255,.7) !important; }
+  
   #np .npq:not(.song) #npQueue { width:44px; height:44px; border-radius:50%; }
   /* ---- v61: swipe left = add to the queue ---- */
   .row .swipeAct.addq { left:100%; right:auto; justify-content:flex-start; padding:0 0 0 20px; background:#ff9f0a; }
@@ -985,7 +965,7 @@ const audio = $('audio');
 let songs = [], tab = 'all', openPl = null, openGrp = null;   // v61: openGrp = an open album or artist
 // v42: open where you left off (tab, playlist and scroll position)
 const lastPlace = (() => { try { return JSON.parse(localStorage.view || '{}'); } catch { return {}; } })();
-if (['home', 'all', 'fav', 'pl'].includes(lastPlace.tab)) { tab = lastPlace.tab; openPl = lastPlace.openPl || null; }
+if (['home', 'all', 'fav', 'pl'].includes(lastPlace.tab)) { tab = lastPlace.tab; openPl = lastPlace.openPl || null; } else tab = 'home';   // v62: new phones start on Hjem
 let nowItem = null;
 let queue = [], qpos = -1, shuffle = false, repeat = false, currentUrl = null, currentId = null;
 const byId = id => songs.find(s => s.id === id);
@@ -1078,6 +1058,7 @@ function render() {
   const q = $('search').value.trim().toLowerCase();
   const view = viewSongs();
   let shown = 0;
+  if (!view.length && !q) { $('searchWrap').classList.add('hidden'); $('sortBtn').classList.add('hidden'); }   // v62: nothing to search or sort in an empty list
   if (view.length > 1 && !q && !pl && !openGrp) {
     const bar = div('actbar'); const ids = view.map(x => x.id);
     const setSh = v => { shuffle = v; $('shuffle').classList.toggle('on', v); };
@@ -1442,7 +1423,7 @@ $('plMenu').onclick = () => {
 $('addBtn').onclick = () => {
   if (tab === 'pl') { newPlaylist().then(p => p && render()); return; }
   sheet('Tilføj musik', [
-    ['Vælg en hel mappe', () => $('folder').click()],
+    ['Hent nye fra en mappe', () => $('folder').click()],
     ['Vælg enkelte sange', () => $('file').click()],
   ]);
 };
@@ -1863,7 +1844,7 @@ function pickIcon() {
   const cur = localStorage.getItem('mmIcon') === 'lys' ? 'lys' : 'mork';
   const set = v => {
     if (v === 'lys') localStorage.setItem('mmIcon', 'lys'); else localStorage.removeItem('mmIcon');
-    $('iconLink').href = v === 'lys' ? 'apple-touch-icon-lys.png?v=61' : 'apple-touch-icon.png?v=61';
+    $('iconLink').href = v === 'lys' ? 'apple-touch-icon-lys.png?v=62' : 'apple-touch-icon.png?v=62';
     $('mfLink').href = v === 'lys' ? 'manifest-lys.webmanifest' : 'manifest.webmanifest';
     dialog({ title: v === 'lys' ? 'Lyst ikon valgt' : 'Mørkt ikon valgt', alert: true, ok: 'OK',
       msg: navigator.standalone || matchMedia('(display-mode: standalone)').matches
@@ -1880,7 +1861,6 @@ $('setBtn').onclick = () => sheet(`Indstillinger · version ${APP_VERSION}`, [
   ['Gendan backup', loadBackup],
   ['Lagerplads', storageInfo],
   ['App-ikon', pickIcon],
-  ['Synkronisér med mappe', () => $('syncBtn').click()],
   ['Nyt i denne version', () => whatsNew(true)],
   [localStorage.errNew === '1' ? 'Kopiér fejlrapport  🔴' : 'Kopiér fejlrapport', copyReport],
 ]);
@@ -1936,8 +1916,8 @@ $('npQueue').onclick = () => {
 // ---------- Start ----------
 
 // ---------- v44: version, "Nyt i denne version", error log, backup reminder, car view ----------
-const APP_VERSION = 61;
-const WHATS_NEW = ['Ny Hjem-side med Dagens mix, spillet for nylig og mest spillet', 'Bibliotek: se dine sange som album eller kunstnere', 'Swipe til venstre på en sang for at føje den til køen'];
+const APP_VERSION = 62;
+const WHATS_NEW = ['Appen er gennemgået og ryddet op, så den er lidt lettere og hurtigere', 'Afspil og Bland står nu i midten', 'Hent nye sange fra en mappe via + knappen'];
 // Error log: the app keeps its last errors (never your songs or data) so they can be sent to Claude
 function logErr(msg, real) { try { const l = JSON.parse(localStorage.errLog || '[]'); l.push({ t: new Date().toISOString().slice(0, 16), v: APP_VERSION, m: String(msg).slice(0, 220) });
   localStorage.errLog = JSON.stringify(l.slice(-30));
@@ -2026,12 +2006,6 @@ const TABS = ['home', 'all', 'fav', 'pl'];
 const viewKey = () => tab + '|' + (openPl || '') + '|' + (openGrp ? openGrp.kind + ':' + openGrp.key : '') + '|' + (tab === 'all' ? meta.libView || '' : '');
 const viewDepth = () => openPl || (tab === 'all' && openGrp) ? 1 : 0;
 let lastTab = tab, lastDepth = 0, vtBusy = false;
-function animateView() {
-  const key = viewKey();
-  if (key === lastView) return; lastView = key;
-  if (document.startViewTransition) return;   // handled by the glide below
-  document.body.classList.remove('viewIn'); void document.body.offsetWidth; document.body.classList.add('viewIn');
-}
 function movePill() {
   const b = document.querySelector('nav button.active'), p = document.querySelector('nav .pill'); if (!b || !p) return;
   p.style.width = b.offsetWidth + 'px'; p.style.transform = `translateX(${b.offsetLeft}px)`;
