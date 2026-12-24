@@ -1,7 +1,7 @@
-// Min Musik – service worker v67
+// Min Musik – service worker v68
 // Keeps the app itself on the phone so it opens without internet.
 // Songs live in IndexedDB on the phone, not here. The app fetches nothing from other sites.
-const CACHE = 'minmusik-v67';
+const CACHE = 'minmusik-v68';
 const FILES = ['./', 'index.html', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png', 'dj.png', 'manifest-lys.webmanifest', 'icon-192-lys.png', 'icon-512-lys.png', 'apple-touch-icon-lys.png'];
 
 self.addEventListener('install', e => {
