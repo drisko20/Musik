@@ -1,9 +1,8 @@
 {
-  "id": "/Musik/",
   "name": "Min Musik",
   "short_name": "Musik",
-  "start_url": "/Musik/",
-  "scope": "/Musik/",
+  "start_url": "./",
+  "scope": "./",
   "display": "standalone",
   "background_color": "#050507",
   "theme_color": "#121214",
