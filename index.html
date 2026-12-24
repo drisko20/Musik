@@ -1,7 +1,9 @@
 <!doctype html>
 <!--
-  Min Musik – version 64 (24.12.2026)
+  Min Musik – version 65 (24.12.2026)
   Ændringslog:
+  v65: Klart Liquid Glass som i Claude-appen: næsten farveløst glas med tynd lyskant, runde glasknapper tilbage (ingen hvid/sort
+       Play-knap), tykkere glas i menuer. Mørkere, neutral baggrund – ingen lilla/lyserøde farver.
   v64: Ægte iOS 26 Liquid Glass: mindre blankt – ingen skrå genskin, tynde svage kanter, ingen tekst-glød,
        knapper i mini-afspilleren er rene ikoner, hvid Play-knap i afspilleren.
   v63: Opkald i bilen: Play i bilen/på låseskærmen starter musikken igen efter et opkald (uden at åbne appen),
@@ -130,7 +132,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Musik">
-<meta name="theme-color" content="#2e2d36">
+<meta name="theme-color" content="#121214">
 <link rel="manifest" id="mfLink" href="manifest.webmanifest">
 <link rel="apple-touch-icon" id="iconLink" href="apple-touch-icon.png?v=62">
 <script>/* v60: chosen app icon (dark/light) – used when the app is added to the home screen */
@@ -752,26 +754,61 @@ try { if (localStorage.getItem('mmIcon') === 'lys') { document.getElementById('i
     border:0 !important; box-shadow:inset 0 0 0 .5px var(--lg-rim), inset 0 .5px 0 var(--lg-hi), 0 18px 50px rgba(0,0,0,.4) !important; }
   #dlg .box::before { display:none; }
   #sheet.menu .mi, #dlg h3, #dlg p, #mini, nav button { text-shadow:none !important; }
-  /* knapper INDE i glasset er bare ikoner – ikke glas oven på glas */
-  #mini #miniPlay, #mini #miniPrev, #mini #miniNext { background:none !important; border:0 !important; box-shadow:none !important; }
-  #mini #miniPlay:active, #mini #miniPrev:active, #mini #miniNext:active { background:rgba(255,255,255,.12) !important; }
-  #mini #miniPlay svg { width:24px; height:24px; } #mini #miniPrev svg, #mini #miniNext svg { width:22px; height:22px; }
+  /* runde glasknapper (mini-afspiller): samme glas som før, bare uden genskin */
+  #mini #miniPlay, #mini #miniPrev, #mini #miniNext { background:rgba(255,255,255,.1) !important; border:0 !important;
+    box-shadow:inset 0 0 0 .5px rgba(255,255,255,.2), inset 0 .5px 0 rgba(255,255,255,.22) !important; }
+  #mini #miniPlay:active, #mini #miniPrev:active, #mini #miniNext:active { background:rgba(255,255,255,.2) !important; }
   #mini svg, #np .ctrl svg, .podhead .pbtn svg { filter:none !important; }
   /* valgt fane og valgt segment: en blød, flad pille */
   nav .pill, .lseg button.on { background:rgba(255,255,255,.12) !important; box-shadow:none !important; }
-  /* afspilleren: Play er en ren hvid knap som i Musik-appen, spring er bare ikoner */
-  #np .ctrl .main { background:rgba(255,255,255,.92) !important; color:#111 !important; border:0 !important; box-shadow:0 8px 24px rgba(0,0,0,.3) !important;
-    -webkit-backdrop-filter:none !important; backdrop-filter:none !important; }
-  #np .ctrl #prev, #np .ctrl #next { background:none !important; border:0 !important; box-shadow:none !important; -webkit-backdrop-filter:none !important; backdrop-filter:none !important; }
-  #np .ctrl #prev svg, #np .ctrl #next svg { width:34px; height:34px; }
-  #np .ctrl #prev:active, #np .ctrl #next:active { background:rgba(255,255,255,.12) !important; }
+  /* afspilleren: runde glasknapper som før, bare uden genskin */
+  #np .ctrl .main, #np .ctrl #prev, #np .ctrl #next { background:rgba(255,255,255,.1) !important; color:#fff !important; border:0 !important;
+    -webkit-backdrop-filter:var(--lg-blur) !important; backdrop-filter:var(--lg-blur) !important;
+    box-shadow:inset 0 0 0 .5px rgba(255,255,255,.2), inset 0 .5px 0 rgba(255,255,255,.22), 0 8px 24px rgba(0,0,0,.25) !important; }
+  #np .ctrl .main:active, #np .ctrl #prev:active, #np .ctrl #next:active { background:rgba(255,255,255,.2) !important; }
   #np .npq .txtb, #np .npq #npQueue, #np .info #npFav { background:var(--lg-fill) !important; border:0 !important;
     -webkit-backdrop-filter:var(--lg-blur); backdrop-filter:var(--lg-blur); box-shadow:inset 0 0 0 .5px var(--lg-rim), inset 0 .5px 0 var(--lg-hi) !important; }
   /* Dagens mix og Play-knapperne på kort: ingen blank top-kant */
   .hmix { box-shadow:inset 0 0 0 .5px var(--lg-rim), var(--lg-shadow) !important; border:0 !important; }
-  .hmix .pb { background:rgba(255,255,255,.92) !important; box-shadow:0 4px 12px rgba(0,0,0,.25) !important; }
+  .hmix .pb { background:rgba(255,255,255,.18) !important; color:#fff !important; box-shadow:inset 0 0 0 .5px rgba(255,255,255,.25), inset 0 .5px 0 rgba(255,255,255,.3) !important; }
   .search input { background:rgba(255,255,255,.08) !important; border:0 !important; box-shadow:inset 0 0 0 .5px var(--lg-rim) !important; }
   .group:not(.grid) { box-shadow:none !important; }
+
+  /* ---- v65: klart Liquid Glass som i Claude-appen: næsten ingen farve, man ser tydeligt hvad der ligger bag,
+     og en tynd lyskant der er lysest øverst til venstre og nederst til højre (lyset rammer kanten – ikke fladen) ---- */
+  :root { --lg-fill:rgba(255,255,255,.035); --lg-blur:blur(10px) saturate(190%);
+    --lg-rimg:linear-gradient(135deg, rgba(255,255,255,.5), rgba(255,255,255,.1) 28%, rgba(255,255,255,.03) 50%, rgba(255,255,255,.1) 72%, rgba(255,255,255,.32)); }
+  #mini, nav, .topbar .round, .topbar .tb, .lseg, .actbar .act, .podhead .pbtn, .podhead .psearch,
+  #mini #miniPlay, #mini #miniPrev, #mini #miniNext, #np .ctrl .main, #np .ctrl #prev, #np .ctrl #next,
+  #np .npq .txtb, #np .npq #npQueue, #np .info #npFav, .hmix .pb {
+    background:var(--lg-fill) !important; -webkit-backdrop-filter:var(--lg-blur) !important; backdrop-filter:var(--lg-blur) !important;
+    border:0 !important; box-shadow:0 6px 22px rgba(0,0,0,.22) !important; }
+  .topbar .round, .topbar .tb, .lseg, .actbar .act, #mini #miniPlay, #mini #miniPrev, #mini #miniNext, .hmix .pb { box-shadow:none !important; }
+  #mini #miniPlay, #mini #miniPrev, #mini #miniNext { background:rgba(255,255,255,.06) !important; -webkit-backdrop-filter:none !important; backdrop-filter:none !important; }
+  .hmix .pb { background:rgba(255,255,255,.14) !important; }
+  /* lyskanten */
+  #mini::before, nav::before, .topbar .round::before, .topbar .tb::before, .lseg::before, .actbar .act::before, .podhead .pbtn::before,
+  #mini #miniPlay::before, #mini #miniPrev::before, #mini #miniNext::before, #np .ctrl .main::before, #np .ctrl #prev::before, #np .ctrl #next::before,
+  #np .npq .txtb::before, #np .npq #npQueue::before, #np .info #npFav::before, .hmix .pb::before, #sheet.menu .mn::before, #dlg .box::before {
+    content:""; display:block !important; position:absolute; inset:0; border-radius:inherit; padding:1px; pointer-events:none; opacity:1 !important; z-index:2;
+    background:var(--lg-rimg) !important;
+    -webkit-mask:linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite:xor; mask-composite:exclude; }
+  #mini #miniPlay::before, #mini #miniPrev::before, #mini #miniNext::before, .hmix .pb::before { opacity:.75 !important; }
+  #mini #miniPlay, #mini #miniPrev, #mini #miniNext, .topbar .round, .topbar .tb, .lseg, .actbar .act, .podhead .pbtn, .hmix .pb,
+  #np .ctrl .main, #np .ctrl #prev, #np .ctrl #next, #np .npq .txtb, #np .npq #npQueue, #np .info #npFav { position:relative; }
+  /* menuer og dialoger: tykkere glas (som Claudes menuer), stadig gennemsigtigt */
+  #sheet.menu .mn, #dlg .box { background:rgba(36,34,44,.42) !important; -webkit-backdrop-filter:blur(24px) saturate(190%) !important; backdrop-filter:blur(24px) saturate(190%) !important;
+    box-shadow:0 18px 50px rgba(0,0,0,.4) !important; }
+  nav .pill, .lseg button.on { background:rgba(255,255,255,.1) !important; }
+  .search input { background:rgba(255,255,255,.07) !important; box-shadow:inset 0 0 0 .5px rgba(255,255,255,.12) !important; }
+  .search svg { z-index:1; }
+  /* v65: mørkere, neutral baggrund (D) – næsten sort, ingen farvet skær */
+  :root { --bg:#050507; }
+  body::before { background:radial-gradient(90% 55% at 50% 40%, rgba(255,255,255,.035), rgba(255,255,255,0) 70%), linear-gradient(180deg, #121214 0%, #08080a 50%, #030304 100%) !important; }
+  /* v65: ingen lilla/lyserøde farver (D): Dagens mix er neutralt glas, afspillerens baggrund uden cover er neutral mørk */
+  .hmix { background:rgba(255,255,255,.05) !important; -webkit-backdrop-filter:blur(10px) saturate(190%) !important; backdrop-filter:blur(10px) saturate(190%) !important; position:relative; }
+  .hmix::before { content:""; position:absolute; inset:0; border-radius:inherit; padding:1px; pointer-events:none; background:var(--lg-rimg);
+    -webkit-mask:linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite:xor; mask-composite:exclude; }
 </style>
 </head>
 <body>
@@ -1598,7 +1635,7 @@ function updateNP() {
   setArt($('miniArt'), s.name, 20, 'note', s.cover); $('miniTitle').textContent = s.name;
   setArt($('npArt'), s.name, 120, 'note', s.cover || 'dj.png'); $('npTitle').textContent = s.name;
   $('npArtist').textContent = s.artist || 'Min Musik';
-  $('npBg').style.background = s.cover ? `url("${s.cover}")` : 'radial-gradient(circle at 50% 35%, #3a2350, #120d20 60%, #06050a)';
+  $('npBg').style.background = s.cover ? `url("${s.cover}")` : 'radial-gradient(circle at 50% 35%, #26262a, #0c0c0e 60%, #040405)';
   $('npBg').classList.toggle('img', !!s.cover);
   const fav = meta.favs.includes(s.id);
   $('npFav').innerHTML = fav ? I.starF(20) : I.star(20); $('npFav').classList.toggle('fav', fav);
@@ -2011,7 +2048,7 @@ $('npQueue').onclick = () => {
 // ---------- Start ----------
 
 // ---------- v44: version, "Nyt i denne version", error log, backup reminder, car view ----------
-const APP_VERSION = 64;
+const APP_VERSION = 65;
 const WHATS_NEW = ['Appen er gennemgået og ryddet op, så den er lidt lettere og hurtigere', 'Afspil og Bland står nu i midten', 'Hent nye sange fra en mappe via + knappen'];
 // Error log: the app keeps its last errors (never your songs or data) so they can be sent to Claude
 function logErr(msg, real) { try { const l = JSON.parse(localStorage.errLog || '[]'); l.push({ t: new Date().toISOString().slice(0, 16), v: APP_VERSION, m: String(msg).slice(0, 220) });
