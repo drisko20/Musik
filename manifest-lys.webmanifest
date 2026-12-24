@@ -1,13 +1,22 @@
 {
+  "id": "/Musik/",
   "name": "Min Musik",
   "short_name": "Musik",
-  "start_url": "./",
-  "scope": "./",
+  "start_url": "/Musik/",
+  "scope": "/Musik/",
   "display": "standalone",
   "background_color": "#050507",
   "theme_color": "#121214",
   "icons": [
-    { "src": "icon-192-lys.png", "sizes": "192x192", "type": "image/png" },
-    { "src": "icon-512-lys.png", "sizes": "512x512", "type": "image/png" }
+    {
+      "src": "icon-192-lys.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "icon-512-lys.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
   ]
 }

@@ -1,7 +1,9 @@
 <!doctype html>
 <!--
-  Min Musik – version 68 (24.12.2026)
+  Min Musik – version 69 (24.12.2026)
   Ændringslog:
+  v69: Låseskærm: tryk på sang/kunstner skal åbne Musik, ikke Plantegning. Appen har nu sit eget faste id (/Musik/),
+       så iPhone ikke blander den sammen med Plantegning, der ligger på samme adresse (drisko20.github.io).
   v68: App-ikon: D20 har igen hele sin kant (sort + grå streg) øverst, hvor kronen sad.
   v67: App-ikonet uden kongekrone (D) – kun D20 over ghettoblasteren.
   v66: Nyt app-ikon (D20 med krone over en ghettoblaster foran murstensvæg) – D's eget billede. Gælder det mørke ikon (standard).
@@ -137,7 +139,7 @@
 <meta name="apple-mobile-web-app-title" content="Musik">
 <meta name="theme-color" content="#121214">
 <link rel="manifest" id="mfLink" href="manifest.webmanifest">
-<link rel="apple-touch-icon" id="iconLink" href="apple-touch-icon.png?v=68">
+<link rel="apple-touch-icon" id="iconLink" href="apple-touch-icon.png?v=69">
 <script>/* v60: chosen app icon (dark/light) – used when the app is added to the home screen */
 try { if (localStorage.getItem('mmIcon') === 'lys') { document.getElementById('iconLink').href = 'apple-touch-icon-lys.png?v=62'; document.getElementById('mfLink').href = 'manifest-lys.webmanifest'; } } catch {}</script>
 <style>
@@ -1979,7 +1981,7 @@ function pickIcon() {
   const cur = localStorage.getItem('mmIcon') === 'lys' ? 'lys' : 'mork';
   const set = v => {
     if (v === 'lys') localStorage.setItem('mmIcon', 'lys'); else localStorage.removeItem('mmIcon');
-    $('iconLink').href = v === 'lys' ? 'apple-touch-icon-lys.png?v=62' : 'apple-touch-icon.png?v=68';
+    $('iconLink').href = v === 'lys' ? 'apple-touch-icon-lys.png?v=62' : 'apple-touch-icon.png?v=69';
     $('mfLink').href = v === 'lys' ? 'manifest-lys.webmanifest' : 'manifest.webmanifest';
     dialog({ title: v === 'lys' ? 'Lyst ikon valgt' : 'Mørkt ikon valgt', alert: true, ok: 'OK',
       msg: navigator.standalone || matchMedia('(display-mode: standalone)').matches
@@ -1987,7 +1989,7 @@ function pickIcon() {
         : 'Tryk nu Del → Føj til hjemmeskærm, så bruges dette ikon.' });
   };
   sheet('App-ikon', [
-    ['Mørkt', () => set('mork'), '', 'icon-192.png?v=68', cur === 'mork' ? '✓ Valgt' : ''],
+    ['Mørkt', () => set('mork'), '', 'icon-192.png?v=69', cur === 'mork' ? '✓ Valgt' : ''],
     ['Lyst', () => set('lys'), '', 'icon-192-lys.png', cur === 'lys' ? '✓ Valgt' : ''],
   ]);
 }
@@ -2051,7 +2053,7 @@ $('npQueue').onclick = () => {
 // ---------- Start ----------
 
 // ---------- v44: version, "Nyt i denne version", error log, backup reminder, car view ----------
-const APP_VERSION = 68;
+const APP_VERSION = 69;
 const WHATS_NEW = ['Appen er gennemgået og ryddet op, så den er lidt lettere og hurtigere', 'Afspil og Bland står nu i midten', 'Hent nye sange fra en mappe via + knappen'];
 // Error log: the app keeps its last errors (never your songs or data) so they can be sent to Claude
 function logErr(msg, real) { try { const l = JSON.parse(localStorage.errLog || '[]'); l.push({ t: new Date().toISOString().slice(0, 16), v: APP_VERSION, m: String(msg).slice(0, 220) });
