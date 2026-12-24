@@ -1,7 +1,8 @@
 <!doctype html>
 <!--
-  Min Musik – version 70 (24.12.2026)
+  Min Musik – version 71 (24.12.2026)
   Ændringslog:
+  v71: Dagens mix er fyldt helt ud med covers fra mixet (ikke små firkanter), tekst og Play nederst.
   v70: Dagens mix viser små billeder (covers) af sangene i mixet, og hvor mange der er i alt.
   v69: Låseskærm: tryk på sang/kunstner skal åbne Musik, ikke Plantegning. Appen har nu sit eget faste id (/Musik/),
        så iPhone ikke blander den sammen med Plantegning, der ligger på samme adresse (drisko20.github.io).
@@ -140,7 +141,7 @@
 <meta name="apple-mobile-web-app-title" content="Musik">
 <meta name="theme-color" content="#121214">
 <link rel="manifest" id="mfLink" href="manifest.webmanifest">
-<link rel="apple-touch-icon" id="iconLink" href="apple-touch-icon.png?v=70">
+<link rel="apple-touch-icon" id="iconLink" href="apple-touch-icon.png?v=71">
 <script>/* v60: chosen app icon (dark/light) – used when the app is added to the home screen */
 try { if (localStorage.getItem('mmIcon') === 'lys') { document.getElementById('iconLink').href = 'apple-touch-icon-lys.png?v=62'; document.getElementById('mfLink').href = 'manifest-lys.webmanifest'; } } catch {}</script>
 <style>
@@ -822,6 +823,15 @@ try { if (localStorage.getItem('mmIcon') === 'lys') { document.getElementById('i
   .hmix .mcov > * { flex:1 1 0; min-width:0; max-width:60px; aspect-ratio:1; border-radius:12px; background-size:cover !important; background-position:center !important;
     display:grid; place-items:center; box-shadow:0 4px 12px rgba(0,0,0,.35), inset 0 0 0 .5px rgba(255,255,255,.14); }
   .hmix .mcov .more { background:rgba(255,255,255,.08) !important; color:rgba(255,255,255,.85); font:600 15px -apple-system, system-ui, sans-serif; }
+  /* v71: Dagens mix fyldt helt ud med covers, tekst og Play nederst på en mørk glidende tone */
+  .hmix { position:relative; overflow:hidden; min-height:156px; padding:0 !important; gap:0 !important; justify-content:flex-end; background:#111 !important; }
+  .hmix .mbg { position:absolute; inset:0; display:grid; grid-template-columns:repeat(5, 1fr); grid-template-rows:1fr 1fr; }
+  .hmix .mbg > * { width:auto !important; height:auto !important; border-radius:0 !important; background-size:cover !important; background-position:center !important;
+    display:grid; place-items:center; box-shadow:none !important; }
+  .hmix .mbg::after { content:""; position:absolute; inset:0; background:linear-gradient(to top, rgba(0,0,0,.78), rgba(0,0,0,.35) 55%, rgba(0,0,0,.05)); }
+  .hmix .mtop { position:relative; z-index:1; padding:14px 16px; text-shadow:0 1px 6px rgba(0,0,0,.5); }
+  .hmix .pb { -webkit-backdrop-filter:blur(12px) saturate(180%) !important; backdrop-filter:blur(12px) saturate(180%) !important; background:rgba(255,255,255,.18) !important; }
+  .hmix::before { z-index:2; }
 </style>
 </head>
 <body>
@@ -1288,12 +1298,11 @@ function renderHome(list) {
   if (!songs.length) return setEmpty(['dj', 'Ingen sange endnu', 'Hent musik ind fra Filer-appen.', 'Tilføj sange', () => $('file').click()]);
   setEmpty('');
   const mix = dailyMix(), m = div('hmix'); m.setAttribute('role', 'button');
-  m.innerHTML = `<div class="mtop"><div class="pb">${I.playS()}</div><div><b>Dagens mix</b><small></small></div></div><div class="mcov"></div>`;
+  m.innerHTML = `<div class="mbg"></div><div class="mtop"><div class="pb">${I.playS()}</div><div><b>Dagens mix</b><small></small></div></div>`;
   m.querySelector('small').textContent = `${plural(mix.length)} du ikke har hørt længe`;
-  // v70: små billeder af sangene i mixet – først dem med cover, så kortet viser hvad der venter
-  const show = [...mix.filter(s => s.cover), ...mix.filter(s => !s.cover)].slice(0, mix.length > 6 ? 5 : 6), mc = m.querySelector('.mcov');
-  show.forEach(s => { const a = div('art'); setArt(a, s.name, 22, 'note', s.cover); mc.append(a); });
-  if (mix.length > show.length) { const more = div('more'); more.textContent = '+' + (mix.length - show.length); mc.append(more); }
+  // v71: hele kortet er fyldt med covers fra mixet (først dem med billede, gentaget så der ikke er huller)
+  const withC = mix.filter(s => s.cover), pool = withC.length ? withC : mix, bg = m.querySelector('.mbg');
+  for (let i = 0; i < 10; i++) { const s = pool[i % pool.length]; const a = div('art'); setArt(a, s.name, 26, 'note', s.cover); bg.append(a); }
   m.onclick = () => { const ids = mix.map(s => s.id); shuffle = false; $('shuffle').classList.remove('on'); playFrom(ids, ids[0], true); };
   list.append(m);
   const plays = meta.plays || {};
@@ -1993,7 +2002,7 @@ function pickIcon() {
   const cur = localStorage.getItem('mmIcon') === 'lys' ? 'lys' : 'mork';
   const set = v => {
     if (v === 'lys') localStorage.setItem('mmIcon', 'lys'); else localStorage.removeItem('mmIcon');
-    $('iconLink').href = v === 'lys' ? 'apple-touch-icon-lys.png?v=62' : 'apple-touch-icon.png?v=70';
+    $('iconLink').href = v === 'lys' ? 'apple-touch-icon-lys.png?v=62' : 'apple-touch-icon.png?v=71';
     $('mfLink').href = v === 'lys' ? 'manifest-lys.webmanifest' : 'manifest.webmanifest';
     dialog({ title: v === 'lys' ? 'Lyst ikon valgt' : 'Mørkt ikon valgt', alert: true, ok: 'OK',
       msg: navigator.standalone || matchMedia('(display-mode: standalone)').matches
@@ -2001,7 +2010,7 @@ function pickIcon() {
         : 'Tryk nu Del → Føj til hjemmeskærm, så bruges dette ikon.' });
   };
   sheet('App-ikon', [
-    ['Mørkt', () => set('mork'), '', 'icon-192.png?v=70', cur === 'mork' ? '✓ Valgt' : ''],
+    ['Mørkt', () => set('mork'), '', 'icon-192.png?v=71', cur === 'mork' ? '✓ Valgt' : ''],
     ['Lyst', () => set('lys'), '', 'icon-192-lys.png', cur === 'lys' ? '✓ Valgt' : ''],
   ]);
 }
@@ -2065,7 +2074,7 @@ $('npQueue').onclick = () => {
 // ---------- Start ----------
 
 // ---------- v44: version, "Nyt i denne version", error log, backup reminder, car view ----------
-const APP_VERSION = 70;
+const APP_VERSION = 71;
 const WHATS_NEW = ['Appen er gennemgået og ryddet op, så den er lidt lettere og hurtigere', 'Afspil og Bland står nu i midten', 'Hent nye sange fra en mappe via + knappen'];
 // Error log: the app keeps its last errors (never your songs or data) so they can be sent to Claude
 function logErr(msg, real) { try { const l = JSON.parse(localStorage.errLog || '[]'); l.push({ t: new Date().toISOString().slice(0, 16), v: APP_VERSION, m: String(msg).slice(0, 220) });
