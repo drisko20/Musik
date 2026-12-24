@@ -1,7 +1,8 @@
 <!doctype html>
 <!--
-  Min Musik – version 69 (24.12.2026)
+  Min Musik – version 70 (24.12.2026)
   Ændringslog:
+  v70: Dagens mix viser små billeder (covers) af sangene i mixet, og hvor mange der er i alt.
   v69: Låseskærm: tryk på sang/kunstner skal åbne Musik, ikke Plantegning. Appen har nu sit eget faste id (/Musik/),
        så iPhone ikke blander den sammen med Plantegning, der ligger på samme adresse (drisko20.github.io).
   v68: App-ikon: D20 har igen hele sin kant (sort + grå streg) øverst, hvor kronen sad.
@@ -139,7 +140,7 @@
 <meta name="apple-mobile-web-app-title" content="Musik">
 <meta name="theme-color" content="#121214">
 <link rel="manifest" id="mfLink" href="manifest.webmanifest">
-<link rel="apple-touch-icon" id="iconLink" href="apple-touch-icon.png?v=69">
+<link rel="apple-touch-icon" id="iconLink" href="apple-touch-icon.png?v=70">
 <script>/* v60: chosen app icon (dark/light) – used when the app is added to the home screen */
 try { if (localStorage.getItem('mmIcon') === 'lys') { document.getElementById('iconLink').href = 'apple-touch-icon-lys.png?v=62'; document.getElementById('mfLink').href = 'manifest-lys.webmanifest'; } } catch {}</script>
 <style>
@@ -814,6 +815,13 @@ try { if (localStorage.getItem('mmIcon') === 'lys') { document.getElementById('i
   .hmix { background:rgba(255,255,255,.05) !important; -webkit-backdrop-filter:blur(10px) saturate(190%) !important; backdrop-filter:blur(10px) saturate(190%) !important; position:relative; }
   .hmix::before { content:""; position:absolute; inset:0; border-radius:inherit; padding:1px; pointer-events:none; background:var(--lg-rimg);
     -webkit-mask:linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite:xor; mask-composite:exclude; }
+  /* v70: Dagens mix med billeder af sangene */
+  .hmix { flex-direction:column; align-items:stretch; gap:12px; padding:14px 16px 16px; }
+  .hmix .mtop { display:flex; align-items:center; gap:14px; }
+  .hmix .mcov { display:flex; gap:8px; }
+  .hmix .mcov > * { flex:1 1 0; min-width:0; max-width:60px; aspect-ratio:1; border-radius:12px; background-size:cover !important; background-position:center !important;
+    display:grid; place-items:center; box-shadow:0 4px 12px rgba(0,0,0,.35), inset 0 0 0 .5px rgba(255,255,255,.14); }
+  .hmix .mcov .more { background:rgba(255,255,255,.08) !important; color:rgba(255,255,255,.85); font:600 15px -apple-system, system-ui, sans-serif; }
 </style>
 </head>
 <body>
@@ -1280,8 +1288,12 @@ function renderHome(list) {
   if (!songs.length) return setEmpty(['dj', 'Ingen sange endnu', 'Hent musik ind fra Filer-appen.', 'Tilføj sange', () => $('file').click()]);
   setEmpty('');
   const mix = dailyMix(), m = div('hmix'); m.setAttribute('role', 'button');
-  m.innerHTML = `<div class="pb">${I.playS()}</div><div><b>Dagens mix</b><small></small></div>`;
+  m.innerHTML = `<div class="mtop"><div class="pb">${I.playS()}</div><div><b>Dagens mix</b><small></small></div></div><div class="mcov"></div>`;
   m.querySelector('small').textContent = `${plural(mix.length)} du ikke har hørt længe`;
+  // v70: små billeder af sangene i mixet – først dem med cover, så kortet viser hvad der venter
+  const show = [...mix.filter(s => s.cover), ...mix.filter(s => !s.cover)].slice(0, mix.length > 6 ? 5 : 6), mc = m.querySelector('.mcov');
+  show.forEach(s => { const a = div('art'); setArt(a, s.name, 22, 'note', s.cover); mc.append(a); });
+  if (mix.length > show.length) { const more = div('more'); more.textContent = '+' + (mix.length - show.length); mc.append(more); }
   m.onclick = () => { const ids = mix.map(s => s.id); shuffle = false; $('shuffle').classList.remove('on'); playFrom(ids, ids[0], true); };
   list.append(m);
   const plays = meta.plays || {};
@@ -1981,7 +1993,7 @@ function pickIcon() {
   const cur = localStorage.getItem('mmIcon') === 'lys' ? 'lys' : 'mork';
   const set = v => {
     if (v === 'lys') localStorage.setItem('mmIcon', 'lys'); else localStorage.removeItem('mmIcon');
-    $('iconLink').href = v === 'lys' ? 'apple-touch-icon-lys.png?v=62' : 'apple-touch-icon.png?v=69';
+    $('iconLink').href = v === 'lys' ? 'apple-touch-icon-lys.png?v=62' : 'apple-touch-icon.png?v=70';
     $('mfLink').href = v === 'lys' ? 'manifest-lys.webmanifest' : 'manifest.webmanifest';
     dialog({ title: v === 'lys' ? 'Lyst ikon valgt' : 'Mørkt ikon valgt', alert: true, ok: 'OK',
       msg: navigator.standalone || matchMedia('(display-mode: standalone)').matches
@@ -1989,7 +2001,7 @@ function pickIcon() {
         : 'Tryk nu Del → Føj til hjemmeskærm, så bruges dette ikon.' });
   };
   sheet('App-ikon', [
-    ['Mørkt', () => set('mork'), '', 'icon-192.png?v=69', cur === 'mork' ? '✓ Valgt' : ''],
+    ['Mørkt', () => set('mork'), '', 'icon-192.png?v=70', cur === 'mork' ? '✓ Valgt' : ''],
     ['Lyst', () => set('lys'), '', 'icon-192-lys.png', cur === 'lys' ? '✓ Valgt' : ''],
   ]);
 }
@@ -2053,7 +2065,7 @@ $('npQueue').onclick = () => {
 // ---------- Start ----------
 
 // ---------- v44: version, "Nyt i denne version", error log, backup reminder, car view ----------
-const APP_VERSION = 69;
+const APP_VERSION = 70;
 const WHATS_NEW = ['Appen er gennemgået og ryddet op, så den er lidt lettere og hurtigere', 'Afspil og Bland står nu i midten', 'Hent nye sange fra en mappe via + knappen'];
 // Error log: the app keeps its last errors (never your songs or data) so they can be sent to Claude
 function logErr(msg, real) { try { const l = JSON.parse(localStorage.errLog || '[]'); l.push({ t: new Date().toISOString().slice(0, 16), v: APP_VERSION, m: String(msg).slice(0, 220) });
