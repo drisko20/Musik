@@ -1,7 +1,9 @@
 <!doctype html>
 <!--
-  Min Musik – version 63 (24.12.2026)
+  Min Musik – version 64 (24.12.2026)
   Ændringslog:
+  v64: Ægte iOS 26 Liquid Glass: mindre blankt – ingen skrå genskin, tynde svage kanter, ingen tekst-glød,
+       knapper i mini-afspilleren er rene ikoner, hvid Play-knap i afspilleren.
   v63: Opkald i bilen: Play i bilen/på låseskærmen starter musikken igen efter et opkald (uden at åbne appen),
        og musikken spiller selv videre når opkaldet er slut. Afbrydelser ses i fejlrapporten.
   v62: Gennemgang: nye telefoner starter på Hjem, Afspil/Bland centreret, tom liste skjuler søg/sortér,
@@ -734,6 +736,42 @@ try { if (localStorage.getItem('mmIcon') === 'lys') { document.getElementById('i
   .acard:active { transform:scale(.96); }
   #list.sbars > .row.artist .art { border-radius:50% !important; }
   .podhead .pcover.round50 { border-radius:50% !important; }
+
+  /* ---- v64: ægte iOS 26 Liquid Glass – mindre blankt: ingen skrå genskin, ingen kraftige hvide kanter, ingen tekst-glød.
+     Glasset er en jævn, let frostet flade med en tynd, svag lyskant, ligesom i Apples egne apps. ---- */
+  :root { --lg-fill:rgba(255,255,255,.07); --lg-fill-strong:rgba(44,42,52,.55); --lg-rim:rgba(255,255,255,.13); --lg-hi:rgba(255,255,255,.16);
+    --lg-blur:blur(18px) saturate(180%); --lg-shadow:0 8px 28px rgba(0,0,0,.28); }
+  /* flydende flader: bundbjælke, mini-afspiller, runde knapper øverst, segmenter, Afspil/Bland */
+  #mini, nav, .topbar .round, .topbar .tb, .lseg, .actbar .act, .podhead .pbtn, .podhead .psearch {
+    background:var(--lg-fill) !important; -webkit-backdrop-filter:var(--lg-blur) !important; backdrop-filter:var(--lg-blur) !important;
+    border:0 !important; box-shadow:inset 0 0 0 .5px var(--lg-rim), inset 0 .5px 0 var(--lg-hi), var(--lg-shadow) !important; }
+  .topbar .round, .topbar .tb, .actbar .act, .lseg { box-shadow:inset 0 0 0 .5px var(--lg-rim), inset 0 .5px 0 var(--lg-hi) !important; }
+  /* menuer, dialoger og køen: mere frost, så teksten kan læses uden skygge */
+  #sheet.menu .mn, #dlg .box, #sheet:not(.menu) .mn, #qv {
+    background:var(--lg-fill-strong) !important; -webkit-backdrop-filter:blur(30px) saturate(180%) !important; backdrop-filter:blur(30px) saturate(180%) !important;
+    border:0 !important; box-shadow:inset 0 0 0 .5px var(--lg-rim), inset 0 .5px 0 var(--lg-hi), 0 18px 50px rgba(0,0,0,.4) !important; }
+  #dlg .box::before { display:none; }
+  #sheet.menu .mi, #dlg h3, #dlg p, #mini, nav button { text-shadow:none !important; }
+  /* knapper INDE i glasset er bare ikoner – ikke glas oven på glas */
+  #mini #miniPlay, #mini #miniPrev, #mini #miniNext { background:none !important; border:0 !important; box-shadow:none !important; }
+  #mini #miniPlay:active, #mini #miniPrev:active, #mini #miniNext:active { background:rgba(255,255,255,.12) !important; }
+  #mini #miniPlay svg { width:24px; height:24px; } #mini #miniPrev svg, #mini #miniNext svg { width:22px; height:22px; }
+  #mini svg, #np .ctrl svg, .podhead .pbtn svg { filter:none !important; }
+  /* valgt fane og valgt segment: en blød, flad pille */
+  nav .pill, .lseg button.on { background:rgba(255,255,255,.12) !important; box-shadow:none !important; }
+  /* afspilleren: Play er en ren hvid knap som i Musik-appen, spring er bare ikoner */
+  #np .ctrl .main { background:rgba(255,255,255,.92) !important; color:#111 !important; border:0 !important; box-shadow:0 8px 24px rgba(0,0,0,.3) !important;
+    -webkit-backdrop-filter:none !important; backdrop-filter:none !important; }
+  #np .ctrl #prev, #np .ctrl #next { background:none !important; border:0 !important; box-shadow:none !important; -webkit-backdrop-filter:none !important; backdrop-filter:none !important; }
+  #np .ctrl #prev svg, #np .ctrl #next svg { width:34px; height:34px; }
+  #np .ctrl #prev:active, #np .ctrl #next:active { background:rgba(255,255,255,.12) !important; }
+  #np .npq .txtb, #np .npq #npQueue, #np .info #npFav { background:var(--lg-fill) !important; border:0 !important;
+    -webkit-backdrop-filter:var(--lg-blur); backdrop-filter:var(--lg-blur); box-shadow:inset 0 0 0 .5px var(--lg-rim), inset 0 .5px 0 var(--lg-hi) !important; }
+  /* Dagens mix og Play-knapperne på kort: ingen blank top-kant */
+  .hmix { box-shadow:inset 0 0 0 .5px var(--lg-rim), var(--lg-shadow) !important; border:0 !important; }
+  .hmix .pb { background:rgba(255,255,255,.92) !important; box-shadow:0 4px 12px rgba(0,0,0,.25) !important; }
+  .search input { background:rgba(255,255,255,.08) !important; border:0 !important; box-shadow:inset 0 0 0 .5px var(--lg-rim) !important; }
+  .group:not(.grid) { box-shadow:none !important; }
 </style>
 </head>
 <body>
@@ -1973,7 +2011,7 @@ $('npQueue').onclick = () => {
 // ---------- Start ----------
 
 // ---------- v44: version, "Nyt i denne version", error log, backup reminder, car view ----------
-const APP_VERSION = 63;
+const APP_VERSION = 64;
 const WHATS_NEW = ['Appen er gennemgået og ryddet op, så den er lidt lettere og hurtigere', 'Afspil og Bland står nu i midten', 'Hent nye sange fra en mappe via + knappen'];
 // Error log: the app keeps its last errors (never your songs or data) so they can be sent to Claude
 function logErr(msg, real) { try { const l = JSON.parse(localStorage.errLog || '[]'); l.push({ t: new Date().toISOString().slice(0, 16), v: APP_VERSION, m: String(msg).slice(0, 220) });
