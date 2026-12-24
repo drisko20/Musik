@@ -1,7 +1,9 @@
 <!doctype html>
 <!--
-  Min Musik – version 62 (23.12.2026)
+  Min Musik – version 63 (24.12.2026)
   Ændringslog:
+  v63: Opkald i bilen: Play i bilen/på låseskærmen starter musikken igen efter et opkald (uden at åbne appen),
+       og musikken spiller selv videre når opkaldet er slut. Afbrydelser ses i fejlrapporten.
   v62: Gennemgang: nye telefoner starter på Hjem, Afspil/Bland centreret, tom liste skjuler søg/sortér,
        "Synkronisér med mappe" fjernet fra Indstillinger (ligger under +), ca. 10 KB gammel podcast-kode fjernet.
   v61: Ny Hjem-side (Dagens mix, spillet for nylig, mest spillet, senest tilføjet, favoritter). "Alle sange" hedder nu
@@ -1537,7 +1539,7 @@ function next(auto) {
   if (!queue.length) return;
   if (qpos < queue.length - 1) qpos++;
   else if (repeat || !auto) { if (shuffle) queue = shuffled(queue); qpos = 0; }
-  else { audio.pause(); audio.currentTime = 0; return; }
+  else { pauseByUser(); audio.currentTime = 0; return; }
   playCurrent();
 }
 function prev() {
@@ -1547,7 +1549,7 @@ function prev() {
 }
 function toggle() {
   if (!audio.src) { const v = viewSongs(); if (v.length) playFrom(v.map(s => s.id), v[0].id, false); return; }
-  audio.paused ? audio.play() : audio.pause();
+  audio.paused ? resume('app') : pauseByUser();
 }
 
 // Now playing screen + mini player
@@ -1677,8 +1679,8 @@ $('seek').addEventListener('change', commitSeek);
 ['pointerup', 'touchend', 'touchcancel', 'mouseup'].forEach(ev => $('seek').addEventListener(ev, () => setTimeout(commitSeek, 0)));
 
 if ('mediaSession' in navigator) {
-  navigator.mediaSession.setActionHandler('play', () => audio.play());
-  navigator.mediaSession.setActionHandler('pause', () => audio.pause());
+  navigator.mediaSession.setActionHandler('play', () => resume('låseskærm/bil'));
+  navigator.mediaSession.setActionHandler('pause', remotePause);
   // next/previous are set by setControls() when a song starts
   try { navigator.mediaSession.setActionHandler('seekto', d => { if (d && d.seekTime != null) seekTo(d.seekTime, 'låseskærm'); }); } catch {}   // v48: the bar on the lock screen
 }
@@ -1687,13 +1689,68 @@ if ('mediaSession' in navigator) {
 function regMedia() {
   if (!('mediaSession' in navigator)) return;
   const set = (k, f) => { try { navigator.mediaSession.setActionHandler(k, f); } catch {} };
-  set('play', () => audio.play().catch(() => {})); set('pause', () => audio.pause());
+  set('play', () => resume('låseskærm/bil')); set('pause', remotePause);
   set('seekto', d => { if (d && d.seekTime != null) seekTo(d.seekTime, 'låseskærm'); });
   setControls();
   posState();
   lockLog = 'forrige/næste sang · ' + new Date().toLocaleTimeString('da-DK');
 }
 var lockLog = 'ikke sat endnu';
+
+// v63: OPKALD OG ANDRE AFBRYDELSER. Når telefonen ringer, sætter iPhone musikken på pause. Før kunne Play i bilen /
+// på låseskærmen så ikke starte den igen – appen skulle åbnes. Nu:
+//  1) appen siger til iPhone, at den er en musikafspiller (audioSession 'playback'), så den beholder knapperne,
+//  2) Play prøver først at spille videre; virker det ikke, hentes sangen frisk fra telefonen og starter samme sted,
+//  3) står lyden stille, selvom iPhone tror den spiller, bliver bilens Pause-tryk til Play (bilen viser tit forkert knap),
+//  4) når opkaldet er slut, spiller musikken selv videre – men kun hvis det var opkaldet, der stoppede den.
+let userPaused = true, interrupted = false;
+const playLog = (() => { try { return JSON.parse(localStorage.playLog || '[]'); } catch { return []; } })();
+function notePlay(msg) {
+  playLog.push(new Date().toTimeString().slice(0, 8) + ' ' + msg); if (playLog.length > 8) playLog.shift();
+  try { localStorage.playLog = JSON.stringify(playLog); } catch {}
+}
+function pauseByUser() { userPaused = true; interrupted = false; audio.pause(); }
+let resuming = false;
+async function resume(src) {
+  userPaused = false; const wasInt = interrupted; interrupted = false;
+  if (resuming) return; resuming = true;
+  try {
+    if (!audio.src || currentId == null) {   // intet indlæst (f.eks. appen blev genstartet af iPhone): tag den sidst spillede
+      if (!nowItem) await restoreNow();
+      if (!audio.src) { toggle(); return; }
+    }
+    const t = audio.currentTime || lastGoodT;
+    try { await audio.play(); if (wasInt) notePlay(`genoptaget (${src})`); return; } catch (e) { notePlay(`play afvist (${src}): ${e && e.name || e}`); }
+    await playCurrent(false, t);   // frisk kopi af sangen fra telefonen, samme sted
+    notePlay(audio.paused ? `kunne ikke starte igen (${src})` : `genstartet frisk (${src})`);
+  } finally { resuming = false; }
+}
+// Pause fra bil/låseskærm: hvis lyden allerede står stille, mente man Play
+async function remotePause() {
+  if (audio.paused || interrupted) return resume('bil: pause-knap');
+  const t = audio.currentTime; await new Promise(r => setTimeout(r, 400));
+  if (!audio.paused && audio.currentTime === t && audio.readyState >= 2) { notePlay('lyden stod stille – pause blev til play'); try { audio.pause(); } catch {} return resume('bil: lyden stod stille'); }
+  pauseByUser();
+}
+audio.addEventListener('play', () => { userPaused = false; });
+audio.addEventListener('playing', () => { interrupted = false; });
+// vent lidt: skift af sang giver også et kort 'pause' – kun en pause, der bliver ved, er en afbrydelse
+audio.addEventListener('pause', () => setTimeout(() => {
+  if (!audio.paused || userPaused || audio.ended || resuming || interrupted) return;
+  interrupted = true; notePlay('afbrudt (opkald/anden lyd)');
+  if ('mediaSession' in navigator) try { navigator.mediaSession.playbackState = 'paused'; } catch {}
+  regMedia();   // hold Play-knappen på låseskærm og i bil koblet til appen
+}, 300));
+if (navigator.audioSession) {
+  try { navigator.audioSession.type = 'playback'; } catch {}
+  try {
+    navigator.audioSession.addEventListener('statechange', () => {
+      const st = navigator.audioSession.state;
+      if (st === 'interrupted' && !audio.paused) { interrupted = true; notePlay('iPhone: afbrudt'); }
+      if (st === 'active' && interrupted && !userPaused) setTimeout(() => { if (interrupted && !userPaused) resume('opkald slut'); }, 800);
+    });
+  } catch {}
+}
 audio.addEventListener('playing', regMedia);
 // v52: sound from the internet (streams) often only knows its length a little later – set the lock screen up again then too
 let regT = 0;
@@ -1789,7 +1846,7 @@ function updSleep() {
 function setSleep(min) {
   clearTimeout(sleepT); clearInterval(sleepTick); sleepEnd = 0; sleepAtEnd = false;
   if (min === 'end') sleepAtEnd = true;
-  else if (min) { sleepEnd = Date.now() + min * 60000; sleepT = setTimeout(() => { audio.pause(); sleepEnd = 0; clearInterval(sleepTick); updSleep(); status('Sove-timeren stoppede afspilningen', 3000); }, min * 60000); sleepTick = setInterval(updSleep, 20000); }
+  else if (min) { sleepEnd = Date.now() + min * 60000; sleepT = setTimeout(() => { pauseByUser(); sleepEnd = 0; clearInterval(sleepTick); updSleep(); status('Sove-timeren stoppede afspilningen', 3000); }, min * 60000); sleepTick = setInterval(updSleep, 20000); }
   updSleep(); if (min) status(min === 'end' ? 'Stopper når sangen er slut' : `Stopper om ${min} min`, 2000);
 }
 $('npSleep').onclick = () => sheet('Sove-timer', [
@@ -1916,7 +1973,7 @@ $('npQueue').onclick = () => {
 // ---------- Start ----------
 
 // ---------- v44: version, "Nyt i denne version", error log, backup reminder, car view ----------
-const APP_VERSION = 62;
+const APP_VERSION = 63;
 const WHATS_NEW = ['Appen er gennemgået og ryddet op, så den er lidt lettere og hurtigere', 'Afspil og Bland står nu i midten', 'Hent nye sange fra en mappe via + knappen'];
 // Error log: the app keeps its last errors (never your songs or data) so they can be sent to Claude
 function logErr(msg, real) { try { const l = JSON.parse(localStorage.errLog || '[]'); l.push({ t: new Date().toISOString().slice(0, 16), v: APP_VERSION, m: String(msg).slice(0, 220) });
@@ -1936,7 +1993,7 @@ async function copyReport() {
   const l = JSON.parse(localStorage.errLog || '[]');
   const txt = [`Min Musik v${APP_VERSION}`, `Hjemmeskærm: ${navigator.standalone ? 'ja' : 'nej'}`, `Enhed: ${navigator.userAgent.replace(/\) .*/, ')')}`,
     `Sange: ${songs.length} · Playlister: ${meta.playlists.length} · Favoritter: ${meta.favs.length}`,
-    '', 'Låseskærm-knapper: ' + lockLog, '', 'Spolinger:', ...(JSON.parse(localStorage.seekLog || '[]').length ? JSON.parse(localStorage.seekLog) : ['ingen endnu']),
+    '', 'Låseskærm-knapper: ' + lockLog, '', 'Afbrydelser (opkald):', ...(playLog.length ? playLog : ['ingen endnu']), '', 'Spolinger:', ...(JSON.parse(localStorage.seekLog || '[]').length ? JSON.parse(localStorage.seekLog) : ['ingen endnu']),
     '', l.length ? l.map(x => `${x.t} v${x.v}: ${x.m}`).join('\n') : 'Ingen fejl gemt.'].join('\n');
   localStorage.errNew = ''; errDot();
   try { await navigator.clipboard.writeText(txt); await dialog({ title: 'Fejlrapport kopieret', msg: 'Sæt den ind i beskeden til Claude. Den indeholder kun fejlbeskeder – ingen sange eller personlige data.', ok: 'OK', alert: true }); }
@@ -1976,7 +2033,7 @@ syncPlay();
     let reloaded = false;
     navigator.serviceWorker.addEventListener('controllerchange', () => {
       if (reloaded) return; reloaded = true;
-      if (audio.paused) { saveNow(true); location.reload(); } else status('Ny version klar – den bruges næste gang du åbner appen', 4000);
+      if (audio.paused && !interrupted && !document.hidden) { saveNow(true); location.reload(); } else status('Ny version klar – den bruges næste gang du åbner appen', 4000);
     });
   }
 })();
