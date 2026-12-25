@@ -16,8 +16,8 @@ concurrency:
 
 jobs:
   byg:
-    # macOS arm64 havde for travlt juledag (jobbet blev aldrig startet), så macos-14 prøves (Intel-køen var også fuld)
-    runs-on: macos-14
+    # macOS arm64 havde for travlt juledag (jobbet blev aldrig startet), derfor macos-latest
+    runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
       - name: Klargør filer og ikoner
