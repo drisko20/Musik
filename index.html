@@ -1,7 +1,11 @@
 <!doctype html>
 <!--
-  Min Musik – version 76 (24.12.2026)
+  Min Musik – version 77 (24.12.2026)
   Ændringslog:
+  v77: Låseskærm åbnede Football Manager: afspillerens låseskærm/bil-styring er sat tilbage til præcis som i v62 (før Claude Code).
+       v63's opkalds-kode (lyd-session, genoptag efter opkald, Pause→Play i bilen) er fjernet, da det var den eneste forskel.
+  v77: Mere flydende skift mellem menuerne (ingen tung glas-sløring på ting, der glider med skærmen).
+       Playlister kan flyttes: træk i ≡ ved en playliste for at sætte dem i din egen rækkefølge.
   v76: App-ikon: muren er smadret omkring ghettoblasteren (knækkede sten, revner, løse stykker), og den bliver mørkere
        jo længere væk fra ghettoblasteren.
   v75: Professionelt app-ikon: ny, ren murstensmur (forbandt, lyse fuger, naturlige nuancer), spotlys ovenfra og blød skygge
@@ -149,7 +153,7 @@
 <meta name="apple-mobile-web-app-title" content="Musik">
 <meta name="theme-color" content="#121214">
 <link rel="manifest" id="mfLink" href="manifest.webmanifest">
-<link rel="apple-touch-icon" id="iconLink" href="apple-touch-icon.png?v=76">
+<link rel="apple-touch-icon" id="iconLink" href="apple-touch-icon.png?v=77">
 <script>/* v60: chosen app icon (dark/light) – used when the app is added to the home screen */
 try { if (localStorage.getItem('mmIcon') === 'lys') { document.getElementById('iconLink').href = 'apple-touch-icon-lys.png?v=62'; document.getElementById('mfLink').href = 'manifest-lys.webmanifest'; } } catch {}</script>
 <style>
@@ -840,6 +844,14 @@ try { if (localStorage.getItem('mmIcon') === 'lys') { document.getElementById('i
   .hmix .mtop { position:relative; z-index:1; padding:14px 16px; text-shadow:0 1px 6px rgba(0,0,0,.5); }
   .hmix .pb { -webkit-backdrop-filter:blur(12px) saturate(180%) !important; backdrop-filter:blur(12px) saturate(180%) !important; background:rgba(255,255,255,.18) !important; }
   .hmix::before { z-index:2; }
+  /* v77: mere flydende. Glas-sløring (backdrop-filter) på ting, der glider med skærmen, får iPhone til at regne sløringen om i hvert billede.
+     Baggrunden bag dem er næsten ensfarvet mørk, så sløringen kunne ikke ses – den er fjernet her. Bundbjælke, mini-afspiller, menuer og bokse beholder den. */
+  #main .topbar .round, #main .topbar .tb, #main .lseg, #main .actbar .act, #main .podhead .pbtn, #main .podhead .psearch,
+  #main .group:not(.grid), #main .hmix, #main .hmix .pb, #main .search input {
+    -webkit-backdrop-filter:none !important; backdrop-filter:none !important; }
+  #main .topbar .round, #main .topbar .tb, #main .lseg, #main .actbar .act { background:rgba(255,255,255,.07) !important; }
+  #main .hmix .pb { background:rgba(255,255,255,.22) !important; }
+  .plr .handle { margin-right:4px; }
 </style>
 </head>
 <body>
@@ -1155,11 +1167,13 @@ function render() {
       if (covers.length === 4) { a.classList.add('mosaic'); a.innerHTML = covers.map(c => `<i style="background-image:url('${c}')"></i>`).join(''); }  // v39: four covers in one box
       else setArt(a, p.name, 26, 'list', covers[0]);
       r.prepend(a);
-      r.body.innerHTML = `<span class="name"></span><span class="sub">${plural(p.songs.length)}</span>${I.chev()}`;
+      r.body.innerHTML = `<span class="name"></span><span class="sub">${plural(p.songs.length)}</span>`;
       r.body.querySelector('.name').textContent = p.name;
+      r.classList.add('plr'); r.body.append(handle());   // v77: drag ≡ to put the playlists in your own order
       r.onclick = () => { openPl = p.id; $('search').value = ''; render(TOP); };
       list.append(r);
     });
+    makeSortable(list, '.row.plr', (from, to) => { const [m] = meta.playlists.splice(from, 1); meta.playlists.splice(to, 0, m); saveMeta(); render(); });
     return setEmpty(meta.playlists.length ? '' : ['list', 'Ingen playlister', 'Saml dine sange i playlister.', 'Ny playliste', async () => (await newPlaylist()) && render()]);
   }
 
@@ -1788,8 +1802,8 @@ $('seek').addEventListener('change', commitSeek);
 ['pointerup', 'touchend', 'touchcancel', 'mouseup'].forEach(ev => $('seek').addEventListener(ev, () => setTimeout(commitSeek, 0)));
 
 if ('mediaSession' in navigator) {
-  navigator.mediaSession.setActionHandler('play', () => resume('låseskærm/bil'));
-  navigator.mediaSession.setActionHandler('pause', remotePause);
+  navigator.mediaSession.setActionHandler('play', () => audio.play());
+  navigator.mediaSession.setActionHandler('pause', () => audio.pause());
   // next/previous are set by setControls() when a song starts
   try { navigator.mediaSession.setActionHandler('seekto', d => { if (d && d.seekTime != null) seekTo(d.seekTime, 'låseskærm'); }); } catch {}   // v48: the bar on the lock screen
 }
@@ -1798,7 +1812,7 @@ if ('mediaSession' in navigator) {
 function regMedia() {
   if (!('mediaSession' in navigator)) return;
   const set = (k, f) => { try { navigator.mediaSession.setActionHandler(k, f); } catch {} };
-  set('play', () => resume('låseskærm/bil')); set('pause', remotePause);
+  set('play', () => audio.play().catch(() => {})); set('pause', () => audio.pause());
   set('seekto', d => { if (d && d.seekTime != null) seekTo(d.seekTime, 'låseskærm'); });
   setControls();
   posState();
@@ -1806,60 +1820,13 @@ function regMedia() {
 }
 var lockLog = 'ikke sat endnu';
 
-// v63: OPKALD OG ANDRE AFBRYDELSER. Når telefonen ringer, sætter iPhone musikken på pause. Før kunne Play i bilen /
-// på låseskærmen så ikke starte den igen – appen skulle åbnes. Nu:
-//  1) (v72: audioSession 'playback' fjernet igen – se nedenfor)
-//  2) Play prøver først at spille videre; virker det ikke, hentes sangen frisk fra telefonen og starter samme sted,
-//  3) står lyden stille, selvom iPhone tror den spiller, bliver bilens Pause-tryk til Play (bilen viser tit forkert knap),
-//  4) når opkaldet er slut, spiller musikken selv videre – men kun hvis det var opkaldet, der stoppede den.
-let userPaused = true, interrupted = false;
-const playLog = (() => { try { return JSON.parse(localStorage.playLog || '[]'); } catch { return []; } })();
-function notePlay(msg) {
-  playLog.push(new Date().toTimeString().slice(0, 8) + ' ' + msg); if (playLog.length > 8) playLog.shift();
-  try { localStorage.playLog = JSON.stringify(playLog); } catch {}
-}
-function pauseByUser() { userPaused = true; interrupted = false; audio.pause(); }
-let resuming = false;
-async function resume(src) {
-  userPaused = false; const wasInt = interrupted; interrupted = false;
-  if (resuming) return; resuming = true;
-  try {
-    if (!audio.src || currentId == null) {   // intet indlæst (f.eks. appen blev genstartet af iPhone): tag den sidst spillede
-      if (!nowItem) await restoreNow();
-      if (!audio.src) { toggle(); return; }
-    }
-    const t = audio.currentTime || lastGoodT;
-    try { await audio.play(); if (wasInt) notePlay(`genoptaget (${src})`); return; } catch (e) { notePlay(`play afvist (${src}): ${e && e.name || e}`); }
-    await playCurrent(false, t);   // frisk kopi af sangen fra telefonen, samme sted
-    notePlay(audio.paused ? `kunne ikke starte igen (${src})` : `genstartet frisk (${src})`);
-  } finally { resuming = false; }
-}
-// Pause fra bil/låseskærm: hvis lyden allerede står stille, mente man Play
-async function remotePause() {
-  if (audio.paused || interrupted) return resume('bil: pause-knap');
-  const t = audio.currentTime; await new Promise(r => setTimeout(r, 400));
-  if (!audio.paused && audio.currentTime === t && audio.readyState >= 2) { notePlay('lyden stod stille – pause blev til play'); try { audio.pause(); } catch {} return resume('bil: lyden stod stille'); }
-  pauseByUser();
-}
-audio.addEventListener('play', () => { userPaused = false; });
-audio.addEventListener('playing', () => { interrupted = false; });
-// vent lidt: skift af sang giver også et kort 'pause' – kun en pause, der bliver ved, er en afbrydelse
-audio.addEventListener('pause', () => setTimeout(() => {
-  if (!audio.paused || userPaused || audio.ended || resuming || interrupted) return;
-  interrupted = true; notePlay('afbrudt (opkald/anden lyd)');
-  if ('mediaSession' in navigator) try { navigator.mediaSession.playbackState = 'paused'; } catch {}
-  regMedia();   // hold Play-knappen på låseskærm og i bil koblet til appen
-}, 300));
-if (navigator.audioSession) {
-  // v72: type='playback' fjernet igen – mistænkt for at låseskærmen åbnede en anden app (det skete ikke før v63)
-  try {
-    navigator.audioSession.addEventListener('statechange', () => {
-      const st = navigator.audioSession.state;
-      if (st === 'interrupted' && !audio.paused) { interrupted = true; notePlay('iPhone: afbrudt'); }
-      if (st === 'active' && interrupted && !userPaused) setTimeout(() => { if (interrupted && !userPaused) resume('opkald slut'); }, 800);
-    });
-  } catch {}
-}
+// v77: LÅSESKÆRMEN ÅBNEDE EN ANDEN APP (Plantegning / Football Manager). Det skete ikke før v63, og v63's opkalds-kode
+// var det eneste, der stadig var anderledes end v62 i afspilleren: den kiggede på iPhones lyd-session (navigator.audioSession),
+// meldte sig på låseskærmen igen, mens lyden stod på pause, og lavede bilens Pause om til Play. Alt det er fjernet igen,
+// så låseskærm og bil styres præcis som i v62 (Play = spil, Pause = pause).
+var interrupted = false;
+function pauseByUser() { audio.pause(); }
+function resume() { return audio.play().catch(() => {}); }
 audio.addEventListener('playing', regMedia);
 // v52: sound from the internet (streams) often only knows its length a little later – set the lock screen up again then too
 let regT = 0;
@@ -2010,7 +1977,7 @@ function pickIcon() {
   const cur = localStorage.getItem('mmIcon') === 'lys' ? 'lys' : 'mork';
   const set = v => {
     if (v === 'lys') localStorage.setItem('mmIcon', 'lys'); else localStorage.removeItem('mmIcon');
-    $('iconLink').href = v === 'lys' ? 'apple-touch-icon-lys.png?v=62' : 'apple-touch-icon.png?v=76';
+    $('iconLink').href = v === 'lys' ? 'apple-touch-icon-lys.png?v=62' : 'apple-touch-icon.png?v=77';
     $('mfLink').href = v === 'lys' ? 'manifest-lys.webmanifest' : 'manifest.webmanifest';
     dialog({ title: v === 'lys' ? 'Lyst ikon valgt' : 'Mørkt ikon valgt', alert: true, ok: 'OK',
       msg: navigator.standalone || matchMedia('(display-mode: standalone)').matches
@@ -2018,7 +1985,7 @@ function pickIcon() {
         : 'Tryk nu Del → Føj til hjemmeskærm, så bruges dette ikon.' });
   };
   sheet('App-ikon', [
-    ['Mørkt', () => set('mork'), '', 'icon-192.png?v=76', cur === 'mork' ? '✓ Valgt' : ''],
+    ['Mørkt', () => set('mork'), '', 'icon-192.png?v=77', cur === 'mork' ? '✓ Valgt' : ''],
     ['Lyst', () => set('lys'), '', 'icon-192-lys.png', cur === 'lys' ? '✓ Valgt' : ''],
   ]);
 }
@@ -2082,8 +2049,8 @@ $('npQueue').onclick = () => {
 // ---------- Start ----------
 
 // ---------- v44: version, "Nyt i denne version", error log, backup reminder, car view ----------
-const APP_VERSION = 76;
-const WHATS_NEW = ['Appen er gennemgået og ryddet op, så den er lidt lettere og hurtigere', 'Afspil og Bland står nu i midten', 'Hent nye sange fra en mappe via + knappen'];
+const APP_VERSION = 77;
+const WHATS_NEW = ['Tryk på sangen på låseskærmen skal åbne Musik igen', 'Mere flydende, når du skifter mellem menuerne', 'Flyt dine playlister: træk i ≡ ved en playliste'];
 // Error log: the app keeps its last errors (never your songs or data) so they can be sent to Claude
 function logErr(msg, real) { try { const l = JSON.parse(localStorage.errLog || '[]'); l.push({ t: new Date().toISOString().slice(0, 16), v: APP_VERSION, m: String(msg).slice(0, 220) });
   localStorage.errLog = JSON.stringify(l.slice(-30));
@@ -2102,7 +2069,7 @@ async function copyReport() {
   const l = JSON.parse(localStorage.errLog || '[]');
   const txt = [`Min Musik v${APP_VERSION}`, `Hjemmeskærm: ${navigator.standalone ? 'ja' : 'nej'}`, `Enhed: ${navigator.userAgent.replace(/\) .*/, ')')}`,
     `Sange: ${songs.length} · Playlister: ${meta.playlists.length} · Favoritter: ${meta.favs.length}`,
-    '', 'Låseskærm-knapper: ' + lockLog, '', 'Afbrydelser (opkald):', ...(playLog.length ? playLog : ['ingen endnu']), '', 'Spolinger:', ...(JSON.parse(localStorage.seekLog || '[]').length ? JSON.parse(localStorage.seekLog) : ['ingen endnu']),
+    '', 'Låseskærm-knapper: ' + lockLog, '', 'Spolinger:', ...(JSON.parse(localStorage.seekLog || '[]').length ? JSON.parse(localStorage.seekLog) : ['ingen endnu']),
     '', l.length ? l.map(x => `${x.t} v${x.v}: ${x.m}`).join('\n') : 'Ingen fejl gemt.'].join('\n');
   localStorage.errNew = ''; errDot();
   try { await navigator.clipboard.writeText(txt); await dialog({ title: 'Fejlrapport kopieret', msg: 'Sæt den ind i beskeden til Claude. Den indeholder kun fejlbeskeder – ingen sange eller personlige data.', ok: 'OK', alert: true }); }
@@ -2142,7 +2109,7 @@ syncPlay();
     let reloaded = false;
     navigator.serviceWorker.addEventListener('controllerchange', () => {
       if (reloaded) return; reloaded = true;
-      if (audio.paused && !interrupted && !document.hidden) { saveNow(true); location.reload(); } else status('Ny version klar – den bruges næste gang du åbner appen', 4000);
+      if (audio.paused) { saveNow(true); location.reload(); } else status('Ny version klar – den bruges næste gang du åbner appen', 4000);
     });
   }
 })();
