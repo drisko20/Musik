@@ -1,7 +1,10 @@
 <!doctype html>
 <!--
-  Min Musik – version 82 (25.12.2026)
+  Min Musik – version 83 (25.12.2026)
   Ændringslog:
+  v83: Podcasts: importér alle dine podcasts på én gang fra Pocket Casts eller en anden podcast-app (OPML-fil). Filen læses kun
+       på telefonen. + på Podcasts-fanen viser nu "Søg efter podcast" og "Importér podcasts". Mange podcasts hentes 6 ad gangen,
+       og fyldes telefonens lille lager til listen, gemmes færre gamle afsnit i stedet for at miste listen.
   v82: iPhone-appen: notifikation ved nye afsnit af de podcasts, man abonnerer på (tjekkes i baggrunden på telefonen,
        ingen server/nøgler). Intet tal på app-ikonet mere – kun på Podcasts-fanen. Musikken fortsætter efter et opkald.
   v81: PODCASTS ER TILBAGE (D's ønske, 25.12) – bygget ind igen fra v57. Feeds, søgning, billeder og lyd hentes via appens egen
@@ -160,7 +163,7 @@
 <meta name="apple-mobile-web-app-title" content="Musik">
 <meta name="theme-color" content="#121214">
 <link rel="manifest" id="mfLink" href="manifest.webmanifest">
-<link rel="apple-touch-icon" id="iconLink" href="apple-touch-icon.png?v=82">
+<link rel="apple-touch-icon" id="iconLink" href="apple-touch-icon.png?v=83">
 <script>/* v60: chosen app icon (dark/light) – used when the app is added to the home screen */
 try { let n = localStorage.getItem('mmIcon'); if (n === 'lys') n = '5'; if (n) { document.getElementById('iconLink').href = 'icons/ikon-' + n + '-180.png'; document.getElementById('mfLink').href = 'icons/m-' + n + '.webmanifest'; } } catch {}</script>
 <style>
@@ -1524,6 +1527,7 @@ const MI = { // small icons for menu items, picked by the words in the label
   list: '<path d="M4 6h10M4 12h10M4 18h6M19 5v10a2.5 2.5 0 1 1-2-2.4"/>',
   star: '<path d="M12 3.5l2.6 5.3 5.8.8-4.2 4.1 1 5.8L12 16.8l-5.2 2.7 1-5.8L3.6 9.6l5.8-.8z"/>',
   trash: '<path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/>',
+  search: '<circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.3-4.3"/>',
   down: '<path d="M12 4v11M7.5 11 12 15.5 16.5 11M5 20h14"/>',
   check: '<path d="m5 12.5 4.5 4.5L19 7.5"/>',
   undo: '<path d="M4 12a8 8 0 1 0 2.4-5.7"/><path d="M4 4v5h5"/>',
@@ -1541,7 +1545,7 @@ function menuIcon(label) {
     /ikke hørt/.test(l) ? 'undo' : /hørt/.test(l) ? 'check' : /afspil som næste/.test(l) ? 'next' : /^afspil/.test(l) ? 'play' :
     /kø/.test(l) ? 'queue' : /ny playliste/.test(l) ? 'plus' : /playliste/.test(l) ? 'list' : /favorit/.test(l) ? 'star' :
     /slet|fjern|ryd/.test(l) ? 'trash' : /hent ned|download/.test(l) ? 'down' : /omdøb/.test(l) ? 'edit' : /opdater/.test(l) ? 'refresh' :
-    /afmeld/.test(l) ? 'bye' : /vælg afsnit/.test(l) ? 'select' : /vis slettede/.test(l) ? 'eye' : /mappe/.test(l) ? 'folder' : /sange/.test(l) ? 'note' : null;
+    /afmeld/.test(l) ? 'bye' : /vælg afsnit/.test(l) ? 'select' : /vis slettede/.test(l) ? 'eye' : /^søg/.test(l) ? 'search' : /mappe/.test(l) ? 'folder' : /importér/.test(l) ? 'down' : /sange/.test(l) ? 'note' : null;
   return k ? `<svg class="mic" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${MI[k]}</svg>` : '';
 }
 function sheet(title, opts) {
@@ -2015,7 +2019,11 @@ let pods = Object.assign({ shows: [], removed: [], pos: {}, played: [], upnext: 
 // A phone that already uses them counts as the owner; a new phone (fx your son's) starts empty.
 // Restoring your backup on a new phone makes it yours too.
 ['yt', 'ytSeen', 'ytHidden', 'ytChOff'].forEach(k => localStorage.removeItem(k));   // v47: YouTube removed
-function savePods() { try { localStorage.setItem(POD_KEY, JSON.stringify(pods)); } catch (e) { console.warn(e); } tellApp(); }
+// v83: is there no room for the whole list (many podcasts), save fewer old episodes instead of losing the list
+function savePods() {
+  for (const max of [100, 40, 15, 5]) try { localStorage.setItem(POD_KEY, JSON.stringify(max === 100 ? pods : { ...pods, shows: pods.shows.map(s => ({ ...s, eps: (s.eps || []).slice(0, max) })) })); break; } catch (e) { console.warn(e); }
+  tellApp();
+}
 // v82: iPhone-appen holder øje med nye afsnit i baggrunden og sender en notifikation (kun i appen, ikke web-versionen)
 function tellApp() { try { if (window.MinMusikApp) webkit.messageHandlers.app.postMessage({ t: 'pods', shows: pods.shows.map(s => ({ url: s.url, title: s.title || '', last: (s.eps && s.eps[0] && s.eps[0].guid) || '' })) }); } catch {} }
 let feedIndex = [];          // feeds copied by GitHub: [{url, file, title, image}]
@@ -2122,7 +2130,8 @@ function updateBadges() {
 async function refreshPods(force) {
   if (!force && Date.now() - lastRefresh < 5 * 60e3) return;
   lastRefresh = Date.now();
-  await Promise.all(pods.shows.map(s => refreshShow(s, force).catch(e => { s.err = String(e.message || e); })));
+  const todo = pods.shows.slice();   // v83: 6 at a time, so a long list doesn't time out while waiting in line
+  await Promise.all(Array.from({ length: 6 }, async () => { let s; while ((s = todo.shift())) try { await refreshShow(s, force); } catch (e) { s.err = String(e.message || e); } }));
   savePods(); updateBadges(); if (tab === 'pod') render();
   autoDownload();
 }
@@ -2173,7 +2182,7 @@ function renderPod() {
       list.append(tile);
     });
     // v55: no big + tile – the + button in the top corner adds podcasts (D)
-    return setEmpty(pods.shows.length ? '' : ['note', 'Ingen podcasts', 'Søg efter en podcast eller indsæt dens RSS-adresse.', 'Tilføj podcast', addPodcast]);
+    return setEmpty(pods.shows.length ? '' : ['note', 'Ingen podcasts', 'Søg efter en podcast eller indsæt dens RSS-adresse.', 'Tilføj podcast', podAddMenu]);
   }
 
   const n = newCount(show), nowGuid = nowItem?.kind === 'ep' && nowItem.guid;
@@ -2302,6 +2311,48 @@ function photo(el, s) {
   else setArt(el, s.title || s.url, 20, 'note');
 }
 
+// v83: + on the Podcasts tab: search, or bring all your podcasts from Pocket Casts (or another podcast app)
+function podAddMenu() { sheet('Tilføj podcast', [['Søg efter podcast', addPodcast, 'kb'], ['Importér podcasts', importHelp]]); }
+async function importHelp() {
+  if (await dialog({ title: 'Importér podcasts', ok: 'Vælg fil', msg: 'I Pocket Casts: Tryk Profil → Indstillinger → eksportér OPML, og gem filen i Arkiver.\n\nVælg så filen her.' })) importPods();
+}
+let podFile = null;   // kept here so iOS doesn't throw the picker away while it is open
+function importPods() {
+  podFile = document.createElement('input'); podFile.type = 'file';   // no filter: iOS may grey out .opml files
+  podFile.onchange = async () => { const f = podFile.files[0]; if (!f) return;
+    if (f.size > 5e6) return dialog({ title: 'Filen er for stor til at være en podcast-liste', ok: 'OK', alert: true });
+    importOpml(await f.text()); };
+  podFile.click();
+}
+// OPML = the list file every podcast app can make: <outline text="name" xmlUrl="feed address"/>. Read on the phone only.
+function parseOpml(xml) {
+  let doc = new DOMParser().parseFromString(xml, 'text/xml');
+  if (doc.querySelector('parsererror')) doc = new DOMParser().parseFromString(xml.replace(/&(?!(?:amp|lt|gt|quot|apos|#\d+|#x[0-9a-fA-F]+);)/g, '&amp;'), 'text/xml');
+  const seen = new Set(), out = [];
+  for (const o of doc.getElementsByTagName('*')) {
+    if (o.nodeName.toLowerCase() !== 'outline') continue;
+    const at = n => ([...o.attributes].find(a => a.name.toLowerCase() === n)?.value || '').trim(), url = at('xmlurl'), k = feedKey(url);
+    if (!/^https?:\/\/[^\s"'<>]+$/i.test(url) || seen.has(k)) continue;
+    seen.add(k); out.push({ url, title: (at('text') || at('title') || url).slice(0, 200) });
+  }
+  return out.slice(0, 500);
+}
+const feedKey = u => u.toLowerCase().replace(/^https?:\/\/(www\.)?/, '').replace(/\/+$/, '');
+async function importOpml(xml) {
+  const all = parseOpml(xml), have = new Set(pods.shows.map(s => feedKey(s.url))), add = all.filter(p => !have.has(feedKey(p.url)));
+  if (!all.length) return dialog({ title: 'Ingen podcasts i filen', msg: 'Vælg den fil, du har eksporteret fra din podcast-app (den ender på .opml).', ok: 'OK', alert: true });
+  if (!add.length) return dialog({ title: 'Du har dem allerede', msg: `Alle ${all.length} podcasts i filen er i appen i forvejen.`, ok: 'OK', alert: true });
+  if (!await dialog({ title: `Tilføj ${add.length} podcast${add.length === 1 ? '' : 's'}?`, ok: 'Tilføj',
+    msg: (all.length > add.length ? `${all.length - add.length} har du i forvejen. ` : '') + (meta.autoDl === false ? '' : 'Det nyeste afsnit af hver hentes ned til telefonen, så brug gerne wifi.') })) return;
+  const urls = new Set(add.map(p => p.url));
+  add.forEach(p => pods.shows.push({ url: p.url, title: p.title, image: '' })); pods.removed = pods.removed.filter(u => !urls.has(u));
+  savePods(); openPod = null; render(TOP); status(`Henter ${add.length} podcasts…`);
+  await refreshPods(true);
+  const bad = pods.shows.filter(s => urls.has(s.url) && s.err);
+  status('');
+  if (bad.length) dialog({ title: `${add.length - bad.length} af ${add.length} hentet`, msg: 'Disse svarede ikke: ' + bad.slice(0, 8).map(s => s.title).join(', ') + (bad.length > 8 ? ` og ${bad.length - 8} mere` : '') + '. Appen prøver igen senere. Betalte podcasts virker måske ikke.', ok: 'OK', alert: true });
+  else status(`${add.length} podcasts er tilføjet`, 3000);
+}
 async function addPodcast() {
   const q = await dialog({ title: 'Find podcast', msg: 'Skriv navnet på en podcast, eller indsæt dens RSS-adresse.', input: true, placeholder: 'Søg', ok: 'Søg', type: 'search' }); if (!q) return;
   if (/^https?:\/\//i.test(q)) return subscribe(q);
@@ -2361,7 +2412,7 @@ function showMenu(s, inside) {
   ]);
 }
 $('back').addEventListener('click', ev => { if (tab === 'pod') { ev.stopImmediatePropagation(); openPod = null; render(); } }, true);
-$('addBtn').addEventListener('click', ev => { if (tab === 'pod') { ev.stopImmediatePropagation(); addPodcast(); } }, true);
+$('addBtn').addEventListener('click', ev => { if (tab === 'pod') { ev.stopImmediatePropagation(); podAddMenu(); } }, true);
 
 // --- Downloads ---
 var lastDlErr = '';
@@ -2571,7 +2622,7 @@ function pickIcon() {
   const cur = iconNo(), app = window.MinMusikApp && window.webkit?.messageHandlers?.app;
   const set = n => {
     if (n) localStorage.setItem('mmIcon', n); else localStorage.removeItem('mmIcon');
-    $('iconLink').href = n ? 'icons/ikon-' + n + '-180.png' : 'apple-touch-icon.png?v=82';
+    $('iconLink').href = n ? 'icons/ikon-' + n + '-180.png' : 'apple-touch-icon.png?v=83';
     $('mfLink').href = n ? 'icons/m-' + n + '.webmanifest' : 'manifest.webmanifest';
     if (app) { app.postMessage({ t: 'icon', n }); return; }   // iPhone viser selv en besked om det nye ikon
     dialog({ title: 'Ikon valgt', alert: true, ok: 'OK',
@@ -2579,7 +2630,7 @@ function pickIcon() {
         ? 'iPhone skifter ikke ikonet på en web-app, der allerede ligger på hjemmeskærmen. Vælg ikonet i Safari, lige før du trykker Del → Føj til hjemmeskærm.'
         : 'Tryk nu Del → Føj til hjemmeskærm, så bruges dette ikon.' });
   };
-  sheet('App-ikon', ICONS.map(([n, name]) => [name, () => set(n), '', n ? 'icons/ikon-' + n + '-180.png' : 'icon-192.png?v=82', cur === n ? '✓ Valgt' : '']));
+  sheet('App-ikon', ICONS.map(([n, name]) => [name, () => set(n), '', n ? 'icons/ikon-' + n + '-180.png' : 'icon-192.png?v=83', cur === n ? '✓ Valgt' : '']));
 }
 $('setBtn').onclick = () => sheet(`Indstillinger · version ${APP_VERSION}`, [
   ['Gem backup', saveBackup],
@@ -2705,8 +2756,8 @@ function b64u(s) { const p = '='.repeat((4 - s.length % 4) % 4), b = atob((s + p
 // ---------- Start ----------
 
 // ---------- v44: version, "Nyt i denne version", error log, backup reminder, car view ----------
-const APP_VERSION = 82;
-const WHATS_NEW = ['iPhone-appen giver besked, når der kommer nye afsnit af dine podcasts', 'Tallet for nye afsnit står nu kun på Podcasts-fanen, ikke på app-ikonet', 'I iPhone-appen spiller musikken videre efter et opkald'];
+const APP_VERSION = 83;
+const WHATS_NEW = ['Importér alle dine podcasts fra Pocket Casts på én gang: tryk + på Podcasts-fanen', 'iPhone-appen giver besked, når der kommer nye afsnit af dine podcasts', 'I iPhone-appen spiller musikken videre efter et opkald'];
 // Error log: the app keeps its last errors (never your songs or data) so they can be sent to Claude
 function logErr(msg, real) { try { const l = JSON.parse(localStorage.errLog || '[]'); l.push({ t: new Date().toISOString().slice(0, 16), v: APP_VERSION, m: String(msg).slice(0, 220) });
   localStorage.errLog = JSON.stringify(l.slice(-30));

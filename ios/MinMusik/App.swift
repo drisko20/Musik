@@ -63,23 +63,32 @@ enum PodWatch {
     }
     static func check() async {
         guard var list = UserDefaults.standard.array(forKey: key) as? [[String]] else { return }
-        for i in list.indices where list[i].count == 3 && !Task.isCancelled {
-            guard let url = URL(string: list[i][0]) else { continue }
-            var rq = URLRequest(url: url, timeoutInterval: 20)
-            rq.setValue("MinMusik/1.0 (podcast-afspiller)", forHTTPHeaderField: "User-Agent")
-            guard let (data, _) = try? await URLSession.shared.data(for: rq),
-                  let ep = Newest.find(data), !ep.guid.isEmpty, ep.guid != list[i][2] else { continue }
-            let first = list[i][2].isEmpty
-            list[i][2] = ep.guid
-            if first { continue }   // første gang: husk bare, hvad der er nyest
-            let c = UNMutableNotificationContent()
-            c.title = list[i][1].isEmpty ? "Nyt podcast-afsnit" : list[i][1]
-            c.body = ep.title.isEmpty ? "Nyt afsnit" : ep.title
-            c.sound = .default
-            try? await UNUserNotificationCenter.current().add(
-                UNNotificationRequest(identifier: "ep-" + ep.guid, content: c, trigger: nil))
+        // v83: 6 ad gangen – iPhone giver kun ca. 30 sek. i baggrunden, og listen kan være lang
+        await withTaskGroup(of: (Int, Newest.Ep?).self) { g in
+            var todo = list.enumerated().filter { $0.element.count == 3 }.map { ($0.offset, $0.element[0]) }[...]
+            for _ in 0..<6 { if let (i, u) = todo.popFirst() { g.addTask { (i, await newest(u)) } } }
+            for await (i, ep) in g {
+                if !Task.isCancelled, let (n, u) = todo.popFirst() { g.addTask { (n, await newest(u)) } }
+                guard let ep, !ep.guid.isEmpty, ep.guid != list[i][2] else { continue }
+                let first = list[i][2].isEmpty
+                list[i][2] = ep.guid
+                if first { continue }   // første gang: husk bare, hvad der er nyest
+                let c = UNMutableNotificationContent()
+                c.title = list[i][1].isEmpty ? "Nyt podcast-afsnit" : list[i][1]
+                c.body = ep.title.isEmpty ? "Nyt afsnit" : ep.title
+                c.sound = .default
+                try? await UNUserNotificationCenter.current().add(
+                    UNNotificationRequest(identifier: "ep-" + ep.guid, content: c, trigger: nil))
+            }
         }
         UserDefaults.standard.set(list, forKey: key)
+    }
+    private static func newest(_ u: String) async -> Newest.Ep? {
+        guard let url = URL(string: u) else { return nil }
+        var rq = URLRequest(url: LocalServer.secure(url), timeoutInterval: 15)
+        rq.setValue("MinMusik/1.0 (podcast-afspiller)", forHTTPHeaderField: "User-Agent")
+        guard let (data, _) = try? await URLSession.shared.data(for: rq) else { return nil }
+        return Newest.find(data)
     }
 }
 
@@ -202,6 +211,12 @@ final class LocalServer {
         if method != "HEAD" { out.append(body) }
         c.send(content: out, completion: .contentProcessed { _ in c.cancel() })
     }
+    // v83: nogle podcast-lister bruger gamle http-adresser; iPhone tillader kun krypteret forbindelse, så brug https
+    static func secure(_ u: URL) -> URL {
+        guard u.scheme?.lowercased() == "http", var c = URLComponents(url: u, resolvingAgainstBaseURL: false) else { return u }
+        c.scheme = "https"; if c.port == 80 { c.port = nil }
+        return c.url ?? u
+    }
     // v81: podcasts – feeds, søgning, billeder og lyd hentes her (siden må kun tale med sin egen adresse).
     // Listen over podcasts ligger kun på telefonen. Intet gemmes og intet logges.
     private func proxy(_ c: NWConnection, _ full: String, _ head: String) {
@@ -216,7 +231,7 @@ final class LocalServer {
             target = q.url
         } else if ["feed", "img", "audio"].contains(kind), let t = URL(string: u),
                   let sch = t.scheme?.lowercased(), sch == "https" || sch == "http" {
-            target = t
+            target = Self.secure(t)
         }
         guard let url = target else { send(c, "400 Bad Request", "text/plain", Data("Ugyldig".utf8)); return }
         var r = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: kind == "audio" ? 120 : 30)
