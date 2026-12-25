@@ -16,6 +16,20 @@ try {
   await playEpisode(s, e); for (let i = 0; i < 40 && !(audio.currentTime > 0.5); i++) await wait(250);
   a = Date.now(); m = dur() * 0.7; seekTo(m, 'prøve'); for (let i = 0; i < 80 && !(audio.currentTime > m + 0.5); i++) await wait(100);
   out.push('hentet afsnit spiller fra filen: ' + audio.src.startsWith('blob:') + ', spolet: ' + (audio.currentTime > m + 0.5) + ' efter ' + (Date.now() - a) + ' ms');
-  audio.pause(); openPod = null; tab = 'pod'; render(TOP); await wait(1500);
+  audio.pause();
+  { // en kæmpe fil på 1,5 GB, hvor nettet ryger to gange undervejs
+    const real = window.fetch, N = 1.5e9, cut = [4e8, 1.1e9]; let calls = 0;
+    window.fetch = (u, o) => { if (!String(u).includes('kaempe')) return real(u, o);
+      const from = +(/bytes=(\d+)/.exec(o?.headers?.Range || '')?.[1] || 0), stop = cut[calls++] || N; let p = from;
+      const st = new ReadableStream({ pull(c) { if (p >= stop) return stop < N ? c.error(new TypeError('net væk')) : c.close(); const n = Math.min(1048576, stop - p), a = new Uint8Array(n); for (let i = (4096 - p % 4096) % 4096; i < n; i += 4096) a[i] = ((p + i) / 4096) % 251; p += n; c.enqueue(a); } });
+      return Promise.resolve(new Response(st, { status: from ? 206 : 200, headers: { 'content-length': N - from, 'content-range': `bytes ${from}-${N - 1}/${N}` } })); };
+    const k = { guid: 'kaempe', url: 'https://kaempe.test/a.mp3', type: 'audio/mpeg', title: 'kæmpe' }; a = Date.now(); const ok = await download(s, k, true); window.fetch = real;
+    const f = (await req(tx('readonly', 'episodes').get('kaempe')))?.data; let bad = 0;
+    if (f) for (let j = 0; j < 400; j++) { const o = Math.floor(j / 400 * (N / 4096 - 1)) * 4096; if (new Uint8Array(await f.slice(o, o + 1).arrayBuffer())[0] !== (o / 4096) % 251) bad++; }
+    const left = await req((await openBits()).transaction('b').objectStore('b').count());
+    out.push('kæmpe fil: ' + ok + ' ' + f?.size + ' bytes, forsøg ' + calls + ', forkerte prøver ' + bad + ', rester ' + left + ', ' + ((Date.now() - a) / 1000).toFixed(1) + ' s ' + (ok ? '' : lastDlErr));
+    await deleteDownload(k);
+  }
+  openPod = null; tab = 'pod'; render(TOP); await wait(1500);
 } catch (x) { out.push('STOP ' + x); }
 return out.join('\n');

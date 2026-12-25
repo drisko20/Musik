@@ -20,7 +20,7 @@ if [ -n "$PODCAST" ]; then python3 "$HER/podcast.py" "$PODCAST" > "$UD/$NAVN-pod
 if [ -n "$PODCAST" ] && [ -f "$HER/side.js" ]; then
   T=/tmp/side-$NAVN.js; { python3 -c "import json,sys;print('const PODCAST='+json.dumps(sys.argv[1])+';')" "$PODCAST"; cat "$HER/side.js"; } > $T; rm -f $T.svar
   xcrun simctl terminate booted $ID; SIMCTL_CHILD_MUSIK_TEST=$T xcrun simctl launch booted $ID
-  for i in $(seq 1 90); do [ -f $T.svar ] && break; sleep 2; done
+  MAX=0; for i in $(seq 1 200); do [ -f $T.svar ] && break; M=$(ps axo rss,comm | grep -E 'WebKit|Musik.app' | sort -rn | head -1 | awk '{print int($1/1024)}'); [ "${M:-0}" -gt $MAX ] && MAX=$M; sleep 1.5; done; echo "mest hukommelse i en proces: $MAX MB" | tee "$UD/$NAVN-hukommelse.txt" 
   { echo "== inde i appen"; cat $T.svar 2>/dev/null || echo "FEJL intet svar"; } | tee "$UD/$NAVN-side.txt"
   xcrun simctl io booted screenshot "$UD/$NAVN-podcasts.png"
 fi

@@ -2,7 +2,7 @@
 <!--
   Min Musik – version 86 (25.12.2026)
   Ændringslog:
-  v86: Podcasts hakker ikke: billeder gemmes i telefonstørrelse, lange feeds skæres til før læsning, intet tegnes om uden grund. Mangler et billede, findes det hos Apple. "Afspillet"-knappen har fået sit udseende igen. Ny side: Lyttetid (uge, måned, år, altid), kun gemt på telefonen. Hentede filer slettes altid, når afsnittet er hørt. Indstillinger pr. podcast: hentning, notifikationer, kø, hastighed, spring start/slut over. Menuer: kun valgene ruller. De seks gamle ghettoblaster-ikoner er fjernet, ti nye er kommet til. Lange afsnit kan hentes ned igen.
+  v86: Podcasts hakker ikke: billeder gemmes i telefonstørrelse, lange feeds skæres til før læsning, intet tegnes om uden grund. Mangler et billede, findes det hos Apple. "Afspillet"-knappen har fået sit udseende igen. Ny side: Lyttetid (uge, måned, år, altid), kun gemt på telefonen. Hentede filer slettes altid, når afsnittet er hørt. Indstillinger pr. podcast: hentning, notifikationer, kø, hastighed, spring start/slut over. Menuer: kun valgene ruller. De seks gamle ghettoblaster-ikoner er fjernet, ti nye er kommet til. Afsnit kan hentes ned uanset størrelse, og en afbrudt hentning fortsætter, hvor den slap.
   v85: iPhone-appen lukkede med det samme ved start (iOS 27 kræver en nyere opstart). Rettet. Selve siden er uændret.
   v84: Podcasts: vælg selv, hvor mange nye afsnit der hentes ned automatisk (ingen, 1, 3, 5 eller 10) – under + på Podcasts-fanen, ved import,
        under Indstillinger, og for hver podcast for sig under •••. Podcast-billederne har igen luft ud til skærmens kanter.
@@ -2223,6 +2223,7 @@ async function refreshPods(force) {
   autoDownload();
 }
 async function initPods() {
+  dropBits();   // left over if the app was closed in the middle of a download
   const keys = await req(tx('readonly', 'episodes').getAllKeys()); keys.forEach(k => downloaded.add(k));
   { const l = pods.freed ? pods.free || [] : keys; pods.freed = 1; pods.free = []; freeHeard(l.filter(isHeard)); }   // v86: first time: clean up everything already heard
   updateBadges(); refreshPods(true);
@@ -2509,24 +2510,66 @@ $('addBtn').addEventListener('click', ev => { if (tab === 'pod') { ev.stopImmedi
 
 // --- Downloads ---
 var lastDlErr = '';
+// v86: no size limit. The file is written to the phone in 8 MB pieces as it arrives (never whole in memory),
+// and if the connection drops, it carries on from where it stopped.
+let bitsDb = null;
+function openBits() {
+  return bitsDb ||= new Promise((res, rej) => { const r = indexedDB.open('minmusik-bidder', 1); r.onupgradeneeded = () => r.result.createObjectStore('b', { autoIncrement: true });
+    r.onsuccess = () => res(r.result); r.onerror = () => { bitsDb = null; rej(r.error); }; });
+}
+const txDone = t => new Promise((res, rej) => { t.oncomplete = res; t.onabort = t.onerror = () => rej(t.error || new Error('kunne ikke gemme')); });
+async function saveBit(blob, keys) {   // put it on disk and get back a handle to the file
+  const d = await openBits(); let t = d.transaction('b', 'readwrite'); const done = txDone(t), k = req(t.objectStore('b').add(blob)); k.catch(() => {});
+  await done; keys.push(await k); return req(d.transaction('b').objectStore('b').get(await k));
+}
+async function dropBits(keys) { try { const d = await openBits(), t = d.transaction('b', 'readwrite').objectStore('b'); if (keys) keys.forEach(k => t.delete(k)); else t.clear(); } catch {} }
+const waitSeen = () => document.hidden ? new Promise(r => document.addEventListener('visibilitychange', r, { once: true })) : 0;
+async function fetchBig(url, type, keys, onPct) {
+  let bits = [], buf = [], held = 0, got = 0, total = 0, fails = 0, last = 0;
+  const flush = async () => { if (!held) return; const b = new Blob(buf); buf = []; held = 0; bits.push(await saveBit(b, keys)); };
+  const restart = async () => { await dropBits(keys.splice(0)); bits = []; buf = []; held = got = total = 0; };
+  for (;;) {
+    const from = got; let saving = false;
+    try {
+      const r = await fetch(PX('audio', url), from ? { headers: { Range: `bytes=${from}-` } } : undefined);
+      if (!r.ok) { const x = new Error('HTTP ' + r.status); x.stop = r.status >= 400 && r.status < 500 && ![408, 416, 429].includes(r.status); if (r.status === 416) await restart(); throw x; }
+      const len = +r.headers.get('content-length') || 0;
+      if (from) {   // only continue if it is the same file and the right place; otherwise start over
+        const m = /bytes (\d+)-\d+\/(\d+)/.exec(r.headers.get('content-range') || '');
+        if (r.status !== 206 || (m && (+m[1] !== from || (total && +m[2] !== total))) || (!m && total && len && len !== total - from)) {
+          await restart(); if (r.status === 206) { r.body.cancel().catch(() => {}); throw new Error('filen blev ændret undervejs'); }
+          total = len;
+        } else if (!total && m) total = +m[2];
+      } else total = len;
+      const rd = r.body.getReader();
+      for (;;) {
+        const { done, value } = await rd.read(); if (done) break;
+        buf.push(value); held += value.length; got += value.length;
+        if (held >= 8 * 1048576) { saving = true; await flush(); saving = false; }
+        const pct = total ? Math.min(99, Math.floor(got / total * 100)) : 0; if (pct !== last) { last = pct; onPct(pct); }
+      }
+      if (!got || (total && got < total)) throw new Error('forbindelsen blev afbrudt');
+      await flush(); return new Blob(bits, { type });
+    } catch (x) {
+      if (saving || x.stop || x.name === 'QuotaExceededError') throw x;
+      fails = got - from > 1048576 ? 1 : fails + 1; if (fails > 6) throw x;   // give up only when it no longer moves at all
+      await waitSeen(); await new Promise(r => setTimeout(r, Math.min(15000, 600 * 2 ** fails)));
+    }
+  }
+}
 async function download(show, e, quiet) {
   if (dlProgress[e.guid] != null) return false;
   dlProgress[e.guid] = 0; if (!quiet) render();
+  const keys = [];
   try {
-    const r = await fetch(PX('audio', e.url)); if (!r.ok) throw new Error('HTTP ' + r.status);
-    const total = +r.headers.get('content-length') || 0, reader = r.body.getReader(); let parts = [], got = 0, last = 0, held = 0;
-    for (;;) { const { done, value } = await reader.read(); if (done) break; parts.push(value); got += value.length; held += value.length;
-      if (held > 8e6) { parts = [new Blob(parts)]; held = 0; }   // v86: long episodes (150 MB+) filled the memory; hand it over to the phone as we go
-      const pct = total ? Math.floor(got / total * 100) : 0; if (pct !== last) { last = pct; dlProgress[e.guid] = pct; const b = document.querySelector(`#main .row[data-guid="${CSS.escape(e.guid)}"] .ic.dl`); if (b) b.textContent = pct + '%'; } }
-    if (total && got < total) throw new Error('forbindelsen blev afbrudt');
-    const file = new Blob(parts, { type: e.type }), put = data => req(tx('readwrite', 'episodes').put({ guid: e.guid, type: e.type, data }));
-    try { await put(file); } catch (x) { if (x?.name === 'QuotaExceededError') throw x; await put(await file.arrayBuffer()); }
+    const file = await fetchBig(e.url, e.type, keys, pct => { dlProgress[e.guid] = pct; const b = document.querySelector(`#main .row[data-guid="${CSS.escape(e.guid)}"] .ic.dl`); if (b) b.textContent = pct + '%'; });
+    const t = db.transaction('episodes', 'readwrite'), done = txDone(t); t.objectStore('episodes').put({ guid: e.guid, type: e.type, data: file }); await done;
     downloaded.add(e.guid); if (!quiet) status('Hentet – kan nu høres offline', 2500);
   } catch (err) {
-    console.warn(err); delete dlProgress[e.guid]; lastDlErr = String(err.message || err); if (quiet) return false;
+    console.warn(err); delete dlProgress[e.guid]; lastDlErr = err?.name === 'QuotaExceededError' ? 'der er ikke plads nok på telefonen' : String(err?.message || err); dropBits(keys); if (quiet) return false;
     status('Afsnittet kunne ikke hentes ned (' + lastDlErr + '). Det kan stadig streames med internet.', 5000);
   }
-  delete dlProgress[e.guid]; if (!quiet || tab === 'pod') render(); return true;
+  dropBits(keys); delete dlProgress[e.guid]; if (!quiet || tab === 'pod') render(); return true;
 }
 async function deleteDownload(e) { await req(tx('readwrite', 'episodes').delete(e.guid)); downloaded.delete(e.guid); if (pods.autoDl) pods.autoDl = pods.autoDl.filter(g => g !== e.guid); render(); }
 
@@ -3042,7 +3085,7 @@ function b64u(s) { const p = '='.repeat((4 - s.length % 4) % 4), b = atob((s + p
 
 // ---------- v44: version, "Nyt i denne version", error log, backup reminder, car view ----------
 const APP_VERSION = 86;
-const WHATS_NEW = ['Ti nye app-ikoner (tandhjulet på Hjem)', 'Hver podcast har egne indstillinger: tryk på tandhjulet inde i podcasten', 'Hørte afsnit slettes fra telefonen, så de ikke fylder', 'Lyttetid: se hvor meget du lytter til podcasts (knappen med søjlerne på Podcasts)', 'Podcasts kører glattere, og billederne er der med det samme', 'Mangler en podcast sit billede, finder appen det selv', 'iPhone-appen åbner, som den skal (den lukkede ved start)', 'Vælg selv, hvor mange afsnit der hentes ned: ingen, 1, 3, 5 eller 10 – for alle eller for hver podcast', 'Importér alle dine podcasts fra Pocket Casts på én gang: tryk + på Podcasts-fanen', 'iPhone-appen giver besked, når der kommer nye afsnit af dine podcasts', 'I iPhone-appen spiller musikken videre efter et opkald'];
+const WHATS_NEW = ['Ti nye app-ikoner (tandhjulet på Hjem)', 'Afsnit kan hentes ned uanset størrelse', 'Hver podcast har egne indstillinger: tryk på tandhjulet inde i podcasten', 'Hørte afsnit slettes fra telefonen, så de ikke fylder', 'Lyttetid: se hvor meget du lytter til podcasts (knappen med søjlerne på Podcasts)', 'Podcasts kører glattere, og billederne er der med det samme', 'Mangler en podcast sit billede, finder appen det selv', 'iPhone-appen åbner, som den skal (den lukkede ved start)', 'Vælg selv, hvor mange afsnit der hentes ned: ingen, 1, 3, 5 eller 10 – for alle eller for hver podcast', 'Importér alle dine podcasts fra Pocket Casts på én gang: tryk + på Podcasts-fanen', 'iPhone-appen giver besked, når der kommer nye afsnit af dine podcasts', 'I iPhone-appen spiller musikken videre efter et opkald'];
 // Error log: the app keeps its last errors (never your songs or data) so they can be sent to Claude
 function logErr(msg, real) { try { const l = JSON.parse(localStorage.errLog || '[]'); l.push({ t: new Date().toISOString().slice(0, 16), v: APP_VERSION, m: String(msg).slice(0, 220) });
   localStorage.errLog = JSON.stringify(l.slice(-30));
