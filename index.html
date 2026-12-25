@@ -1052,8 +1052,9 @@ body.selmode #selbar { transform:none; visibility:visible; transition:transform 
   /* v87: ens gennemsigtighed i hele appen (D). To slags glas og ikke flere:
      --g-float = alt, der svæver over noget (afspiller, bundbjælke, menuer, dialoger, Vælg afsnit, beskeder)
      --g-flat  = alt, der ligger på siden (knapper, felter, rækker, kort). Nye flader skal bruge en af de to. */
-  :root { --g-float:linear-gradient(150deg, rgba(255,255,255,.12), rgba(255,255,255,.02) 40%, rgba(255,255,255,.06)), rgba(24,22,32,.3); --g-blur:blur(9px) saturate(180%);
-    --g-flat:rgba(255,255,255,.07); --g-on:rgba(255,255,255,.13); --g-line:rgba(255,255,255,.12); }
+  /* D: "Jeg er mest til det gennemsigtige look" = helt klart glas, næsten ingen farve og kun lidt sløring */
+  :root { --g-float:linear-gradient(150deg, rgba(255,255,255,.11), rgba(255,255,255,.01) 35%, rgba(255,255,255,0) 65%, rgba(255,255,255,.05)), rgba(20,18,28,.05); --g-blur:blur(3.5px) saturate(190%) brightness(.62);
+    --g-flat:rgba(255,255,255,.035); --g-on:rgba(255,255,255,.1); --g-line:rgba(255,255,255,.12); }
   #mini, nav, #sheet.menu .mn, #sheet:not(.menu) .grp, #dlg .box, #selbar, #status, #ptr {
     background:var(--g-float) !important; -webkit-backdrop-filter:var(--g-blur) !important; backdrop-filter:var(--g-blur) !important; }
   #main .topbar .round, #main .topbar .tb, #main .lseg, #main .actbar .act, #main .podhead .pbtn, #main .podhead .pbtn.main, #main .podhead .psearch, #main .search input,
