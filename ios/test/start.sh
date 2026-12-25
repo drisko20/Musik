@@ -1,0 +1,20 @@
+#!/bin/bash
+# Prøvestarter appen på en simuleret iPhone: bliver den åben, og vises siden?
+# Brug: start.sh <mappe med repoet> <navn>. Skriver billede, resultat og evt. nedbrudsrapport til test-ud/.
+set -o pipefail
+REPO=$1; NAVN=$2; UD=$PWD/test-ud; mkdir -p "$UD"
+cd "$REPO/ios" && mkdir -p web && cp ../*.html ../sw.js ../*.webmanifest ../*.png web/ && cp -R ../icons web/
+A=MinMusik/Assets.xcassets/AppIcon.appiconset; mkdir -p $A; sips -s format png -z 1024 1024 ../icon-512.png --out $A/icon.png >/dev/null
+echo '{"info":{"author":"xcode","version":1}}' > MinMusik/Assets.xcassets/Contents.json
+echo '{"images":[{"filename":"icon.png","idiom":"universal","platform":"ios","size":"1024x1024"}],"info":{"author":"xcode","version":1}}' > $A/Contents.json
+xcodegen generate -q
+xcodebuild -project MinMusik.xcodeproj -scheme MinMusik -configuration Release -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
+  -derivedDataPath sim MARKETING_VERSION=1.0 CURRENT_PROJECT_VERSION=1 build 2>&1 | tail -15 || exit 1
+APP=sim/Build/Products/Release-iphonesimulator/Musik.app; ID=dk.drisko20.minmusik
+xcrun simctl uninstall booted $ID 2>/dev/null
+xcrun simctl install booted $APP
+date > /tmp/start-$NAVN; xcrun simctl launch booted $ID; sleep 15
+if xcrun simctl spawn booted launchctl list | grep -q "$ID"; then R=ÅBEN; else R=LUKKET; fi
+xcrun simctl io booted screenshot "$UD/$NAVN.png"
+find ~/Library/Logs/DiagnosticReports -name 'Musik*' -newer /tmp/start-$NAVN -exec cp {} "$UD/$NAVN.ips" \;
+echo "RESULTAT $NAVN: $R" | tee -a "$UD/resultat.txt"

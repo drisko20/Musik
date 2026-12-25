@@ -14,20 +14,28 @@ import UserNotifications
 
 @main
 final class AppDelegate: UIResponder, UIApplicationDelegate {
-    var window: UIWindow?
     func application(_ application: UIApplication,
                      didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
         // Musik spiller videre med skærmen låst og i baggrunden
         try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .default, options: [])
-        let w = UIWindow(frame: UIScreen.main.bounds)
+        PodWatch.register()
+        return true
+    }
+}
+
+// v85: vinduet oprettes her. Apps bygget med iOS 27 lukkes af iPhone ved start, hvis de ikke bruger "scener"
+// (se også UIApplicationSceneManifest i project.yml).
+final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
+    var window: UIWindow?
+    func scene(_ scene: UIScene, willConnectTo session: UISceneSession, options: UIScene.ConnectionOptions) {
+        guard let ws = scene as? UIWindowScene else { return }
+        let w = UIWindow(windowScene: ws)
         w.backgroundColor = .black
         w.rootViewController = WebViewController()
         w.makeKeyAndVisible()
         window = w
-        PodWatch.register()
-        return true
     }
-    func applicationDidEnterBackground(_ application: UIApplication) { PodWatch.schedule() }
+    func sceneDidEnterBackground(_ scene: UIScene) { PodWatch.schedule() }
 }
 
 // Nye podcast-afsnit: iPhone vækker appen i baggrunden en gang imellem (iPhone bestemmer hvornår),
