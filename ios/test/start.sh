@@ -14,7 +14,8 @@ APP=sim/Build/Products/Release-iphonesimulator/Musik.app; ID=dk.drisko20.minmusi
 xcrun simctl uninstall booted $ID 2>/dev/null
 xcrun simctl install booted $APP
 date > /tmp/start-$NAVN; xcrun simctl launch booted $ID; sleep 15
+xcrun simctl spawn booted log show --last 40s --style compact --predicate 'process == "Musik" AND messageType >= 16' 2>/dev/null | tail -15 | cut -c1-400 | tee "$UD/$NAVN-log.txt"
 if xcrun simctl spawn booted launchctl list | grep -q "$ID"; then R=ÅBEN; else R=LUKKET; fi
 xcrun simctl io booted screenshot "$UD/$NAVN.png"
 find ~/Library/Logs/DiagnosticReports -name 'Musik*' -newer /tmp/start-$NAVN -exec cp {} "$UD/$NAVN.ips" \;
-echo "RESULTAT $NAVN: $R" | tee -a "$UD/resultat.txt"
+ls -la "$UD"; echo "RESULTAT $NAVN: $R" | tee -a "$UD/resultat.txt"
