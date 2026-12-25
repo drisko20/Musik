@@ -31,7 +31,7 @@ jobs:
           echo '{"info":{"author":"xcode","version":1}}' > $A/Contents.json
           mk() { d=$A/$1.appiconset; mkdir -p $d; sips -s format png -z 1024 1024 "$2" --out $d/icon.png >/dev/null; echo '{"images":[{"filename":"icon.png","idiom":"universal","platform":"ios","size":"1024x1024"}],"info":{"author":"xcode","version":1}}' > $d/Contents.json; }
           mk AppIcon ../icon-512.png
-          for i in 2 3 4 5; do mk Ikon$i ../icons/ikon-$i.png; done
+          for i in 2 3 4 5 12 13 14 15 16 17 18 19 20 21; do mk Ikon$i ../icons/ikon-$i.png; done
           echo "V=$(grep -o 'const APP_VERSION = [0-9]*' ../index.html | grep -o '[0-9]*$')" >> $GITHUB_ENV
       - run: brew install xcodegen
       - name: Byg appen

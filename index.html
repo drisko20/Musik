@@ -2,7 +2,7 @@
 <!--
   Min Musik – version 86 (25.12.2026)
   Ændringslog:
-  v86: Podcasts hakker ikke: billeder gemmes i telefonstørrelse, lange feeds skæres til før læsning, intet tegnes om uden grund. Mangler et billede, findes det hos Apple. "Afspillet"-knappen har fået sit udseende igen. Ny side: Lyttetid (uge, måned, år, altid), kun gemt på telefonen. Hentede filer slettes altid, når afsnittet er hørt. Indstillinger pr. podcast: hentning, notifikationer, kø, hastighed, spring start/slut over. Menuer: kun valgene ruller. De seks ghettoblaster-ikoner er fjernet.
+  v86: Podcasts hakker ikke: billeder gemmes i telefonstørrelse, lange feeds skæres til før læsning, intet tegnes om uden grund. Mangler et billede, findes det hos Apple. "Afspillet"-knappen har fået sit udseende igen. Ny side: Lyttetid (uge, måned, år, altid), kun gemt på telefonen. Hentede filer slettes altid, når afsnittet er hørt. Indstillinger pr. podcast: hentning, notifikationer, kø, hastighed, spring start/slut over. Menuer: kun valgene ruller. De seks gamle ghettoblaster-ikoner er fjernet, ti nye er kommet til. Lange afsnit kan hentes ned igen.
   v85: iPhone-appen lukkede med det samme ved start (iOS 27 kræver en nyere opstart). Rettet. Selve siden er uændret.
   v84: Podcasts: vælg selv, hvor mange nye afsnit der hentes ned automatisk (ingen, 1, 3, 5 eller 10) – under + på Podcasts-fanen, ved import,
        under Indstillinger, og for hver podcast for sig under •••. Podcast-billederne har igen luft ud til skærmens kanter.
@@ -169,7 +169,7 @@
 <link rel="manifest" id="mfLink" href="manifest.webmanifest">
 <link rel="apple-touch-icon" id="iconLink" href="apple-touch-icon.png?v=86">
 <script>/* v60: chosen app icon (dark/light) – used when the app is added to the home screen */
-try { let n = localStorage.getItem('mmIcon'); if (n === 'lys') n = '5'; if (+n > 5) { localStorage.removeItem('mmIcon'); n = ''; try { webkit.messageHandlers.app.postMessage({ t: 'icon', n: '' }); } catch {} } if (n) { document.getElementById('iconLink').href = 'icons/ikon-' + n + '-180.png'; document.getElementById('mfLink').href = 'icons/m-' + n + '.webmanifest'; } } catch {}</script>
+try { let n = localStorage.getItem('mmIcon'); if (n === 'lys') n = '5'; if (+n > 5 && +n < 12) { localStorage.removeItem('mmIcon'); n = ''; try { webkit.messageHandlers.app.postMessage({ t: 'icon', n: '' }); } catch {} } if (n) { document.getElementById('iconLink').href = 'icons/ikon-' + n + '-180.png'; document.getElementById('mfLink').href = 'icons/m-' + n + '.webmanifest'; } } catch {}</script>
 <style>
   :root {
     --bg:#0a0a0e; --cell:rgba(46,45,56,.62); --text:#fff; --dim:rgba(235,235,245,.6); --sep:rgba(84,84,88,.6);
@@ -2514,11 +2514,13 @@ async function download(show, e, quiet) {
   dlProgress[e.guid] = 0; if (!quiet) render();
   try {
     const r = await fetch(PX('audio', e.url)); if (!r.ok) throw new Error('HTTP ' + r.status);
-    const total = +r.headers.get('content-length') || 0, reader = r.body.getReader(), parts = []; let got = 0, last = 0;
-    for (;;) { const { done, value } = await reader.read(); if (done) break; parts.push(value); got += value.length;
+    const total = +r.headers.get('content-length') || 0, reader = r.body.getReader(); let parts = [], got = 0, last = 0, held = 0;
+    for (;;) { const { done, value } = await reader.read(); if (done) break; parts.push(value); got += value.length; held += value.length;
+      if (held > 8e6) { parts = [new Blob(parts)]; held = 0; }   // v86: long episodes (150 MB+) filled the memory; hand it over to the phone as we go
       const pct = total ? Math.floor(got / total * 100) : 0; if (pct !== last) { last = pct; dlProgress[e.guid] = pct; const b = document.querySelector(`#main .row[data-guid="${CSS.escape(e.guid)}"] .ic.dl`); if (b) b.textContent = pct + '%'; } }
-    const data = await new Blob(parts).arrayBuffer();
-    await req(tx('readwrite', 'episodes').put({ guid: e.guid, type: e.type, data }));
+    if (total && got < total) throw new Error('forbindelsen blev afbrudt');
+    const file = new Blob(parts, { type: e.type }), put = data => req(tx('readwrite', 'episodes').put({ guid: e.guid, type: e.type, data }));
+    try { await put(file); } catch (x) { if (x?.name === 'QuotaExceededError') throw x; await put(await file.arrayBuffer()); }
     downloaded.add(e.guid); if (!quiet) status('Hentet – kan nu høres offline', 2500);
   } catch (err) {
     console.warn(err); delete dlProgress[e.guid]; lastDlErr = String(err.message || err); if (quiet) return false;
@@ -2761,7 +2763,8 @@ function loadBackup() {
 // ---------- v80: vælg mellem alle app-ikonerne ----------
 // I iPhone-appen (SideStore) skifter ikonet med det samme. Som web-app læser iPhone kun ikonet,
 // når appen føjes til hjemmeskærmen, så valget bruges næste gang den føjes til (fra Safari).
-const ICONS = [['', 'D20 på sort mur'], ['2', 'Båndoptager'], ['3', 'D20 på rød mur'], ['4', 'D20 graffiti'], ['5', 'D20 på lys mur']];
+const ICONS = [['', 'D20 på sort mur'], ['2', 'Båndoptager'], ['3', 'D20 på rød mur'], ['4', 'D20 graffiti'], ['5', 'D20 på lys mur'],
+  ['12', 'Ghettoblastere i gaden'], ['13', 'Ghettoblastere om natten'], ['14', 'Dryppende ghettoblaster'], ['15', 'Ghettoblaster på mur'], ['16', 'Blå høretelefoner'], ['17', 'Hånd med mikrofon'], ['18', 'D20 mikrofon'], ['19', 'D20 ghettoblaster'], ['20', 'D20 høretelefoner'], ['21', 'D20 studiemikrofon']];
 function iconNo() { const n = localStorage.getItem('mmIcon') || ''; return n === 'lys' ? '5' : n; }
 function pickIcon() {
   const cur = iconNo(), app = window.MinMusikApp && window.webkit?.messageHandlers?.app;
@@ -3039,7 +3042,7 @@ function b64u(s) { const p = '='.repeat((4 - s.length % 4) % 4), b = atob((s + p
 
 // ---------- v44: version, "Nyt i denne version", error log, backup reminder, car view ----------
 const APP_VERSION = 86;
-const WHATS_NEW = ['Hver podcast har egne indstillinger: tryk på tandhjulet inde i podcasten', 'Hørte afsnit slettes fra telefonen, så de ikke fylder', 'Lyttetid: se hvor meget du lytter til podcasts (knappen med søjlerne på Podcasts)', 'Podcasts kører glattere, og billederne er der med det samme', 'Mangler en podcast sit billede, finder appen det selv', 'iPhone-appen åbner, som den skal (den lukkede ved start)', 'Vælg selv, hvor mange afsnit der hentes ned: ingen, 1, 3, 5 eller 10 – for alle eller for hver podcast', 'Importér alle dine podcasts fra Pocket Casts på én gang: tryk + på Podcasts-fanen', 'iPhone-appen giver besked, når der kommer nye afsnit af dine podcasts', 'I iPhone-appen spiller musikken videre efter et opkald'];
+const WHATS_NEW = ['Ti nye app-ikoner (tandhjulet på Hjem)', 'Hver podcast har egne indstillinger: tryk på tandhjulet inde i podcasten', 'Hørte afsnit slettes fra telefonen, så de ikke fylder', 'Lyttetid: se hvor meget du lytter til podcasts (knappen med søjlerne på Podcasts)', 'Podcasts kører glattere, og billederne er der med det samme', 'Mangler en podcast sit billede, finder appen det selv', 'iPhone-appen åbner, som den skal (den lukkede ved start)', 'Vælg selv, hvor mange afsnit der hentes ned: ingen, 1, 3, 5 eller 10 – for alle eller for hver podcast', 'Importér alle dine podcasts fra Pocket Casts på én gang: tryk + på Podcasts-fanen', 'iPhone-appen giver besked, når der kommer nye afsnit af dine podcasts', 'I iPhone-appen spiller musikken videre efter et opkald'];
 // Error log: the app keeps its last errors (never your songs or data) so they can be sent to Claude
 function logErr(msg, real) { try { const l = JSON.parse(localStorage.errLog || '[]'); l.push({ t: new Date().toISOString().slice(0, 16), v: APP_VERSION, m: String(msg).slice(0, 220) });
   localStorage.errLog = JSON.stringify(l.slice(-30));

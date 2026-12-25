@@ -17,6 +17,13 @@ date > /tmp/start-$NAVN; xcrun simctl launch booted $ID; sleep 15
 xcrun simctl spawn booted log show --last 40s --style compact --predicate 'process == "Musik" AND messageType >= 16' 2>/dev/null | tail -15 | cut -c1-400 | tee "$UD/$NAVN-log.txt"
 # Valgfrit: PODCAST="navn" – hent søgning, feed og billede gennem appen, som siden gør
 if [ -n "$PODCAST" ]; then python3 "$HER/podcast.py" "$PODCAST" > "$UD/$NAVN-podcast.txt" 2>&1; cat "$UD/$NAVN-podcast.txt"; fi
+if [ -n "$PODCAST" ] && [ -f "$HER/side.js" ]; then
+  T=/tmp/side-$NAVN.js; { python3 -c "import json,sys;print('const PODCAST='+json.dumps(sys.argv[1])+';')" "$PODCAST"; cat "$HER/side.js"; } > $T; rm -f $T.svar
+  xcrun simctl terminate booted $ID; SIMCTL_CHILD_MUSIK_TEST=$T xcrun simctl launch booted $ID
+  for i in $(seq 1 90); do [ -f $T.svar ] && break; sleep 2; done
+  { echo "== inde i appen"; cat $T.svar 2>/dev/null || echo "FEJL intet svar"; } | tee "$UD/$NAVN-side.txt"
+  xcrun simctl io booted screenshot "$UD/$NAVN-podcasts.png"
+fi
 L=$(xcrun simctl spawn booted launchctl list)   # hele listen først: grep -q + pipefail gav falsk "LUKKET"
 if [[ $L == *"$ID"* ]]; then R=ÅBEN; else R=LUKKET; fi
 xcrun simctl io booted screenshot "$UD/$NAVN.png"

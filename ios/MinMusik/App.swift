@@ -417,6 +417,17 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
         web.load(URLRequest(url: URL(string: "http://localhost:\(LocalServer.port)/")!))
     }
     @objc private func foreground() { server.start() }
+    #if targetEnvironment(simulator)
+    // Kun i prøven på en simuleret iPhone (findes ikke i den rigtige app): kør et lille testprogram og skriv svaret
+    func webView(_ w: WKWebView, didFinish navigation: WKNavigation!) {
+        guard let f = ProcessInfo.processInfo.environment["MUSIK_TEST"], let js = try? String(contentsOfFile: f, encoding: .utf8) else { return }
+        w.callAsyncJavaScript(js, arguments: [:], in: nil, in: .page) { r in
+            var t = ""
+            switch r { case .success(let v): t = "\(v)"; case .failure(let e): t = "FEJL \(e)" }
+            try? t.write(toFile: f + ".svar", atomically: true, encoding: .utf8)
+        }
+    }
+    #endif
     // Efter et opkald (eller Siri, alarm osv.) spiller musikken videre af sig selv, når iPhone siger, den må
     @objc private func interrupted(_ n: Notification) {
         guard let i = n.userInfo, (i[AVAudioSessionInterruptionTypeKey] as? UInt) == AVAudioSession.InterruptionType.ended.rawValue,
