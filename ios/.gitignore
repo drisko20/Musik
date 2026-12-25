@@ -1,0 +1,6 @@
+web/
+MinMusik/Assets.xcassets/
+MinMusik.xcodeproj/
+build/
+Payload/
+*.ipa

@@ -1,7 +1,8 @@
 <!doctype html>
 <!--
-  Min Musik – version 79 (25.12.2026)
+  Min Musik – version 80 (25.12.2026)
   Ændringslog:
+  v80: Vælg mellem alle 11 app-ikoner under Indstillinger → App-ikon. Musik findes nu også som rigtig iPhone-app (SideStore), bygget af GitHub (ios/).
   v79: App-ikon: D20 med krone og mikrofon (som det lyse ikon fra v60), bare på sort baggrund (D).
   v78: Dagens mix er dobbelt så stor (20 covers) og har 60 sange. Teksten er bare "Dagens mix" og antal sange.
   v77: Låseskærm åbnede Football Manager: afspillerens låseskærm/bil-styring er sat tilbage til præcis som i v62 (før Claude Code).
@@ -155,9 +156,9 @@
 <meta name="apple-mobile-web-app-title" content="Musik">
 <meta name="theme-color" content="#121214">
 <link rel="manifest" id="mfLink" href="manifest.webmanifest">
-<link rel="apple-touch-icon" id="iconLink" href="apple-touch-icon.png?v=79">
+<link rel="apple-touch-icon" id="iconLink" href="apple-touch-icon.png?v=80">
 <script>/* v60: chosen app icon (dark/light) – used when the app is added to the home screen */
-try { if (localStorage.getItem('mmIcon') === 'lys') { document.getElementById('iconLink').href = 'apple-touch-icon-lys.png?v=62'; document.getElementById('mfLink').href = 'manifest-lys.webmanifest'; } } catch {}</script>
+try { let n = localStorage.getItem('mmIcon'); if (n === 'lys') n = '5'; if (n) { document.getElementById('iconLink').href = 'icons/ikon-' + n + '-180.png'; document.getElementById('mfLink').href = 'icons/m-' + n + '.webmanifest'; } } catch {}</script>
 <style>
   :root {
     --bg:#0a0a0e; --cell:rgba(46,45,56,.62); --text:#fff; --dim:rgba(235,235,245,.6); --sep:rgba(84,84,88,.6);
@@ -1872,7 +1873,7 @@ function setMeta(title, artist, album, img) {
   if (img) {
     const apple = /\/\d{3,4}x\d{3,4}(bb|cc)?\.(jpg|jpeg|png|webp)(\?.*)?$/i.test(img);
     for (const n of [96, 128, 192, 256, 384, 512, 600]) art.push({ src: apple ? img.replace(/\/(\d{3,4})x\1(bb|cc)?\.(jpg|jpeg|png|webp)(\?.*)?$/i, `/${n}x${n}bb.jpg`) : img, sizes: `${n}x${n}`, type: 'image/jpeg' });
-  } else art.push({ src: new URL(localStorage.getItem('mmIcon') === 'lys' ? 'icon-512-lys.png' : 'icon-512.png', location.href).href, sizes: '512x512', type: 'image/png' });
+  } else art.push({ src: new URL(iconNo() ? 'icons/ikon-' + iconNo() + '.png' : 'icon-512.png', location.href).href, sizes: '512x512', type: 'image/png' });
   try { navigator.mediaSession.metadata = new MediaMetadata({ title, artist, album: album || 'Min Musik', artwork: art }); } catch {}
 }
 
@@ -1975,24 +1976,25 @@ function loadBackup() {
   };
   inp.click();
 }
-// ---------- v60: dark or light app icon ----------
-// iOS reads the icon only when the app is added to the home screen, so the choice
-// is saved here and used the next time the app is added (from Safari).
+// ---------- v80: vælg mellem alle app-ikonerne ----------
+// I iPhone-appen (SideStore) skifter ikonet med det samme. Som web-app læser iPhone kun ikonet,
+// når appen føjes til hjemmeskærmen, så valget bruges næste gang den føjes til (fra Safari).
+const ICONS = [['', 'D20 på sort mur'], ['2', 'Båndoptager'], ['3', 'D20 på rød mur'], ['4', 'D20 graffiti'], ['5', 'D20 på lys mur'],
+  ['6', 'Ghettoblaster med krone'], ['7', 'Ghettoblaster med D20'], ['8', 'Rødbrun mur'], ['9', 'Realistisk mur'], ['10', 'Ren mur'], ['11', 'Smadret mur']];
+function iconNo() { const n = localStorage.getItem('mmIcon') || ''; return n === 'lys' ? '5' : n; }
 function pickIcon() {
-  const cur = localStorage.getItem('mmIcon') === 'lys' ? 'lys' : 'mork';
-  const set = v => {
-    if (v === 'lys') localStorage.setItem('mmIcon', 'lys'); else localStorage.removeItem('mmIcon');
-    $('iconLink').href = v === 'lys' ? 'apple-touch-icon-lys.png?v=62' : 'apple-touch-icon.png?v=79';
-    $('mfLink').href = v === 'lys' ? 'manifest-lys.webmanifest' : 'manifest.webmanifest';
-    dialog({ title: v === 'lys' ? 'Lyst ikon valgt' : 'Mørkt ikon valgt', alert: true, ok: 'OK',
+  const cur = iconNo(), app = window.MinMusikApp && window.webkit?.messageHandlers?.app;
+  const set = n => {
+    if (n) localStorage.setItem('mmIcon', n); else localStorage.removeItem('mmIcon');
+    $('iconLink').href = n ? 'icons/ikon-' + n + '-180.png' : 'apple-touch-icon.png?v=80';
+    $('mfLink').href = n ? 'icons/m-' + n + '.webmanifest' : 'manifest.webmanifest';
+    if (app) { app.postMessage({ t: 'icon', n }); return; }   // iPhone viser selv en besked om det nye ikon
+    dialog({ title: 'Ikon valgt', alert: true, ok: 'OK',
       msg: navigator.standalone || matchMedia('(display-mode: standalone)').matches
-        ? 'iPhone skifter ikke ikonet på en app, der allerede ligger på hjemmeskærmen. Vælg ikonet i Safari, lige før du trykker Del → Føj til hjemmeskærm.'
+        ? 'iPhone skifter ikke ikonet på en web-app, der allerede ligger på hjemmeskærmen. Vælg ikonet i Safari, lige før du trykker Del → Føj til hjemmeskærm.'
         : 'Tryk nu Del → Føj til hjemmeskærm, så bruges dette ikon.' });
   };
-  sheet('App-ikon', [
-    ['Mørkt', () => set('mork'), '', 'icon-192.png?v=79', cur === 'mork' ? '✓ Valgt' : ''],
-    ['Lyst', () => set('lys'), '', 'icon-192-lys.png', cur === 'lys' ? '✓ Valgt' : ''],
-  ]);
+  sheet('App-ikon', ICONS.map(([n, name]) => [name, () => set(n), '', n ? 'icons/ikon-' + n + '-180.png' : 'icon-192.png?v=80', cur === n ? '✓ Valgt' : '']));
 }
 $('setBtn').onclick = () => sheet(`Indstillinger · version ${APP_VERSION}`, [
   ['Gem backup', saveBackup],
@@ -2054,8 +2056,8 @@ $('npQueue').onclick = () => {
 // ---------- Start ----------
 
 // ---------- v44: version, "Nyt i denne version", error log, backup reminder, car view ----------
-const APP_VERSION = 79;
-const WHATS_NEW = ['Nyt app-ikon: D20 med krone og mikrofon på sort baggrund'];
+const APP_VERSION = 80;
+const WHATS_NEW = ['Vælg mellem alle app-ikonerne under Indstillinger → App-ikon'];
 // Error log: the app keeps its last errors (never your songs or data) so they can be sent to Claude
 function logErr(msg, real) { try { const l = JSON.parse(localStorage.errLog || '[]'); l.push({ t: new Date().toISOString().slice(0, 16), v: APP_VERSION, m: String(msg).slice(0, 220) });
   localStorage.errLog = JSON.stringify(l.slice(-30));
@@ -2104,7 +2106,7 @@ syncPlay();
   try { if (db.objectStoreNames.contains('episodes')) req(tx('readwrite', 'episodes').clear()).catch(() => {}); } catch {}
   if ('serviceWorker' in navigator) navigator.serviceWorker.ready.then(r => r.pushManager && r.pushManager.getSubscription()).then(sub => sub && sub.unsubscribe()).catch(() => {});
   try { if (navigator.clearAppBadge) navigator.clearAppBadge().catch(() => {}); caches.delete('minmusik-badge').catch(() => {}); } catch {}   // no more number on the app icon
-  if ('serviceWorker' in navigator) {
+  if ('serviceWorker' in navigator && !window.MinMusikApp) {   // v80: iPhone-appen har filerne indbygget
     // Look for a new version when the app opens and every time it comes back to the screen
     navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(reg => {
       const check = () => reg.update().catch(() => {});

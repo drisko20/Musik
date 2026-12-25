@@ -24,6 +24,7 @@ jobs:
       - run: |
           mkdir site
           cp index.html sw.js manifest.webmanifest icon-192.png icon-512.png apple-touch-icon.png dj.png manifest-lys.webmanifest icon-192-lys.png icon-512-lys.png apple-touch-icon-lys.png site/
+          cp -R icons site/
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

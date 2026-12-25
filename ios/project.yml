@@ -1,0 +1,48 @@
+# Musik som rigtig iPhone-app (til SideStore). Bygges af .github/workflows/iphone-app.yml.
+# Appen viser præcis den samme side som web-versionen (index.html m.m. kopieres ind ved bygning).
+name: MinMusik
+options:
+  bundleIdPrefix: dk.drisko20
+  deploymentTarget:
+    iOS: "16.0"
+targets:
+  MinMusik:
+    type: application
+    platform: iOS
+    sources:
+      - path: MinMusik
+      - path: web
+        type: folder
+        buildPhase: resources
+    scheme: {}
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: dk.drisko20.minmusik
+        PRODUCT_NAME: Musik
+        MARKETING_VERSION: "1.0"
+        CURRENT_PROJECT_VERSION: "1"
+        TARGETED_DEVICE_FAMILY: "1"
+        SWIFT_VERSION: "5.0"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_INCLUDE_ALL_APPICON_ASSETS: YES
+        CODE_SIGNING_ALLOWED: NO
+    info:
+      path: MinMusik/Info.plist
+      properties:
+        CFBundleDisplayName: Musik
+        CFBundleExecutable: $(EXECUTABLE_NAME)
+        CFBundleIdentifier: $(PRODUCT_BUNDLE_IDENTIFIER)
+        CFBundleName: $(PRODUCT_NAME)
+        CFBundlePackageType: APPL
+        CFBundleInfoDictionaryVersion: "6.0"
+        LSRequiresIPhoneOS: true
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        UIBackgroundModes: [audio]
+        UILaunchScreen: {}
+        UIRequiresFullScreen: true
+        UIStatusBarStyle: UIStatusBarStyleLightContent
+        UIViewControllerBasedStatusBarAppearance: true
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+        NSAppTransportSecurity:
+          NSAllowsLocalNetworking: true
