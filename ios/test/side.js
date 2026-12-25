@@ -6,7 +6,7 @@ try {
   const meta1 = src => new Promise(res => { const a = new Audio(), t1 = Date.now(); a.preload = 'auto'; const done = w => { const d = a.duration, c = a.currentTime; a.removeAttribute('src'); a.load(); res(w + ' længde ' + Math.round(d) + ', stod ved ' + Math.round(c) + ', ' + (Date.now() - t1) + ' ms'); };
     a.onloadedmetadata = () => { a.currentTime = a.duration / 2; }; a.onseeked = () => done('spolet til midten:'); a.onerror = () => done('FEJL ' + a.error?.code + ' ' + a.error?.message); setTimeout(() => done('for langsom, klar ' + a.readyState), 25000); a.src = src; a.load(); });
   const res = (await (await fetch(PX('search', PODCAST))).json()).results, x = res[0];
-  pods.shows = [{ url: x.feedUrl, title: x.collectionName, image: '' }]; await refreshShow(pods.shows[0]);
+  pods.shows = [{ url: x.feedUrl, title: x.collectionName, image: '' }]; await refreshShow(pods.shows[0]); savePods();
   const s = pods.shows[0], e = s.eps[0]; out.push('afsnit: ' + s.eps.length + ', ' + e.title);
   audio.muted = true;
   let a;
