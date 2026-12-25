@@ -1,7 +1,9 @@
 <!doctype html>
 <!--
-  Min Musik – version 80 (25.12.2026)
+  Min Musik – version 81 (25.12.2026)
   Ændringslog:
+  v81: PODCASTS ER TILBAGE (D's ønske, 25.12) – bygget ind igen fra v57. Feeds, søgning, billeder og lyd hentes via appens egen
+       adresse (/p/...), så siden stadig kun taler med sig selv (CSP uændret). Listen over podcasts ligger kun på telefonen.
   v80: Vælg mellem alle 11 app-ikoner under Indstillinger → App-ikon. Musik findes nu også som rigtig iPhone-app (SideStore), bygget af GitHub (ios/).
   v79: App-ikon: D20 med krone og mikrofon (som det lyse ikon fra v60), bare på sort baggrund (D).
   v78: Dagens mix er dobbelt så stor (20 covers) og har 60 sange. Teksten er bare "Dagens mix" og antal sange.
@@ -156,7 +158,7 @@
 <meta name="apple-mobile-web-app-title" content="Musik">
 <meta name="theme-color" content="#121214">
 <link rel="manifest" id="mfLink" href="manifest.webmanifest">
-<link rel="apple-touch-icon" id="iconLink" href="apple-touch-icon.png?v=80">
+<link rel="apple-touch-icon" id="iconLink" href="apple-touch-icon.png?v=81">
 <script>/* v60: chosen app icon (dark/light) – used when the app is added to the home screen */
 try { let n = localStorage.getItem('mmIcon'); if (n === 'lys') n = '5'; if (n) { document.getElementById('iconLink').href = 'icons/ikon-' + n + '-180.png'; document.getElementById('mfLink').href = 'icons/m-' + n + '.webmanifest'; } } catch {}</script>
 <style>
@@ -249,21 +251,22 @@ try { let n = localStorage.getItem('mmIcon'); if (n === 'lys') n = '5'; if (n) {
   nav button { position:relative; }
   nav .badge { position:absolute; top:3px; left:calc(50% + 6px); min-width:18px; height:18px; border-radius:9px; background:var(--danger);
     color:#fff; font-size:12px; font-weight:600; line-height:18px; padding:0 5px; }
-  
-  
-  
-  
-  
+  .art.photo { background-size:cover !important; background-position:center !important; background-color:var(--fill) !important; }
+  .row .name2 { white-space:normal; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; font-size:16px; }
+  .row.ep { min-height:72px; padding-top:10px; align-items:flex-start; gap:8px; }
+  .row.ep .body { padding-bottom:10px; }
+  .row.ep.heard .name2 { color:var(--dim); }
   .dot { width:8px; height:8px; border-radius:50%; background:var(--accent); flex:none; margin-top:7px; }
   
   .ic.dl { color:var(--accent) !important; font-size:12px; font-weight:600; }
   .ic.done { color:var(--accent) !important; }
   h1 { overflow-wrap:anywhere; }
   h1.long { font-size:26px; }
-  
-  
-  
-  
+  .panel { padding:18px 16px; color:var(--text); font-size:15px; line-height:1.45; }
+  .panel b { display:block; font-size:17px; margin-bottom:6px; }
+  .panel ol { padding-left:20px; margin:8px 0 0; }
+  .panel textarea { width:100%; height:90px; margin-top:10px; border-radius:10px; border:none; background:var(--fill); color:var(--text);
+    font:12px/1.3 ui-monospace, Menlo, monospace; padding:8px; }
 
   /* ---------- Now playing ---------- */
   #np { position:fixed; inset:0; z-index:20; display:flex; flex-direction:column; color:#fff;
@@ -309,14 +312,15 @@ try { let n = localStorage.getItem('mmIcon'); if (n === 'lys') n = '5'; if (n) {
   #sheet { position:fixed; inset:0; z-index:30; background:rgba(0,0,0,.35); display:flex; flex-direction:column;
     justify-content:flex-end; padding:0 8px calc(env(safe-area-inset-bottom) + 8px); opacity:0; pointer-events:none; transition:opacity .2s; }
   #sheet.open { opacity:1; pointer-events:auto; }
-  
-  
-  
+  #sheet .grp { background:var(--sheet); -webkit-backdrop-filter:blur(30px); backdrop-filter:blur(30px);
+    border-radius:14px; overflow:hidden; transform:translateY(40px); transition:transform .4s cubic-bezier(.32,.72,0,1); max-height:60vh; overflow-y:auto; }
+  #sheet.open .grp { transform:none; }
+  #sheet .grp + .grp { margin-top:8px; }
   #sheet .title { text-align:center; font-size:13px; color:var(--dim); padding:14px 16px; border-bottom:.5px solid var(--sep); }
-  
-  
-  
-  
+  #sheet .opt { display:block; width:100%; height:57px; font-size:20px; color:var(--accent); border-bottom:.5px solid var(--sep); }
+  #sheet .opt:last-child { border-bottom:none; }
+  #sheet .opt.danger { color:var(--danger); }
+  #sheet .opt.bold { font-weight:600; }
 
   /* ---------- Glass look (iOS style) ---------- */
   :root { --glass:rgba(38,38,42,.62); --glassLine:rgba(255,255,255,.14); --badge:#5ac8fa; }
@@ -355,11 +359,14 @@ try { let n = localStorage.getItem('mmIcon'); if (n === 'lys') n = '5'; if (n) {
   nav button.active { background:rgba(255,255,255,.12); color:var(--badge); opacity:1; }
   nav .badge { background:var(--badge); color:#000; top:1px; min-width:16px; height:16px; line-height:16px; font-size:11px; }
   #list.grid { display:grid; grid-template-columns:repeat(3,1fr); gap:10px; background:none; border-radius:0; overflow:visible; }
-  
-  
-  
-  
-  
+  .tile { position:relative; aspect-ratio:1; border-radius:10px; background-size:cover; background-position:center; cursor:pointer;
+    display:flex; align-items:flex-end; padding:8px; font-size:13px; font-weight:600; color:#fff; box-shadow:0 2px 10px rgba(0,0,0,.4); }
+  .tile:active { transform:scale(.97); }
+  .tile .nb { position:absolute; top:-7px; right:-7px; min-width:28px; height:28px; border-radius:14px; background:var(--badge);
+    color:#000; font-size:15px; font-weight:700; display:flex; align-items:center; justify-content:center; padding:0 7px;
+    border:3px solid var(--bg); }
+  .qb { position:absolute; top:-4px; right:-4px; min-width:16px; height:16px; border-radius:8px; background:var(--badge); color:#000; font-size:10px; font-weight:700; line-height:16px; padding:0 4px; }
+  .tile.add { background:rgba(118,118,128,.18); align-items:center; justify-content:center; color:var(--text); font-size:40px; font-weight:300; box-shadow:none; }
   /* ---------- Apple HIG polish ---------- */
   :root { --badge:var(--accent); }
   .topbar .round, .topbar .tb { position:relative; }
@@ -394,18 +401,22 @@ try { let n = localStorage.getItem('mmIcon'); if (n === 'lys') n = '5'; if (n) {
   .check.on { background:var(--accent); border-color:var(--accent);
     background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='m6.5 12.5 3.5 3.5 7.5-8' fill='none' stroke='%23fff' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
     background-size:18px; background-position:center; background-repeat:no-repeat; }
-  
-  
-  
-  
-  
-  
-  
-  
-  
-  
-  
-  
+  .row.selrow .txt { opacity:.95; }
+  body.selmode #bottom { opacity:0; transform:translateY(30px); pointer-events:none; }
+  #selbar { position:fixed; left:10px; right:10px; bottom:calc(env(safe-area-inset-bottom) + 8px); z-index:6; border-radius:28px; padding:10px 12px 12px;
+    background:linear-gradient(180deg, rgba(255,255,255,.14), rgba(255,255,255,.05)), rgba(40,40,46,.7);
+    -webkit-backdrop-filter:blur(40px) saturate(190%); backdrop-filter:blur(40px) saturate(190%);
+    border:.5px solid rgba(255,255,255,.22); box-shadow:inset 0 1px 0 rgba(255,255,255,.3), 0 12px 40px rgba(0,0,0,.45);
+    transform:translateY(140%); visibility:hidden; transition:transform .38s cubic-bezier(.32,.72,0,1), visibility 0s .38s; }
+  body.selmode #selbar { transform:none; visibility:visible; transition:transform .38s cubic-bezier(.32,.72,0,1), visibility 0s; }
+  #selbar .top { display:flex; align-items:center; justify-content:space-between; min-height:44px; }
+  #selbar .top button { color:var(--accent); font-size:17px; min-height:44px; padding:0 6px; }
+  #selbar .top .done { font-weight:600; }
+  #selbar .top b { font-size:15px; color:rgba(235,235,245,.8); font-weight:600; }
+  #selbar .acts { display:flex; gap:8px; margin-top:4px; }
+  #selbar .acts button { flex:1; min-height:44px; border-radius:22px; background:rgba(255,255,255,.12); color:#fff; font-size:15px; font-weight:500; }
+  #selbar .acts button:active { background:rgba(255,255,255,.22); }
+  #selbar .acts button:disabled { opacity:.35; }
   /* ---- v33: smoother ---- */
   .row { content-visibility:auto; contain-intrinsic-size:auto 60px; }
      /* episode rows show swipe buttons outside their box */
@@ -426,9 +437,10 @@ try { let n = localStorage.getItem('mmIcon'); if (n === 'lys') n = '5'; if (n) {
   .group:not(.grid) { border:.5px solid rgba(255,255,255,.08); box-shadow:inset 0 1px 0 rgba(255,255,255,.06); }
   #dlg .box { background:linear-gradient(180deg, rgba(255,255,255,.14), rgba(255,255,255,.04)), rgba(50,48,60,.45) !important; }
   .search input { background:rgba(255,255,255,.1); border:.5px solid rgba(255,255,255,.1); }
-  
-  
-  
+  /* Reorder podcast covers */
+  .tile.lift { z-index:3; box-shadow:0 18px 40px rgba(0,0,0,.6); transition:none !important; opacity:.95; }
+  .tile.moving { transition:transform .22s cubic-bezier(.2,.8,.2,1); }
+  #list.grid.reorder .tile:not(.lift) { opacity:.75; }
   /* ---- v34: iOS 26/27 style pop-up menus ---- */
   #sheet.menu { display:block; padding:0; background:rgba(0,0,0,.08); transition:opacity .18s; }
   #sheet.menu .mn { position:absolute; max-height:70dvh; overflow-y:auto; -webkit-overflow-scrolling:touch; border-radius:26px; padding:6px;
@@ -489,20 +501,25 @@ try { let n = localStorage.getItem('mmIcon'); if (n === 'lys') n = '5'; if (n) {
   #np .close { min-height:44px; min-width:88px; display:flex; align-items:center; justify-content:center; padding:0; }
   /* Liquid Glass action sheet */
   #sheet { background:rgba(0,0,0,.18); padding:0 10px calc(env(safe-area-inset-bottom) + 10px); }
-  
-  
-  
+  #sheet .grp { position:relative; border-radius:28px; overflow:hidden;
+    background:linear-gradient(180deg, rgba(255,255,255,.14), rgba(255,255,255,.05)) , rgba(40,40,46,.62);
+    -webkit-backdrop-filter:blur(40px) saturate(190%) brightness(1.08); backdrop-filter:blur(40px) saturate(190%) brightness(1.08);
+    border:.5px solid rgba(255,255,255,.22);
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.35), inset 0 -1px 0 rgba(255,255,255,.06), 0 18px 50px rgba(0,0,0,.45); }
+  #sheet .grp::before { content:""; position:absolute; inset:0; pointer-events:none; border-radius:inherit;
+    background:radial-gradient(120% 60% at 50% -10%, rgba(255,255,255,.18), transparent 60%); }
+  #sheet .grp + .grp { margin-top:10px; }
   #sheet .title { color:rgba(235,235,245,.7); border-bottom:.5px solid rgba(255,255,255,.14); position:relative; }
-  
-  
-  
+  #sheet .opt { position:relative; border-bottom:.5px solid rgba(255,255,255,.12); height:56px; font-size:19px; }
+  #sheet .opt:active { background:rgba(255,255,255,.12); }
+  #sheet .opt.bold { color:#fff; }
   #bottom { transition:opacity .2s, transform .2s; }
   body:has(#sheet.open:not(.menu)) #bottom, body:has(#dlg.open) #bottom { opacity:0; transform:translateY(20px); pointer-events:none; }
-  
-  
-  
-  
-  
+  #sheet .opt.img { display:flex; align-items:center; gap:12px; text-align:left; padding:0 16px; height:64px; font-size:17px; color:var(--text); }
+  #sheet .opt.img img, #sheet .opt.img .ph { width:44px; height:44px; border-radius:9px; object-fit:cover; flex:none; background:rgba(255,255,255,.1); }
+  #sheet .opt.img span { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  #sheet .opt.img small { display:block; color:var(--dim); font-size:13px; overflow:hidden; text-overflow:ellipsis; }
+  #sheet .grp.scroll { max-height:58dvh; overflow-y:auto; -webkit-overflow-scrolling:touch; }
   /* v35: Afspil / Bland buttons above song lists */
   .actbar { display:flex; gap:12px; padding:4px 16px 14px; }
   .actbar .act { flex:1; height:48px; border-radius:24px; display:flex; align-items:center; justify-content:center; gap:8px;
@@ -600,8 +617,8 @@ try { let n = localStorage.getItem('mmIcon'); if (n === 'lys') n = '5'; if (n) {
   /* v41: Video */
     background:rgba(255,255,255,.08); border:.5px solid rgba(255,255,255,.14); color:#fff; white-space:nowrap; }
   nav button { font-size:9.5px !important; }
-  
-  
+  .row .prog { height:4px; border-radius:2px; background:rgba(255,255,255,.14); margin-top:7px; max-width:160px; overflow:hidden; }
+  .row .prog i { display:block; width:100%; height:100%; background:var(--accent); border-radius:2px; transform-origin:0 50%; transform:scaleX(0); transition:transform 1s linear; }
   #mini { position:relative; overflow:hidden; }
   #mini .tw::after { content:""; display:block; height:2px; margin-top:4px; border-radius:1px; pointer-events:none; max-width:120px;
     background:linear-gradient(90deg, rgba(255,255,255,.7) var(--p, 0%), rgba(255,255,255,.15) var(--p, 0%)); }
@@ -646,28 +663,29 @@ try { let n = localStorage.getItem('mmIcon'); if (n === 'lys') n = '5'; if (n) {
   .podhead .psearch input { flex:1; min-width:0; height:100%; border:none; outline:none; background:none; color:#fff; font:inherit; font-size:16px; -webkit-appearance:none; }
   .podhead .psearch input::-webkit-search-cancel-button { -webkit-appearance:none; }
   #list.bars { margin:10px 18px 0; overflow:hidden; }
-  
-  
-  
-  
-  
-  
-  
-  
+  #list.bars .row.ep { margin:0 0 6px; padding:7px 2px 7px 18px; min-height:0; border-radius:24px; align-items:center;
+    background:rgba(255,255,255,.06); border:.5px solid rgba(255,255,255,.1); box-shadow:inset 0 1px 0 rgba(255,255,255,.06); }
+  #list.bars .row.ep .body { border:none; padding:0; align-items:center; }
+  #list.bars .row.ep > .dot, #list.bars .row.ep > .heardck { position:absolute; left:8px; top:12px; margin:0; }
+  #list.bars .row.ep > .dot { width:6px; height:6px; }
+  #list.bars .row.ep > .heardck { width:12px; height:12px; left:4px; top:12px; }
+  #list.bars .row.ep > .heardck svg { width:9px; height:9px; }
+  #list.bars .etop { font-size:10.5px; font-weight:600; letter-spacing:.04em; text-transform:uppercase; color:rgba(235,235,245,.45); margin-bottom:1px; }
+  #list.bars .name2 { font-size:14.5px; font-weight:600; line-height:1.22; -webkit-line-clamp:1; }
   #list.bars .artist { font-size:12px; margin-top:1px; }
-  
+  #list.bars .prog { margin-top:5px; height:3px; }
   #list.bars .artist:empty { display:none; }
-  
-  
-  
-  
-  
-  
-  
+  #list.bars .dlok { color:#30d158; font-weight:600; margin-right:6px; }
+  #list.bars .eplay { width:34px; height:34px; flex:none; border-radius:50%; margin-left:6px; color:var(--accent); border:2px solid var(--accent); }
+  #list.bars .eplay svg.pl { transform:translateX(1px); }
+  #list.bars .eplay svg.pa, #list.bars .row.playing:not(.paused) .eplay svg.pl { display:none; }
+  #list.bars .row.playing:not(.paused) .eplay svg.pa { display:block; }
+  #list.bars .row.playing .eplay { background:var(--accent); color:#fff; }
+  #list.bars .row.ep .ic:not(.eplay) { width:34px; }
   #list.bars .row .swipeAct { border-radius:24px; right:calc(100% + 2px); }
-  
-  
-  
+  #list.bars .row .swipeAct.del { left:calc(100% + 2px); right:auto; }
+  #list.bars .row.selrow > .check { margin:0 4px 0 0; align-self:center; }
+  #list.bars .row.ep.heard { background:rgba(255,255,255,.035); }
   /* v48: music in the same style: songs and playlists as small floating bars */
   #list.sbars { margin:6px 18px 0; overflow:hidden; }
   #list.sbars > .row { margin:0 0 6px; padding:6px 2px 6px 6px; min-height:0; gap:10px; border-radius:26px; contain-intrinsic-size:auto 58px;
@@ -855,6 +873,104 @@ try { let n = localStorage.getItem('mmIcon'); if (n === 'lys') n = '5'; if (n) {
   #main .topbar .round, #main .topbar .tb, #main .lseg, #main .actbar .act { background:rgba(255,255,255,.07) !important; }
   #main .hmix .pb { background:rgba(255,255,255,.22) !important; }
   .plr .handle { margin-right:4px; }
+  /* v81: podcast-udseende fra v57 (blev fjernet i v62 sammen med podcasts) */
+.art.photo { background-size:cover !important; background-position:center !important; background-color:var(--fill) !important; }
+.row .name2 { white-space:normal; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; font-size:16px; }
+.row.ep { min-height:72px; padding-top:10px; align-items:flex-start; gap:8px; }
+.row.ep .body { padding-bottom:10px; }
+.row.ep.heard .name2 { color:var(--dim); }
+.panel { padding:18px 16px; color:var(--text); font-size:15px; line-height:1.45; }
+.panel b { display:block; font-size:17px; margin-bottom:6px; }
+.panel ol { padding-left:20px; margin:8px 0 0; }
+.panel textarea { width:100%; height:90px; margin-top:10px; border-radius:10px; border:none; background:var(--fill); color:var(--text);
+    font:12px/1.3 ui-monospace, Menlo, monospace; padding:8px; }
+#sheet .grp { background:var(--sheet); -webkit-backdrop-filter:blur(30px); backdrop-filter:blur(30px);
+    border-radius:14px; overflow:hidden; transform:translateY(40px); transition:transform .4s cubic-bezier(.32,.72,0,1); max-height:60vh; overflow-y:auto; }
+#sheet.open .grp { transform:none; }
+#sheet .grp + .grp { margin-top:8px; }
+#sheet .opt { display:block; width:100%; height:57px; font-size:20px; color:var(--accent); border-bottom:.5px solid var(--sep); }
+#sheet .opt:last-child { border-bottom:none; }
+#sheet .opt.danger { color:var(--danger); }
+#sheet .opt.bold { font-weight:600; }
+.tile { position:relative; aspect-ratio:1; border-radius:10px; background-size:cover; background-position:center; cursor:pointer;
+    display:flex; align-items:flex-end; padding:8px; font-size:13px; font-weight:600; color:#fff; box-shadow:0 2px 10px rgba(0,0,0,.4); }
+.tile:active { transform:scale(.97); }
+.tile .nb { position:absolute; top:-7px; right:-7px; min-width:28px; height:28px; border-radius:14px; background:var(--badge);
+    color:#000; font-size:15px; font-weight:700; display:flex; align-items:center; justify-content:center; padding:0 7px;
+    border:3px solid var(--bg); }
+.qb { position:absolute; top:-4px; right:-4px; min-width:16px; height:16px; border-radius:8px; background:var(--badge); color:#000; font-size:10px; font-weight:700; line-height:16px; padding:0 4px; }
+.tile.add { background:rgba(118,118,128,.18); align-items:center; justify-content:center; color:var(--text); font-size:40px; font-weight:300; box-shadow:none; }
+nav .badge, .qb { background:var(--danger) !important; color:#fff !important; }
+.tile .nb { background:var(--danger); color:#fff; border:none; top:-6px; right:-6px; min-width:26px; height:26px; font-size:14px;
+    box-shadow:0 0 0 3px rgba(10,10,14,.9), 0 4px 10px rgba(0,0,0,.4); animation:pop .35s cubic-bezier(.2,.9,.3,1.4); }
+.tile, .row, nav button, .round, #mini { transition:transform .18s cubic-bezier(.2,.8,.2,1), background-color .18s; }
+.tile:active { transform:scale(.95); }
+/* Pull to refresh */
+  /* Swipe right to mark as played */
+  .row.ep { touch-action:pan-y; }
+.row.selrow .txt { opacity:.95; }
+body.selmode #bottom { opacity:0; transform:translateY(30px); pointer-events:none; }
+body.selmode #selbar { transform:none; visibility:visible; transition:transform .38s cubic-bezier(.32,.72,0,1), visibility 0s; }
+#selbar .acts { display:flex; gap:8px; margin-top:4px; }
+#selbar .acts button { flex:1; min-height:44px; border-radius:22px; background:rgba(255,255,255,.12); color:#fff; font-size:15px; font-weight:500; }
+#selbar .acts button:active { background:rgba(255,255,255,.22); }
+#selbar .acts button:disabled { opacity:.35; }
+.row.ep { content-visibility:visible; }
+/* keep the glass bars on their own layer */
+  .row .swipeAct.del { left:100%; right:auto; justify-content:flex-start; padding:0 0 0 20px; background:#ff3b30; }
+#sheet .grp, #dlg .box, #selbar { background:linear-gradient(180deg, rgba(255,255,255,.14), rgba(255,255,255,.04)), rgba(50,48,60,.45) !important; }
+/* Reorder podcast covers */
+  .tile.lift { z-index:3; box-shadow:0 18px 40px rgba(0,0,0,.6); transition:none !important; opacity:.95; }
+.tile.moving { transition:transform .22s cubic-bezier(.2,.8,.2,1); }
+#list.grid.reorder .tile:not(.lift) { opacity:.75; }
+.row.playing .name, .row.playing .name2 { color:var(--accent); }
+#sheet .grp { position:relative; border-radius:28px; overflow:hidden;
+    background:linear-gradient(180deg, rgba(255,255,255,.14), rgba(255,255,255,.05)) , rgba(40,40,46,.62);
+    -webkit-backdrop-filter:blur(40px) saturate(190%) brightness(1.08); backdrop-filter:blur(40px) saturate(190%) brightness(1.08);
+    border:.5px solid rgba(255,255,255,.22);
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.35), inset 0 -1px 0 rgba(255,255,255,.06), 0 18px 50px rgba(0,0,0,.45); }
+#sheet .grp::before { content:""; position:absolute; inset:0; pointer-events:none; border-radius:inherit;
+    background:radial-gradient(120% 60% at 50% -10%, rgba(255,255,255,.18), transparent 60%); }
+#sheet .grp + .grp { margin-top:10px; }
+#sheet .opt { position:relative; border-bottom:.5px solid rgba(255,255,255,.12); height:56px; font-size:19px; }
+#sheet .opt:active { background:rgba(255,255,255,.12); }
+#sheet .opt.bold { color:#fff; }
+#sheet .opt.img { display:flex; align-items:center; gap:12px; text-align:left; padding:0 16px; height:64px; font-size:17px; color:var(--text); }
+#sheet .opt.img img, #sheet .opt.img .ph { width:44px; height:44px; border-radius:9px; object-fit:cover; flex:none; background:rgba(255,255,255,.1); }
+#sheet .opt.img span { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+#sheet .opt.img small { display:block; color:var(--dim); font-size:13px; overflow:hidden; text-overflow:ellipsis; }
+#sheet .grp.scroll { max-height:58dvh; overflow-y:auto; -webkit-overflow-scrolling:touch; }
+/* v35: other menus as see-through as the anchored menus */
+  #sheet:not(.menu) .grp { background:linear-gradient(160deg, rgba(255,255,255,.16), rgba(255,255,255,.03) 40%, rgba(255,255,255,.06)), rgba(38,36,46,.3) !important;
+    -webkit-backdrop-filter:blur(26px) saturate(180%); backdrop-filter:blur(26px) saturate(180%); }
+#sheet.menu .mn, #sheet:not(.menu) .grp, #dlg .box, #selbar, #mini, nav, .actbar .act, .topbar .round, .topbar .tb {
+    background:linear-gradient(150deg, rgba(255,255,255,.11), rgba(255,255,255,.01) 35%, rgba(255,255,255,0) 65%, rgba(255,255,255,.05)), rgba(20,18,28,.05) !important;
+    -webkit-backdrop-filter:blur(2.5px) saturate(180%) brightness(1.04) !important; backdrop-filter:blur(2.5px) saturate(180%) brightness(1.04) !important;
+    border:.5px solid rgba(255,255,255,.3) !important;
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.45), inset 0 -1px 0 rgba(255,255,255,.12), inset 1px 0 0 rgba(255,255,255,.12), inset -1px 0 0 rgba(255,255,255,.12), 0 10px 34px rgba(0,0,0,.28) !important; }
+#sheet .grp::before, #dlg .box::before { opacity:.5; }
+#sheet.menu .mi, #sheet .opt, #dlg h3, #dlg p, #mini, nav button { text-shadow:0 1px 3px rgba(0,0,0,.7), 0 0 8px rgba(0,0,0,.35); }
+#sheet.menu .mn, #sheet:not(.menu) .grp, #dlg .box, #selbar { background:linear-gradient(150deg, rgba(255,255,255,.12), rgba(255,255,255,.02) 40%, rgba(255,255,255,.06)), rgba(24,22,32,.28) !important;
+    -webkit-backdrop-filter:blur(8px) saturate(170%) !important; backdrop-filter:blur(8px) saturate(170%) !important; }
+.heardck { width:16px; height:16px; flex:none; margin-top:3px; margin-left:-4px; border-radius:50%; display:flex; align-items:center; justify-content:center;
+    color:#30d158; background:rgba(48,209,88,.16); }
+/* v40: queues */
+  .row .swipeAct.del.q { background:#5e5ce6; }
+.row .swipeAct.del.unq { background:#636366; }
+
+#selbar { position:fixed; left:10px; right:10px; bottom:calc(env(safe-area-inset-bottom) + 8px); z-index:6; border-radius:28px; padding:10px 12px 12px;
+    background:linear-gradient(180deg, rgba(255,255,255,.14), rgba(255,255,255,.05)), rgba(40,40,46,.7);
+    -webkit-backdrop-filter:blur(40px) saturate(190%); backdrop-filter:blur(40px) saturate(190%);
+    border:.5px solid rgba(255,255,255,.22); box-shadow:inset 0 1px 0 rgba(255,255,255,.3), 0 12px 40px rgba(0,0,0,.45);
+    transform:translateY(140%); visibility:hidden; transition:transform .38s cubic-bezier(.32,.72,0,1), visibility 0s .38s; }
+#selbar .top { display:flex; align-items:center; justify-content:space-between; min-height:44px; }
+#selbar .top button { color:var(--accent); font-size:17px; min-height:44px; padding:0 6px; }
+#selbar .top .done { font-weight:600; }
+#selbar .top b { font-size:15px; color:rgba(235,235,245,.8); font-weight:600; }
+/* blur a tiny copy and scale it up: same look, far less work */
+  #bottom, nav, #mini, #selbar { will-change:transform; }
+#dlg .box, #selbar { background:linear-gradient(160deg, rgba(255,255,255,.16), rgba(255,255,255,.03) 40%, rgba(255,255,255,.06)), rgba(38,36,46,.3) !important; }
+
   /* v78: Dagens mix dobbelt så stor, med 20 covers */
   .hmix { min-height:312px !important; }
   .hmix .mbg { grid-template-rows:repeat(4, 1fr) !important; }
@@ -866,6 +982,8 @@ try { let n = localStorage.getItem('mmIcon'); if (n === 'lys') n = '5'; if (n) {
     <button id="back" class="tb hidden"><svg width="12" height="20" viewBox="0 0 12 20"><path d="M10 2 2 10l8 8" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg><span id="backLabel" hidden>Playlister</span></button>
     <h1 id="title">Bibliotek</h1>
     <div class="right">
+      <button id="queueBtn" class="round hidden" aria-label="Næste i køen" style="position:relative"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 6h12M4 12h12M4 18h8"/><path d="M17 15.5v5l4-2.5z" fill="currentColor"/></svg><span class="qb hidden" id="queueBadge"></span></button>
+      <button id="bellBtn" class="round hidden" aria-label="Notifikationer"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M12 22a2.5 2.5 0 0 0 2.4-2h-4.8a2.5 2.5 0 0 0 2.4 2zm7-6V11a7 7 0 0 0-5.5-6.8V3a1.5 1.5 0 0 0-3 0v1.2A7 7 0 0 0 5 11v5l-2 2v1h18v-1z"/></svg></button>
       <button id="plMenu" class="round hidden" aria-label="Mere"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg></button>
       <button id="sortBtn" class="round" aria-label="Sortér"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4v16M3.5 16.5 7 20l3.5-3.5M17 20V4M13.5 7.5 17 4l3.5 3.5"/></svg></button>
       <button id="setBtn" class="round" aria-label="Indstillinger"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
@@ -898,6 +1016,7 @@ try { let n = localStorage.getItem('mmIcon'); if (n === 'lys') n = '5'; if (n) {
     <button data-tab="all" class="active"><svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor"><path d="M9 18.5a3 3 0 1 1-2-2.83V5.5l12-2.5v12.5a3 3 0 1 1-2-2.83V6.6l-8 1.67z"/></svg>Bibliotek</button>
     <button data-tab="fav"><svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2.8l2.8 5.8 6.3.9-4.6 4.4 1.1 6.3L12 17.2l-5.6 3 1.1-6.3L2.9 9.5l6.3-.9z"/></svg>Favoritter</button>
     <button data-tab="pl"><svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor"><rect x="3" y="5" width="12" height="2.2" rx="1.1"/><rect x="3" y="10" width="12" height="2.2" rx="1.1"/><rect x="3" y="15" width="8" height="2.2" rx="1.1"/><path d="M17 8.5l5-1.3v8.3a2.6 2.6 0 1 1-1.8-2.5V9.6l-1.4.4v7.3a2.6 2.6 0 1 1-1.8-2.5z"/></svg>Playlister</button>
+    <button data-tab="pod"><svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2.5a8 8 0 0 0-5.3 14l1.4-1.5a6 6 0 1 1 7.8 0l1.4 1.5a8 8 0 0 0-5.3-14zm0 4a4 4 0 0 0-2.7 7l1.4-1.5a2 2 0 1 1 2.6 0l1.4 1.5a4 4 0 0 0-2.7-7zM10.8 15h2.4l-.4 7h-1.6z"/></svg>Podcasts<span class="badge hidden" id="podBadge"></span></button>
   </nav>
 </div>
 
@@ -920,11 +1039,15 @@ try { let n = localStorage.getItem('mmIcon'); if (n === 'lys') n = '5'; if (n) {
     <button id="next" aria-label="Næste"><svg width="40" height="40" viewBox="0 0 48 48" fill="currentColor" stroke="currentColor" stroke-width="3" stroke-linejoin="round"><path d="M7 13.5 23 24 7 34.5z"/><path d="M25 13.5 41 24 25 34.5z"/></svg></button>
     <button id="repeat" class="small" aria-label="Gentag"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11V9a3 3 0 0 1 3-3h13M17 3l3 3-3 3M20 13v2a3 3 0 0 1-3 3H4M7 21l-3-3 3-3"/></svg></button>
   </div>
-  <div class="npq song"><button id="npQueue" aria-label="Køen"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 6h12M4 12h12M4 18h8"/><path d="M17 15.5v5l4-2.5z" fill="currentColor"/></svg></button><button id="npSleep" class="txtb" aria-label="Sove-timer"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/></svg><span id="sleepLeft"></span></button></div>
+  <div class="npq"><button id="npRate" class="txtb" aria-label="Hastighed">1×</button><button id="npQueue" aria-label="Køen"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 6h12M4 12h12M4 18h8"/><path d="M17 15.5v5l4-2.5z" fill="currentColor"/></svg></button><button id="npSleep" class="txtb" aria-label="Sove-timer"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/></svg><span id="sleepLeft"></span></button></div>
 </div>
 <div id="qv" aria-label="Køen"><div class="qhead"><b>Næste i køen</b><button id="qvDone">Færdig</button></div><div class="qlist" id="qvList"></div></div>
 
 <div id="sheet"></div>
+<div id="selbar" aria-label="Valgte afsnit">
+  <div class="top"><button id="selAll">Vælg alle</button><b id="selCount">0 valgt</b><button id="selDone" class="done">Færdig</button></div>
+  <div class="acts"><button id="selHeard">Hørt</button><button id="selUnheard">Ikke hørt</button><button id="selDl">Hent ned</button></div>
+</div>
 <div id="dlg" role="dialog" aria-modal="true"></div>
 <audio id="audio" preload="auto"></audio>
 
@@ -1091,8 +1214,8 @@ const audio = $('audio');
 let songs = [], tab = 'all', openPl = null, openGrp = null;   // v61: openGrp = an open album or artist
 // v42: open where you left off (tab, playlist and scroll position)
 const lastPlace = (() => { try { return JSON.parse(localStorage.view || '{}'); } catch { return {}; } })();
-if (['home', 'all', 'fav', 'pl'].includes(lastPlace.tab)) { tab = lastPlace.tab; openPl = lastPlace.openPl || null; } else tab = 'home';   // v62: new phones start on Hjem
-let nowItem = null;
+if (['home', 'all', 'fav', 'pl', 'pod'].includes(lastPlace.tab)) { tab = lastPlace.tab; openPl = lastPlace.openPl || null; } else tab = 'home';   // v62: new phones start on Hjem
+let nowItem = null, openPod = (tab === 'pod' && lastPlace.openPod) || null;
 let queue = [], qpos = -1, shuffle = false, repeat = false, currentUrl = null, currentId = null;
 const byId = id => songs.find(s => s.id === id);
 const coverUrls = new Map();
@@ -1148,7 +1271,8 @@ function viewSongs() {
 var rowsToken = 0;
 function render() {
   rowsToken++; $('podx').textContent = ''; $('list').classList.remove('sbars', 'bars');
-  $('syncBtn').classList.toggle('hidden', tab !== 'all'); $('setBtn').classList.toggle('hidden', tab !== 'all' && tab !== 'home'); $('syncBtn').classList.add('hidden'); $('sortBtn').classList.toggle('hidden', !(tab === 'all' || tab === 'fav')); $('backLabel').textContent = 'Playlister'; $('title').classList.remove('long');
+  if (tab === 'pod') return renderPod();
+  $('bellBtn').classList.add('hidden'); $('syncBtn').classList.toggle('hidden', tab !== 'all'); $('setBtn').classList.toggle('hidden', tab !== 'all' && tab !== 'home'); $('syncBtn').classList.add('hidden'); $('sortBtn').classList.toggle('hidden', !(tab === 'all' || tab === 'fav')); $('backLabel').textContent = 'Playlister'; $('title').classList.remove('long');
   const pl = openPl && meta.playlists.find(p => p.id === openPl);
   const plList = tab === 'pl' && !pl;
   $('syncBtn').classList.toggle('hidden', !plList);   // v44: sync folders right from Playlister
@@ -1487,7 +1611,7 @@ $('sheet').onclick = e => { if (e.target.id === 'sheet') closeSheet(); };
 
 // v38: "Spil som næste" for a song: swipe right on it, or pick it in its ••• menu
 function playNextSong(s) {
-  if (currentId == null || !queue.length) { playFrom([s.id], s.id, true); return status(`Spiller "${s.name}"`, 1800); }
+  if (currentId == null || nowItem?.kind === 'ep' || !queue.length) { playFrom([s.id], s.id, true); return status(`Spiller "${s.name}"`, 1800); }
   const i = queue.indexOf(s.id); if (i === qpos) return status('Den spiller allerede', 1500);
   if (i >= 0) { queue.splice(i, 1); if (i < qpos) qpos--; }
   queue.splice(qpos + 1, 0, s.id); status(`"${s.name}" spiller som næste`, 1800);
@@ -1564,10 +1688,10 @@ $('back').onclick = () => { if (tab === 'all' && openGrp) openGrp = null; else o
 let tabFrame = 0, lastTabTap = 0;
 document.querySelectorAll('nav button').forEach(b => b.onclick = () => {
   const now = performance.now(); fastTabs = now - lastTabTap < 450; lastTabTap = now;
-  tab = b.dataset.tab; openPl = null; openGrp = null;
+  tab = b.dataset.tab; openPl = null; openGrp = null; openPod = null;
   document.querySelectorAll('nav button').forEach(x => x.classList.toggle('active', x === b)); movePill();
   cancelAnimationFrame(tabFrame);
-  tabFrame = requestAnimationFrame(() => { tabFrame = 0; $('search').value = ''; render(TOP); });
+  tabFrame = requestAnimationFrame(() => { tabFrame = 0; if (tab === 'pod') refreshPods(false); $('search').value = ''; render(TOP); });
 });
 var fastTabs = false;
 $('search').oninput = render;
@@ -1660,11 +1784,12 @@ async function playCurrent(noplay, startAt) {
   audio.src = currentUrl; currentId = id; audio.playbackRate = 1;
   if (startAt > 2) audio.addEventListener('loadedmetadata', () => { audio.currentTime = startAt; }, { once: true });
   if (!noplay) try { await audio.play(); } catch (e) { console.warn(e); }
-  const s = byId(id); nowItem = s ? { kind: 'song', ...s } : null; setControls();
+  const s = byId(id); nowItem = s ? { kind: 'song', ...s } : null; setPodControls(false);
   if (s) setMeta(s.name, s.artist || 'Min Musik', '', s.cover);
-  updateNP(); markPlaying(); syncPlay();
+  applyRate(); updateNP(); markPlaying(); syncPlay();
 }
 function next(auto) {
+  if (nowItem?.kind === 'ep') { if (!auto) seekTo(audio.currentTime + skipF()); return; }
   if (!queue.length) return;
   if (qpos < queue.length - 1) qpos++;
   else if (repeat || !auto) { if (shuffle) queue = shuffled(queue); qpos = 0; }
@@ -1672,6 +1797,7 @@ function next(auto) {
   playCurrent();
 }
 function prev() {
+  if (nowItem?.kind === 'ep') { seekTo(audio.currentTime - skipB()); return; }
   if (!queue.length) return;
   if (audio.currentTime > 3) { audio.currentTime = 0; return; }
   qpos = qpos > 0 ? qpos - 1 : queue.length - 1; playCurrent();
@@ -1690,6 +1816,7 @@ function updateNP() {
   setArt($('npArt'), s.name, 120, 'note', s.cover || 'dj.png'); $('npTitle').textContent = s.name;
   $('npArtist').textContent = s.artist || 'Min Musik';
   $('npBg').style.background = s.cover ? `url("${s.cover}")` : 'radial-gradient(circle at 50% 35%, #26262a, #0c0c0e 60%, #040405)';
+  $('npFav').classList.toggle('hidden', s.kind === 'ep');
   $('npBg').classList.toggle('img', !!s.cover);
   const fav = meta.favs.includes(s.id);
   $('npFav').innerHTML = fav ? I.starF(20) : I.star(20); $('npFav').classList.toggle('fav', fav);
@@ -1727,8 +1854,8 @@ $('shuffle').onclick = () => {
 $('repeat').onclick = () => { repeat = !repeat; $('repeat').classList.toggle('on', repeat); };
 
 audio.addEventListener('play', () => { if (metaNow) setMeta(...metaNow); });
-audio.onplay = audio.onpause = () => { syncPlay(); saveNow(true); if ('mediaSession' in navigator) try { navigator.mediaSession.playbackState = audio.paused ? 'paused' : 'playing'; } catch {} };
-audio.onended = () => { if (sleepAtEnd) { sleepAtEnd = false; updSleep(); return; } next(true); };
+audio.onplay = audio.onpause = () => { syncPlay(); savePos(true); saveNow(true); if ('mediaSession' in navigator) try { navigator.mediaSession.playbackState = audio.paused ? 'paused' : 'playing'; } catch {} };
+audio.onended = () => { if (sleepAtEnd) { sleepAtEnd = false; updSleep(); if (nowItem?.kind === 'ep') { markPlayed(nowItem.guid, true); render(); } return; } nowItem?.kind === 'ep' ? episodeEnded() : next(true); };
 let seeking = false;
 function paintSeek() { const m = +$('seek').max || 1; $('seek').style.setProperty('--p', ($('seek').value / m * 100) + '%'); }
 // v48: robust jumping in the track – from the bar in the app and from the lock screen
@@ -1749,6 +1876,7 @@ function noteSeek(src, from, to, how) {
 let seekGen = 0;
 function seekTo(t, src = 'app') {
   t = Math.max(0, dur() ? Math.min(+t, dur() - 0.3) : +t); if (!isFinite(t)) return;
+  pendingStart = 0;   // the listener chose a place: never jump back to an old saved place
   const from = audio.currentTime, gen = ++seekGen, isFile = audio.src.startsWith('blob:');
   try { audio.currentTime = t; } catch {}
   lastSec = -1; posState();
@@ -1772,15 +1900,15 @@ function seekTo(t, src = 'app') {
 }
 audio.onloadedmetadata = setMax;
 audio.addEventListener('durationchange', setMax);
-audio.addEventListener('seeked', () => { posState(); saveNow(true); });
+audio.addEventListener('seeked', () => { posState(); if (nowItem?.kind === 'ep') savePos(true); saveNow(true); });
 audio.addEventListener('ratechange', posState);
 // v48: if the player gets stuck, write down why (only on this phone) so it can be found in the error report
-// v57: the report says WHICH song
+// v57: the report now says WHICH episode/song and which server; sound over the internet is tried once more by itself
 let errRetry = '', lastGoodT = 0;
 audio.addEventListener('timeupdate', () => { if (audio.currentTime > 0) lastGoodT = audio.currentTime; });
 audio.addEventListener('error', () => { if (!audio.src) return; const c = audio.error ? audio.error.code : '?', net = !audio.src.startsWith('blob:');
   let host = ''; try { host = net ? new URL(audio.src).hostname : ''; } catch {}
-  const what = nowItem?.name || byId(currentId)?.name || 'sang';
+  const what = nowItem?.kind === 'ep' ? (nowItem.artist || 'podcast') + ' – ' + (nowItem.name || '') : (nowItem?.name || byId(currentId)?.name || 'sang');
   const src = audio.src.split('#')[0], again = net && errRetry !== src;
   logErr(`Afspilning stoppede: fejl ${c} (${{ 1: 'afbrudt', 2: 'netværk', 3: 'filen kunne ikke læses', 4: 'formatet/adressen virker ikke' }[c] || 'ukendt'}, ${net ? 'over internettet fra ' + host : 'hentet fil'}) · ${String(what).slice(0, 80)}${again ? ' · prøver igen' : ''}`, true);
   if (again) { errRetry = src; const t = lastGoodT; setTimeout(() => { audio.src = src; audio.addEventListener('loadedmetadata', () => { if (t > 1) audio.currentTime = t; }, { once: true }); audio.play().catch(() => {}); }, 1500); } });
@@ -1798,6 +1926,7 @@ function updNP() {
   $('cur').textContent = fmt(audio.currentTime); $('dur').textContent = '-' + fmt((audio.duration || 0) - audio.currentTime); paintSeek();
 }
 audio.ontimeupdate = () => {
+  if (nowItem?.kind === 'ep') savePos();
   saveNow(); showProgress();
   if ($('np').classList.contains('open')) updNP();
 };
@@ -1810,7 +1939,7 @@ $('seek').addEventListener('change', commitSeek);
 if ('mediaSession' in navigator) {
   navigator.mediaSession.setActionHandler('play', () => audio.play());
   navigator.mediaSession.setActionHandler('pause', () => audio.pause());
-  // next/previous are set by setControls() when a song starts
+  // next/previous are NOT set here – setPodControls decides per item (song = skip song, podcast = jump 10/15 sec)
   try { navigator.mediaSession.setActionHandler('seekto', d => { if (d && d.seekTime != null) seekTo(d.seekTime, 'låseskærm'); }); } catch {}   // v48: the bar on the lock screen
 }
 // v51: iPhone ignores lock-screen buttons that were set up before the sound actually started ("Now Playing").
@@ -1820,9 +1949,9 @@ function regMedia() {
   const set = (k, f) => { try { navigator.mediaSession.setActionHandler(k, f); } catch {} };
   set('play', () => audio.play().catch(() => {})); set('pause', () => audio.pause());
   set('seekto', d => { if (d && d.seekTime != null) seekTo(d.seekTime, 'låseskærm'); });
-  setControls();
+  setPodControls(nowItem?.kind === 'ep');
   posState();
-  lockLog = 'forrige/næste sang · ' + new Date().toLocaleTimeString('da-DK');
+  lockLog = (nowItem?.kind === 'ep' ? 'podcast: pilene spoler ' + skipB() + '/' + skipF() + ' sek' : 'sang: forrige/næste') + ' · ' + new Date().toLocaleTimeString('da-DK');
 }
 var lockLog = 'ikke sat endnu';
 
@@ -1839,31 +1968,58 @@ let regT = 0;
 audio.addEventListener('durationchange', () => { if (!audio.paused) regMedia(); });
 audio.addEventListener('playing', () => { clearTimeout(regT); regT = setTimeout(() => { if (!audio.paused) regMedia(); }, 2500); });
 
-// v42: progress under the mini player
+// ---------- Podcasts ----------
+// v77: podcasts, covers, sound and search are fetched by the app's own address (Cloudflare Worker, cloudflare/worker.js),
+// so the app itself still only talks to its own site (strict CSP) and the podcast list stays on the phone only.
+const PX = (kind, u) => 'p/' + kind + '?u=' + encodeURIComponent(u);
+const PX_OK = !/github\.io$/i.test(location.hostname);   // the old github.io address has no /p/ – podcasts only work on musik.drikad.workers.dev
+const POD_KEY = 'minmusik-pods';
+function loadPods() { try { return JSON.parse(localStorage.getItem(POD_KEY)) || {}; } catch { return {}; } }
+// v42: progress bar on the playing episode's row and under the mini player
 let lastProg = 0;
 function showProgress() {
   const now = Date.now(); if (now - lastProg < 1000) return; lastProg = now;
   const p = audio.duration ? audio.currentTime / audio.duration : 0;
   $('mini').style.setProperty('--p', (p * 100).toFixed(2) + '%');
   $('miniTime').textContent = audio.duration ? `${fmt(audio.currentTime)} / ${fmt(audio.duration)}` : '';
+  if (nowItem?.kind !== 'ep') return;
+  const r = document.querySelector(`#main .row.ep[data-guid="${CSS.escape(nowItem.guid)}"]`); if (!r) return;
+  let pb = r.querySelector('.prog'); if (!pb) { pb = div('prog'); pb.append(document.createElement('i')); r.querySelector('.txt')?.append(pb); }
+  pb.firstChild.style.transform = `scaleX(${p.toFixed(4)})`;
+  const ar = r.querySelector('.artist'); if (ar && audio.duration) { const left = Math.max(0, audio.duration - audio.currentTime); ar.textContent = ar.textContent.replace(/[^·]*$/, ' ' + fmtDur(left) + ' tilbage'); }
 }
 // v42: remember what is playing and where, so a phone call or iOS closing the app doesn't lose it
 let lastNowSave = 0;
 function saveNow(force) {
   if (!nowItem || (!force && Date.now() - lastNowSave < 4000)) return; lastNowSave = Date.now();
+  if (nowItem.kind === 'ep' && !startApplied()) return;
   const t = Math.floor(audio.currentTime || 0);
-  const v = { kind: 'song', t, queue: queue.slice(0, 3000), qpos };
+  let v;
+  if (nowItem.kind === 'ep') { const sh = pods.shows.find(x => x.title === nowItem.artist); const e = sh && (sh.eps || []).find(x => x.guid === nowItem.guid);
+    v = { kind: 'ep', t, show: sh ? { url: sh.url, title: sh.title, image: sh.image } : { title: nowItem.artist, image: nowItem.cover }, ep: e || { guid: nowItem.guid, title: nowItem.name } };
+  } else v = { kind: 'song', t, queue: queue.slice(0, 3000), qpos };
   try { localStorage.nowPlaying = JSON.stringify(v); } catch {}
 }
 async function restoreNow() {
   if (nowItem) return; let v; try { v = JSON.parse(localStorage.nowPlaying || 'null'); } catch {} if (!v) return;
   if (v.kind === 'song') { queue = (v.queue || []).filter(id => byId(id)); qpos = queue.indexOf((v.queue || [])[v.qpos]); if (qpos < 0) return; await playCurrent(true, v.t); }
+  else if (v.ep && v.ep.url) { if (v.t) pods.pos[v.ep.guid] = v.t; await playEpisode(showByUrl(v.show.url) || v.show, v.ep, true); }
   if ('mediaSession' in navigator) try { navigator.mediaSession.playbackState = 'paused'; } catch {}
 }
-addEventListener('pagehide', () => saveNow(true));
-document.addEventListener('visibilitychange', () => { if (document.hidden) { saveNow(true); if (!audio.paused) regMedia(); } });
-// v58: podcasts removed – clear what they left behind on the phone (episode files, lists, notification sign-up)
-['yt', 'ytSeen', 'ytHidden', 'ytChOff', 'minmusik-pods', 'mmOwner', 'feeds'].forEach(k => localStorage.removeItem(k));
+addEventListener('pagehide', () => { savePos(true); saveNow(true); });
+document.addEventListener('visibilitychange', () => { if (document.hidden) { savePos(true); saveNow(true); if (!audio.paused) regMedia(); } });
+let pods = Object.assign({ shows: [], removed: [], pos: {}, played: [], upnext: [], hidden: [] }, loadPods());
+// v46: only the owner's phone gets the podcasts and YouTube channels that GitHub fetches.
+// A phone that already uses them counts as the owner; a new phone (fx your son's) starts empty.
+// Restoring your backup on a new phone makes it yours too.
+['yt', 'ytSeen', 'ytHidden', 'ytChOff'].forEach(k => localStorage.removeItem(k));   // v47: YouTube removed
+function savePods() { try { localStorage.setItem(POD_KEY, JSON.stringify(pods)); } catch (e) { console.warn(e); } }
+let feedIndex = [];          // feeds copied by GitHub: [{url, file, title, image}]
+const downloaded = new Set(); // guids saved on the phone
+const dlProgress = {};        // guid -> percent while downloading
+let lastRefresh = 0;
+const showByUrl = u => pods.shows.find(s => s.url === u);
+// Apple's podcast covers can be 3000×3000 px; ask for a phone-sized one instead
 // v42: picture for the lock screen and the car: several sizes, so Bluetooth car screens can pick one they understand
 let metaNow = null;
 function setMeta(title, artist, album, img) {
@@ -1876,15 +2032,172 @@ function setMeta(title, artist, album, img) {
   } else art.push({ src: new URL(iconNo() ? 'icons/ikon-' + iconNo() + '.png' : 'icon-512.png', location.href).href, sizes: '512x512', type: 'image/png' });
   try { navigator.mediaSession.metadata = new MediaMetadata({ title, artist, album: album || 'Min Musik', artwork: art }); } catch {}
 }
+const sizedImg = (u, n) => (u || '').replace(/\/(\d{3,4})x\1(bb|cc)?\.(jpg|jpeg|png|webp)(\?.*)?$/i, `/${n}x${n}bb.jpg`);
+const pimg = (u, n = 600) => !u ? '' : /^(blob:|data:|p\/)/.test(u) || !/^https?:/i.test(u) ? u : PX('img', sizedImg(u, n));   // v77: covers via the app's own address
+const smallImg = u => pimg(u, 400);
 
-// Lock-screen buttons: previous/next song (set again every time a song starts – iPhone forgets them otherwise)
-function setControls() {
-  if (!('mediaSession' in navigator)) return;
-  const set = (k, f) => { try { navigator.mediaSession.setActionHandler(k, f); } catch {} };
-  set('seekbackward', null); set('seekforward', null);
-  set('previoustrack', prev); set('nexttrack', () => next(false));
+const IP = {
+  down: s => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9.5"/><path d="M12 7.5v8M8.5 12.5 12 16l3.5-3.5"/></svg>`,
+  done: s => `<svg width="${s}" height="${s}" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" fill="currentColor"/><path d="m7.5 12.3 3 3 6-6.3" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
+  back: (s, n) => IP.back15(s).replace('>15</text>', `>${n}</text>`),
+  fwd: (s, n) => IP.fwd30(s).replace('>30</text>', `>${n}</text>`),
+  back15: s => `<svg width="${s}" height="${s}" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M10 24a14 14 0 1 0 4.1-9.9"/><path d="M13 6.5v8h8" stroke-linejoin="round"/><text x="24.5" y="29.5" font-size="13" font-weight="700" text-anchor="middle" fill="currentColor" stroke="none" font-family="-apple-system,sans-serif">15</text></svg>`,
+  fwd30: s => `<svg width="${s}" height="${s}" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M38 24a14 14 0 1 1-4.1-9.9"/><path d="M35 6.5v8h-8" stroke-linejoin="round"/><text x="23.5" y="29.5" font-size="13" font-weight="700" text-anchor="middle" fill="currentColor" stroke="none" font-family="-apple-system,sans-serif">30</text></svg>`,
+};
+// v48: how far the podcast buttons jump (default 15 sec forward, 10 sec back; can be changed under the gear)
+const skipF = () => +meta.skipF || 15, skipB = () => +meta.skipB || 10;
+const origPrev = $('prev').innerHTML, origNext = $('next').innerHTML;
+function setPodControls(on) {
+  $('prev').innerHTML = on ? IP.back(44, skipB()) : origPrev;
+  $('next').innerHTML = on ? IP.fwd(44, skipF()) : origNext;
+  $('miniNext').innerHTML = on ? IP.fwd(30, skipF()) : I.next(28);
+  $('miniPrev').innerHTML = on ? IP.back(30, skipB()) : I.prevS(28);
+  $('shuffle').style.visibility = $('repeat').style.visibility = on ? 'hidden' : '';
+  if ('mediaSession' in navigator) {   // v56: each button on its own, so one refusal can't stop the rest
+    const set = (k, f) => { try { navigator.mediaSession.setActionHandler(k, f); } catch {} };
+    // v57: D's iPhone showed the jump buttons greyed out for podcasts (iOS ignores seekforward/seekbackward here).
+    // So for podcasts the arrows themselves jump back/forward in time instead of changing episode.
+    set('seekbackward', null); set('seekforward', null);
+    set('previoustrack', on ? () => seekTo(audio.currentTime - skipB(), 'låseskærm ⏪') : prev);
+    set('nexttrack', on ? () => seekTo(audio.currentTime + skipF(), 'låseskærm ⏩') : () => next(false));
+  }
 }
 
+// --- Reading feeds ---
+function parseFeed(xml) {
+  // v43: a single bad character in a new episode's text used to break the whole feed (so new episodes never showed).
+  // If the strict reading fails, clean the text and try again.
+  let doc = new DOMParser().parseFromString(xml, 'text/xml');
+  if (doc.querySelector('parsererror') || !doc.querySelector('channel')) {
+    const clean = xml.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\uFFFE\uFFFF]/g, '')
+      .replace(/&(?!(?:[a-zA-Z][a-zA-Z0-9]*|#\d+|#x[0-9a-fA-F]+);)/g, '&amp;')
+      .replace(/&(?!(?:amp|lt|gt|quot|apos|#\d+|#x[0-9a-fA-F]+);)([a-zA-Z][a-zA-Z0-9]*);/g, '&amp;$1;');
+    doc = new DOMParser().parseFromString(clean, 'text/xml');
+    if (!doc.querySelector('channel')) doc = new DOMParser().parseFromString(clean, 'text/html');
+  }
+  const ch = doc.querySelector('channel'); if (!ch) throw new Error('Ikke et podcast-feed');
+  const kid = (el, name) => [...el.children].find(c => c.nodeName.toLowerCase() === name.toLowerCase());
+  const txt = (el, name) => (kid(el, name)?.textContent || '').trim();
+  const img = el => kid(el, 'itunes:image')?.getAttribute('href') || kid(kid(el, 'image') || el, 'url')?.textContent || '';
+  const eps = [...ch.getElementsByTagName('item')].map(it => {
+    const enc = kid(it, 'enclosure'); if (!enc) return null;
+    const url = enc.getAttribute('url');
+    return { guid: txt(it, 'guid') || url, title: txt(it, 'title'), date: Date.parse(txt(it, 'pubDate')) || 0,
+      url, type: enc.getAttribute('type') || 'audio/mpeg', dur: parseDur(txt(it, 'itunes:duration')) };
+  }).filter(Boolean).sort((a, b) => b.date - a.date).slice(0, 100);   // v43: newest first, whatever order the feed uses
+  return { title: txt(ch, 'title'), image: img(ch), eps };
+}
+function parseDur(d) { if (!d) return 0; const p = d.split(':').map(Number); return p.reduce((a, b) => a * 60 + b, 0) || 0; }
+function fmtDur(s) { if (!s) return ''; const h = Math.floor(s / 3600), m = Math.round((s % 3600) / 60); return h ? `${h} t ${m} min` : `${m} min`; }
+function fmtDate(t) { if (!t) return ''; const d = new Date(t), now = new Date();
+  return d.toLocaleDateString('da-DK', d.getFullYear() === now.getFullYear() ? { day: 'numeric', month: 'short' } : { day: 'numeric', month: 'short', year: 'numeric' }); }
+
+async function fetchFeedText(url, fresh, show) {
+  // v77: the app's own address fetches the feed (podcast sites don't allow web apps to read them directly)
+  if (!PX_OK) { if (show) show.diag = 'åbn appen fra musik.drikad.workers.dev'; throw new Error('Podcasts virker kun fra musik.drikad.workers.dev'); }
+  try {
+    const r = await fetch(PX('feed', url) + (fresh ? '&f=1' : ''), { cache: 'no-store', signal: AbortSignal.timeout(fresh ? 20000 : 30000) });
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    const t = await r.text(); if (!/<item[\s>]/.test(t)) throw new Error('ingen afsnit i svaret');
+    if (show) show.diag = 'ok'; return t;
+  } catch (e) { const m = e.name === 'TimeoutError' ? 'tog for lang tid' : (e.message || String(e)); if (show) show.diag = m; throw new Error(m); }
+}
+async function refreshShow(show, fresh) {
+  const f = parseFeed(await fetchFeedText(show.url, fresh, show)); delete show.err;
+  show.title = f.title || show.title; show.image = f.image || show.image; show.eps = f.eps; show.ok = Date.now();
+  if (!show.since) show.since = Date.now() - 14 * 864e5; // episodes from the last 14 days count as new the first time
+}
+// New = released after we started following (or the last 14 days) and not played to the end yet
+const isHidden = e => pods.hidden.includes(e.guid);
+const isNew = (show, e) => !!show.since && e.date > show.since && !pods.played.includes(e.guid) && !isHidden(e);
+function newCount(show) { return (show.eps || []).filter(e => isNew(show, e)).length; }
+function updateBadges() {
+  const n = pods.shows.reduce((a, s) => a + newCount(s), 0);
+  $('podBadge').textContent = n; $('podBadge').classList.toggle('hidden', !n);
+  try { if (navigator.setAppBadge) n ? navigator.setAppBadge(n) : navigator.clearAppBadge(); } catch {}
+  try { caches.open('minmusik-badge').then(c => c.put('count', new Response(String(n)))); } catch {} // v38: the service worker adds new episodes to this number
+}
+async function refreshPods(force) {
+  if (!force && Date.now() - lastRefresh < 5 * 60e3) return;
+  lastRefresh = Date.now();
+  await Promise.all(pods.shows.map(s => refreshShow(s, force).catch(e => { s.err = String(e.message || e); })));
+  savePods(); updateBadges(); if (tab === 'pod') render();
+  autoDownload();
+}
+async function initPods() {
+  const keys = await req(tx('readonly', 'episodes').getAllKeys()); keys.forEach(k => downloaded.add(k));
+  updateBadges(); refreshPods(true);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) refreshPods(false); });
+}
+
+// --- Screens ---
+function renderPod() {
+  if (openPod === '__queue') return renderQueue();
+  const show = openPod && showByUrl(openPod);
+  $('queueBtn').classList.toggle('hidden', !!show); updateQueueBadge();
+  $('title').textContent = show ? '' : 'Podcasts';   // v48: inside a podcast the name sits under the big cover
+  $('title').classList.toggle('long', !!show && show.title.length > 22);
+  $('back').classList.toggle('hidden', !show); $('backLabel').textContent = 'Podcasts';
+  $('plMenu').classList.toggle('hidden', !show || true);   // v48: the ••• lives in the podcast header now
+  $('addBtn').classList.toggle('hidden', !!show);
+  $('bellBtn').classList.add('hidden'); $('syncBtn').classList.add('hidden'); $('setBtn').classList.add('hidden'); $('sortBtn').classList.add('hidden');
+  $('searchWrap').classList.toggle('hidden', !!show || !pods.shows.length); $('search').placeholder = show ? 'Søg' : 'Søg i afsnit';
+  document.querySelectorAll('nav button').forEach(b => b.classList.toggle('active', b.dataset.tab === 'pod'));
+  const list = $('list'); list.innerHTML = '';
+
+  list.classList.toggle('grid', !show); list.classList.remove('bars', 'sbars');
+  if (!show) {
+    const nowGuid = nowItem?.kind === 'ep' && nowItem.guid, px = $('podx');
+    let grp; const head = t => { const h = div('sechd'); h.textContent = t; px.append(h); grp = div('group'); px.append(grp); };
+    const q = $('search').value.trim().toLowerCase();
+    if (q) {   // v44: search episode titles in all your podcasts
+      const hits = pods.shows.flatMap(sh => (sh.eps || []).filter(e => !isHidden(e) && e.title.toLowerCase().includes(q)).map(e => [sh, e]))
+        .sort((a, b) => b[1].date - a[1].date).slice(0, 60);
+      head(hits.length ? `${hits.length} afsnit` : 'Ingen afsnit fundet');
+      hits.forEach(([sh, e]) => grp.append(epRow(sh, e, nowGuid, true)));
+      return setEmpty('');
+    }
+    // v44: "Fortsæt" – episodes you are part-way through, newest listened first
+    const going = pods.shows.flatMap(sh => (sh.eps || []).filter(e => (pods.pos[e.guid] || 0) > 30 && !pods.played.includes(e.guid) && !isHidden(e)).map(e => [sh, e]))
+      .sort((a, b) => ((pods.lastAt || {})[b[1].guid] || 0) - ((pods.lastAt || {})[a[1].guid] || 0)).slice(0, 3);
+    if (going.length) { head('Fortsæt'); going.forEach(([sh, e]) => grp.append(epRow(sh, e, nowGuid, true))); const h = div('sechd'); h.textContent = 'Dine podcasts'; px.append(h); }
+    pods.shows.forEach(s => {
+      const tile = div('tile'); tile.dataset.url = s.url;
+      if (s.image) tile.style.backgroundImage = `url("${smallImg(s.image).replace(/"/g, '%22')}")`;
+      else { tile.style.background = grad(s.title || s.url); tile.textContent = s.title || ''; }
+      const n = newCount(s); if (n) { const nb = div('nb'); nb.textContent = n > 99 ? '99+' : n; nb.setAttribute('aria-label', n + ' nye afsnit'); tile.append(nb); }
+      tile.onclick = () => { if (Date.now() < tileClickBlock) return; openPod = s.url; render(TOP); };
+      addReorder(tile);
+      list.append(tile);
+    });
+    // v55: no big + tile – the + button in the top corner adds podcasts (D)
+    return setEmpty(pods.shows.length ? '' : ['note', 'Ingen podcasts', 'Søg efter en podcast eller indsæt dens RSS-adresse.', 'Tilføj podcast', addPodcast]);
+  }
+
+  const n = newCount(show), nowGuid = nowItem?.kind === 'ep' && nowItem.guid;
+  list.classList.add('bars'); podHeader(show, n);
+  // v48: played episodes are kept in a folded "Afspillet" section at the bottom
+  const eps = (show.eps || []).filter(e => !isHidden(e)), isPlayed = e => pods.played.includes(e.guid) && e.guid !== nowGuid;
+  eps.filter(e => !isPlayed(e)).forEach(e => list.append(epRow(show, e, nowGuid)));
+  const done = eps.filter(isPlayed);
+  if (done.length) {
+    const open = playedOpen.has(show.url), box = div('playedBox');
+    const t = document.createElement('button'); t.className = 'playedTgl' + (open ? ' open' : ''); t.setAttribute('aria-expanded', open);
+    t.innerHTML = `<span>Afspillet (${done.length})</span><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>`;
+    const fill = () => { const f = document.createDocumentFragment(); done.forEach(e => f.append(epRow(show, e, nowGuid))); box.append(f); };
+    if (open) fill();
+    t.onclick = () => {
+      const o = !playedOpen.has(show.url); o ? playedOpen.add(show.url) : playedOpen.delete(show.url);
+      t.classList.toggle('open', o); t.setAttribute('aria-expanded', o);
+      if (o) { fill(); box.animate([{ opacity: 0, transform: 'translate3d(0,-8px,0)' }, { opacity: 1, transform: 'none' }], { duration: 260, easing: 'cubic-bezier(.32,.72,0,1)' }); }
+      else box.textContent = '';
+    };
+    list.append(t, box);
+  }
+  setEmpty(show.eps ? (show.eps.length ? '' : ['note', 'Ingen afsnit', '']) : ['note', show.err ? 'Kunne ikke hente podcasten' : 'Henter…',
+    show.err ? 'Feedet tillader ikke, at appen henter det direkte. Tilføj adressen til podcasts.txt på GitHub, så henter GitHub det for dig.' : '']);
+}
+var playedOpen = new Set();
 // v48: playlist page header in the same style as a podcast: big cover, name, number of songs, round buttons, search
 function plHeader(pl) {
   const px = $('podx'), h = div('podhead');
@@ -1917,9 +2230,253 @@ function plHeader(pl) {
   }
   px.append(h);
 }
+// v48: podcast page header – big cover, name, short facts, round buttons, search and count
+function podHeader(show, n) {
+  const px = $('podx'), h = div('podhead');
+  const cov = div('pcover'); photo(cov, show); cov.style.backgroundSize = 'cover'; cov.style.backgroundPosition = 'center';
+  if (show.image) cov.style.backgroundImage = `url("${pimg(show.image).replace(/"/g, '%22')}")`;
+  const t = document.createElement('h2'); t.textContent = show.title;
+  const eps = (show.eps || []).filter(e => !isHidden(e)), dl = eps.filter(e => downloaded.has(e.guid)).length;
+  const sub = div('psub'); sub.textContent = [eps.length + ' afsnit', n ? n + ' nye' : '', dl ? dl + ' hentet' : ''].filter(Boolean).join(' · ');
+  const acts = div('pacts');
+  const newest = eps.slice().sort((a, b) => b.date - a.date)[0];
+  const ICO = {
+    play: '<svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.5v13l11-6.5z"/></svg>',
+    ref: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a8 8 0 1 1-2.34-5.66"/><path d="M20 4v4.5h-4.5"/></svg>',
+    dl: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7 10.5l5 5 5-5M5 20h14"/></svg>',
+    more: '<svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg>' };
+  const pb = (html, label, fn, cls) => { const b = btn(html, 'pbtn' + (cls ? ' ' + cls : ''), fn, label); return b; };
+  if (newest) acts.append(pb(ICO.play, 'Afspil nyeste', () => playEpisode(show, newest), 'main'));
+  acts.append(pb(ICO.ref, 'Opdater', async () => { status('Opdaterer…'); try { await refreshShow(show, true); delete show.err; } catch (e) { show.err = String(e.message || e); } savePods(); updateBadges(); status(''); render(); autoDownload(); }));
+  if (newest && !downloaded.has(newest.guid)) acts.append(pb(ICO.dl, 'Hent nyeste', () => download(show, newest)));
+  acts.append(pb(ICO.more, 'Flere muligheder', () => showMenu(show, true)));
+  const sw = div('psearch'); sw.innerHTML = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>';
+  const inp = document.createElement('input'); inp.type = 'search'; inp.placeholder = 'Søg i afsnit'; inp.autocomplete = 'off'; inp.enterKeyHint = 'search';
+  inp.oninput = () => { const q = inp.value.trim().toLowerCase(); document.querySelectorAll('#list.bars .row.ep').forEach(r => { r.style.display = !q || (r.querySelector('.name2')?.textContent || '').toLowerCase().includes(q) ? '' : 'none'; }); };
+  sw.append(inp);
 
+  h.append(cov, t, sub, acts, sw); px.append(h);
+}   // podcasts whose "Afspillet" section is unfolded (until the app is closed)
+// v44: one episode row (used in a podcast, in "Fortsæt" and in search results; extra = also show the podcast name)
+function epRow(show, e, nowGuid, extra) {
+  const r = row(); r.classList.add('ep'); r.dataset.id = 'ep:' + e.guid; r.dataset.guid = e.guid;
+  if (e.guid === nowGuid) r.classList.add('playing');
+  const heard = pods.played.includes(e.guid); if (heard) r.classList.add('heard');
+  if (selMode && !extra) { r.classList.add('selrow'); const c = div('check' + (sel.has(e.guid) ? ' on' : '')); r.prepend(c); }
+  else if (heard) { const d = div('heardck'); d.innerHTML = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>'; d.setAttribute('aria-label', 'Hørt'); r.prepend(d); }
+  else { const d = div('dot'); if (!isNew(show, e)) d.style.visibility = 'hidden'; r.prepend(d); }
+  const left = pods.pos[e.guid] && e.dur ? Math.max(0, e.dur - pods.pos[e.guid]) : 0;
+  const info = [extra && show.title, !extra && fmtDate(e.date), heard ? 'Hørt' : left ? `${fmtDur(left)} tilbage` : fmtDur(e.dur)].filter(Boolean).join(' · ');
+  const txt = div('txt'); const nm = div('name2'); nm.textContent = e.title; const ar = div('artist'); ar.textContent = info;
+  if (!extra) {   // v48: floating bar: small date line on top, title, then status
+    r.classList.add('bar'); const top = div('etop'); top.textContent = [fmtDate(e.date), e.dur ? fmtDur(e.dur) : ''].filter(Boolean).join(' · ');
+    ar.textContent = heard ? 'Hørt' : left ? `${fmtDur(left)} tilbage` : (isNew(show, e) ? 'Ny' : '');
+    if (downloaded.has(e.guid)) { const ok = document.createElement('span'); ok.className = 'dlok'; ok.textContent = '✓ Hentet'; ar.prepend(ok); }
+    txt.append(top, nm, ar);
+  } else txt.append(nm, ar);
+  // v42: a thin bar shows how far you have listened
+  const done = e.guid === nowGuid && audio.duration ? audio.currentTime / audio.duration : (pods.pos[e.guid] && e.dur ? pods.pos[e.guid] / e.dur : 0);
+  if (!heard && done > 0.005) { const pb = div('prog'); const fill = document.createElement('i'); fill.style.transform = `scaleX(${Math.min(1, done).toFixed(4)})`; pb.append(fill); txt.append(pb); }
+  if (e.guid === nowGuid) { const eq = div('eq'); eq.innerHTML = '<i></i><i></i><i></i>'; r.body.append(eq); if (audio.paused) r.classList.add('paused'); }
+  r.body.append(txt);
+  let b;
+  if (!extra) {   // v48: bars: round play button (+ download % while downloading) and •••
+    // both icons are in the button; CSS shows pause only while this episode is playing (no rebuild needed)
+    b = btn('<svg class="pl" width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.5v13l11-6.5z"/></svg><svg class="pa" width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg>',
+      'ic eplay', () => { if (nowItem?.guid === e.guid) audio.paused ? audio.play() : audio.pause(); else playEpisode(show, e); }, 'Afspil / pause');
+    if (dlProgress[e.guid] != null) { const d = btn(dlProgress[e.guid] + '%', 'ic dl', () => {}); b = [d, b]; }
+  }
+  else if (downloaded.has(e.guid)) b = btn(IP.done(24), 'ic done', () => episodeMenu(show, e), 'Hentet');
+  else if (dlProgress[e.guid] != null) b = btn(dlProgress[e.guid] + '%', 'ic dl', () => {});
+  else b = btn(IP.down(24), 'ic dl', () => download(show, e), 'Hent ned');
+  if (!selMode || extra) r.body.append(...[].concat(b), btn(I.more(20), 'ic', () => episodeMenu(show, e), 'Flere muligheder'));
+  r.onclick = () => { if (r.dataset.noclick) return; if (eatClick) { eatClick = false; return; } if (selMode && !extra) toggleSel(e.guid); else playEpisode(show, e); };
+  if (!selMode || extra) addSwipe(r, show, e);
+  if (!extra) addLongPress(r, e.guid);
+  return r;
+}
+function photo(el, s) {
+  if (s.image) { el.style.background = `url("${smallImg(s.image).replace(/"/g, '%22')}")`; el.innerHTML = ''; }
+  else setArt(el, s.title || s.url, 20, 'note');
+}
 
-// ---------- v43: sleep timer, storage, backup ----------
+async function addPodcast() {
+  const q = await dialog({ title: 'Find podcast', msg: 'Skriv navnet på en podcast, eller indsæt dens RSS-adresse.', input: true, placeholder: 'Søg', ok: 'Søg', type: 'search' }); if (!q) return;
+  if (/^https?:\/\//i.test(q)) return subscribe(q);
+  status('Søger…');
+  let res = [];
+  if (!PX_OK) return status('Podcasts virker kun fra musik.drikad.workers.dev', 4000);
+  try { const r = await fetch(PX('search', q), { signal: AbortSignal.timeout(15000) }); if (!r.ok) throw new Error(); res = (await r.json()).results || []; }
+  catch { status('Søgningen virker kun med internet', 3000); return; }
+  status('');
+  res = res.filter(r => r.feedUrl);
+  if (!res.length) return status('Ingen podcasts fundet', 3000);
+  sheet('Vælg podcast', res.map(r => [r.collectionName, () => subscribe(r.feedUrl, r.collectionName, r.artworkUrl600), '', pimg(r.artworkUrl100 || r.artworkUrl600 || '', 200), r.artistName || '']));
+}
+async function subscribe(url, title, image) {
+  if (showByUrl(url)) { openPod = url; return render(); }
+  const s = { url, title: title || url, image: image || '' };
+  pods.shows.push(s); pods.removed = pods.removed.filter(u => u !== url); savePods();
+  openPod = url; render(); status('Henter afsnit…');
+  try { await refreshShow(s); delete s.err; status(''); } catch (e) { s.err = String(e.message || e); status(''); }
+  savePods(); updateBadges(); render();
+}
+
+function episodeMenu(show, e) {
+  const heard = pods.played.includes(e.guid), inQ = pods.upnext.some(q => q.guid === e.guid);
+  sheet(e.title, [
+    ['Afspil', () => playEpisode(show, e)],
+    ['Afspil som næste', () => addToQueue(show, e, true)],
+    inQ ? ['Fjern fra køen', () => removeFromQueue(e.guid)] : ['Føj til køen', () => addToQueue(show, e, false)],
+    downloaded.has(e.guid) ? ['Slet download', () => deleteDownload(e)] : ['Hent ned til offline', () => download(show, e)],
+    [(pods.skip || {})[e.guid] ? `Spring intro over (${pods.skip[e.guid]} sek.)` : 'Spring intro over…', () => pickSkip(e)],
+    [heard ? 'Markér som ikke hørt' : 'Markér som hørt', () => { markPlayed(e.guid, !heard); render(); }],
+    ['Skjul afsnit', () => deleteEpisode(show, e), 'danger'],
+  ]);
+}
+$('plMenu').addEventListener('click', ev => {
+  if (tab !== 'pod') return; ev.stopImmediatePropagation();
+  if (openPod === '__queue') return sheet('Næste i køen', [['Ryd køen', () => { pods.upnext = []; savePods(); render(); }, 'danger']]);
+  const s = showByUrl(openPod); if (!s) return;
+  showMenu(s, true);
+}, true);
+function unsubscribeShow(s) {
+  return async () => { if (!await dialog({ title: `Afmeld "${s.title}"?`, msg: 'Hentede afsnit bliver slettet fra telefonen.', ok: 'Afmeld', danger: true })) return;
+    (s.eps || []).forEach(e => downloaded.has(e.guid) && deleteDownload(e));
+    pods.shows = pods.shows.filter(x => x !== s); pods.removed.push(s.url); openPod = null; savePods(); updateBadges(); render(); status('Podcasten er afmeldt', 2000); };
+}
+function showMenu(s, inside) {
+  if (!inside) return sheet(s.title, [
+    ['Åbn', () => { openPod = s.url; render(TOP); }],
+    ['Opdater', async () => { status('Opdaterer…'); try { await refreshShow(s); delete s.err; } catch (e) { s.err = String(e.message || e); } savePods(); updateBadges(); status(''); render(); }],
+    ['Afmeld podcast', unsubscribeShow(s), 'danger'],
+  ]);
+  sheet(s.title, [
+    ['Vælg afsnit', () => startSel()],
+    ...((s.eps || []).some(isHidden) ? [[`Vis slettede afsnit (${s.eps.filter(isHidden).length})`, () => { const g = new Set(s.eps.map(e => e.guid)); pods.hidden = pods.hidden.filter(x => !g.has(x)); savePods(); updateBadges(); render(); }]] : []),
+    ['Opdater', async () => { status('Opdaterer…'); try { await refreshShow(s); delete s.err; } catch (e) { s.err = String(e.message || e); } savePods(); status(''); render(); autoDownload(); }],
+    ['Afmeld podcast', unsubscribeShow(s), 'danger'],
+  ]);
+}
+$('back').addEventListener('click', ev => { if (tab === 'pod') { ev.stopImmediatePropagation(); openPod = null; render(); } }, true);
+$('addBtn').addEventListener('click', ev => { if (tab === 'pod') { ev.stopImmediatePropagation(); addPodcast(); } }, true);
+
+// --- Downloads ---
+var lastDlErr = '';
+async function download(show, e, quiet) {
+  if (dlProgress[e.guid] != null) return false;
+  dlProgress[e.guid] = 0; if (!quiet) render();
+  try {
+    const r = await fetch(PX('audio', e.url)); if (!r.ok) throw new Error('HTTP ' + r.status);
+    const total = +r.headers.get('content-length') || 0, reader = r.body.getReader(), parts = []; let got = 0, last = 0;
+    for (;;) { const { done, value } = await reader.read(); if (done) break; parts.push(value); got += value.length;
+      const pct = total ? Math.floor(got / total * 100) : 0; if (pct !== last) { last = pct; dlProgress[e.guid] = pct; const b = document.querySelector(`#main .row[data-guid="${CSS.escape(e.guid)}"] .ic.dl`); if (b) b.textContent = pct + '%'; } }
+    const data = await new Blob(parts).arrayBuffer();
+    await req(tx('readwrite', 'episodes').put({ guid: e.guid, type: e.type, data }));
+    downloaded.add(e.guid); if (!quiet) status('Hentet – kan nu høres offline', 2500);
+  } catch (err) {
+    console.warn(err); delete dlProgress[e.guid]; lastDlErr = String(err.message || err); if (quiet) return false;
+    status('Afsnittet kunne ikke hentes ned (' + lastDlErr + '). Det kan stadig streames med internet.', 5000);
+  }
+  delete dlProgress[e.guid]; if (!quiet || tab === 'pod') render(); return true;
+}
+async function deleteDownload(e) { await req(tx('readwrite', 'episodes').delete(e.guid)); downloaded.delete(e.guid); if (pods.autoDl) pods.autoDl = pods.autoDl.filter(g => g !== e.guid); render(); }
+
+// ---------- v43: always keep the newest episode of each podcast downloaded (only the newest) ----------
+let autoBusy = false;
+let autoAgain = false;
+async function autoDownload() {
+  if (meta.autoDl === false || !navigator.onLine) return;
+  if (autoBusy) { autoAgain = true; return; }   // v48: busy downloading? run again afterwards so a just-found episode isn't skipped
+  autoBusy = true; pods.autoDl = pods.autoDl || [];
+  try {
+    const newest = new Set();
+    for (const s of pods.shows) {
+      const e = (s.eps || []).slice().sort((a, b) => b.date - a.date)[0]; if (!e) continue;
+      newest.add(e.guid);
+      if (pods.played.includes(e.guid) || isHidden(e)) { s.dlNote = 'nyeste er hørt/skjult'; continue; }
+      if (downloaded.has(e.guid)) { s.dlNote = 'nyeste er hentet'; continue; }
+      if (await download(s, e, true)) { pods.autoDl.push(e.guid); s.dlNote = 'nyeste hentet nu'; savePods(); }
+      else s.dlNote = /Load failed|Failed to fetch|NetworkError/i.test(lastDlErr) ? 'ingen forbindelse til podcastens server (kan stadig streames)' : 'kunne ikke hente nyeste: ' + lastDlErr;   // v48: shown in the error report
+    }
+    // remove older automatic downloads – but never one you are listening to or have started
+    for (const g of pods.autoDl.slice()) {
+      if (newest.has(g) && !pods.played.includes(g)) continue;
+      if (nowItem?.guid === g || ((pods.pos[g] || 0) > 0 && !pods.played.includes(g))) continue;
+      if (downloaded.has(g)) await deleteDownload({ guid: g });
+      pods.autoDl = pods.autoDl.filter(x => x !== g);
+    }
+    savePods();
+  } finally { autoBusy = false; if (autoAgain) { autoAgain = false; setTimeout(autoDownload, 500); } }
+}
+
+// --- Playing episodes ---
+async function playEpisode(show, e, noplay) {
+  let src = PX('audio', e.url);
+  if (downloaded.has(e.guid)) {
+    const rec = await req(tx('readonly', 'episodes').get(e.guid));
+    if (rec) { if (currentUrl) URL.revokeObjectURL(currentUrl); currentUrl = src = URL.createObjectURL(new Blob([rec.data], { type: rec.type })); }
+  } else if (!navigator.onLine) { return status('Afsnittet er ikke hentet ned, og du er offline', 3000); }
+  if (pods.upnext.some(q => q.guid === e.guid)) { pods.upnext = pods.upnext.filter(q => q.guid !== e.guid); savePods(); }
+  queue = []; qpos = -1; currentId = 'ep:' + e.guid;
+  nowItem = { kind: 'ep', guid: e.guid, name: e.title, artist: show.title, cover: pimg(show.image), id: currentId };
+  setPodControls(true);
+  audio.src = src;
+  const skip = (pods.skip || {})[e.guid] || 0;   // v43: chosen "skip intro" seconds for this episode
+  const start = Math.max(pods.played.includes(e.guid) ? 0 : (pods.pos[e.guid] || 0), skip);
+  pendingStart = (start > 5 || skip) ? start : 0;   // v48: never save 0 before the jump has happened
+  audio.addEventListener('loadedmetadata', () => { if (pendingStart && pendingStart < (audio.duration || 1e9) - 10) audio.currentTime = pendingStart; else pendingStart = 0; applyRate(); }, { once: true });
+  applyRate();
+  if (!noplay) try { await audio.play(); } catch (err) { console.warn(err); }
+  setMeta(e.title, show.title, show.title, pimg(show.image));
+  updateNP(); markPlaying(); syncPlay();
+}
+let lastSave = 0;
+// v48: pendingStart = where an episode should start; until the player is really there, nothing is saved
+var pendingStart = 0;
+function startApplied() {
+  if (!pendingStart) return true;
+  if (audio.readyState >= 1 && Math.abs(audio.currentTime - pendingStart) < 3) { pendingStart = 0; return true; }
+  if (audio.readyState >= 1 && !audio.seeking && !audio.paused) { const t = pendingStart; pendingStart = 0; audio.currentTime = t; }   // iOS ignored the first jump: try once more
+  return false;
+}
+function savePos(force) {
+  if (!nowItem || nowItem.kind !== 'ep' || !startApplied()) return;
+  if (!force && Date.now() - lastSave < 5000) return; lastSave = Date.now();
+  if (audio.currentTime < 1 && (pods.pos[nowItem.guid] || 0) > 5) return;   // don't wipe a saved place with 0
+  delete pods.pos[nowItem.guid];   // re-add so the newest stays at the end (oldest are trimmed first)
+  pods.pos[nowItem.guid] = Math.floor(audio.currentTime);
+  pods.lastAt = pods.lastAt || {}; pods.lastAt[nowItem.guid] = Date.now();   // v44: for "Fortsæt"
+  { const k = Object.keys(pods.lastAt); if (k.length > 100) delete pods.lastAt[k[0]]; }
+  const keys = Object.keys(pods.pos); if (keys.length > 300) delete pods.pos[keys[0]];
+  savePods();
+}
+function markPlayed(guid, on) {
+  pods.played = pods.played.filter(g => g !== guid); if (on) pods.played.push(guid);
+  if (pods.played.length > 1000) pods.played.shift();
+  delete pods.pos[guid]; savePods(); updateBadges();
+}
+function episodeEnded() {
+  markPlayed(nowItem.guid, true);
+  if (downloaded.has(nowItem.guid)) { const g = nowItem.guid; req(tx('readwrite', 'episodes').delete(g)).then(() => downloaded.delete(g)).catch(() => {}); downloaded.delete(g); } // v38: free the space, keep the episode
+  const q = pods.upnext.shift(); savePods();
+  if (q) return playEpisode(showByUrl(q.showUrl) || { title: q.showTitle, image: q.image }, q);  // next in the queue
+  syncPlay(); render();
+}
+
+// --- Up next queue ---
+function addToQueue(show, e, first) {
+  pods.upnext = pods.upnext.filter(q => q.guid !== e.guid);
+  const item = { ...e, showUrl: show.url, showTitle: show.title, image: show.image };
+  first ? pods.upnext.unshift(item) : pods.upnext.push(item);
+  savePods(); updateQueueBadge(); status(first ? 'Afspilles som næste' : 'Lagt i køen', 2000); render();
+}
+// ---------- v43: speed, sleep timer, skip intro, storage, backup ----------
+const RATES = [0.75, 1, 1.25, 1.5, 1.75, 2];
+const rateTxt = r => String(r).replace('.', ',') + '×';
+function applyRate() { const ep = nowItem?.kind === 'ep'; audio.playbackRate = ep ? (meta.rate || 1) : 1; try { audio.preservesPitch = true; } catch {}
+  $('npRate').textContent = rateTxt(ep ? (meta.rate || 1) : 1); $('npRate').style.visibility = ep ? '' : 'hidden'; document.querySelector('#np .npq').classList.toggle('song', !ep); }
+$('npRate').onclick = () => sheet('Afspilningshastighed', RATES.map(r => [(r === (meta.rate || 1) ? '✓  ' : '') + rateTxt(r), () => { meta.rate = r; saveMeta(); applyRate(); }]));
 let sleepT = 0, sleepEnd = 0, sleepAtEnd = false, sleepTick = 0;
 function updSleep() {
   const on = sleepEnd || sleepAtEnd; $('npSleep').classList.toggle('on', !!on);
@@ -1929,26 +2486,43 @@ function setSleep(min) {
   clearTimeout(sleepT); clearInterval(sleepTick); sleepEnd = 0; sleepAtEnd = false;
   if (min === 'end') sleepAtEnd = true;
   else if (min) { sleepEnd = Date.now() + min * 60000; sleepT = setTimeout(() => { pauseByUser(); sleepEnd = 0; clearInterval(sleepTick); updSleep(); status('Sove-timeren stoppede afspilningen', 3000); }, min * 60000); sleepTick = setInterval(updSleep, 20000); }
-  updSleep(); if (min) status(min === 'end' ? 'Stopper når sangen er slut' : `Stopper om ${min} min`, 2000);
+  updSleep(); if (min) status(min === 'end' ? 'Stopper når afsnittet/sangen er slut' : `Stopper om ${min} min`, 2000);
 }
 $('npSleep').onclick = () => sheet('Sove-timer', [
   ...[15, 30, 45, 60].map(m => [(sleepEnd && Math.abs((sleepEnd - Date.now()) / 60000 - m) < .5 ? '✓  ' : '') + m + ' minutter', () => setSleep(m)]),
   [(sleepAtEnd ? '✓  ' : '') + 'Når den er slut', () => setSleep('end')],
   ...(sleepEnd || sleepAtEnd ? [['Slå sove-timer fra', () => { setSleep(0); status('Sove-timer slået fra', 1500); }, 'danger']] : []),
 ]);
+function pickSkip(e) {
+  const cur = (pods.skip || {})[e.guid] || 0;
+  sheet('Start afsnittet efter', [0, 15, 30, 45, 60, 90, 120].map(n => [(n === cur ? '✓  ' : '') + (n ? n + ' sekunder' : 'Fra starten'), () => {
+    pods.skip = pods.skip || {}; if (n) pods.skip[e.guid] = n; else delete pods.skip[e.guid];
+    const k = Object.keys(pods.skip); if (k.length > 500) delete pods.skip[k[0]]; savePods(); status(n ? `Springer de første ${n} sek. over` : 'Starter fra begyndelsen', 1800); render(); }]));
+}
 const mb = b => b >= 1e9 ? (b / 1e9).toFixed(1).replace('.', ',') + ' GB' : Math.round(b / 1e6) + ' MB';
 async function storageInfo() {
+  let epBytes = 0, epN = 0, heardN = 0, heardBytes = 0;
+  await new Promise(res => { const c = tx('readonly', 'episodes').openCursor(); c.onsuccess = () => { const cur = c.result; if (!cur) return res();
+    const sz = (cur.value.data && (cur.value.data.byteLength || cur.value.data.size)) || 0; epBytes += sz; epN++;
+    if (pods.played.includes(cur.key)) { heardN++; heardBytes += sz; } cur.continue(); }; c.onerror = res; });
   let songBytes = 0; await new Promise(res => { const c = tx('readonly').openCursor(); c.onsuccess = () => { const cur = c.result; if (!cur) return res();
     songBytes += (cur.value.data && (cur.value.data.byteLength || cur.value.data.size)) || 0; cur.continue(); }; c.onerror = res; });
   let free = ''; try { const est = await navigator.storage.estimate(); if (est.quota) free = ` Appen må bruge op til ca. ${mb(est.quota)}.`; } catch {}
-  await dialog({ title: 'Lagerplads', msg: `Sange: ${mb(songBytes)} (${songs.length} sange).${free}`, ok: 'OK', alert: true });
+  const opts = [];
+  if (heardN) opts.push([`Slet færdige · ${mb(heardBytes)}`, async () => { for (const g of [...downloaded]) if (pods.played.includes(g)) { await req(tx('readwrite', 'episodes').delete(g)); downloaded.delete(g); } status('Hørte afsnit slettet', 2000); render(); }, 'danger']);
+  if (epN) opts.push([`Slet alle hentede · ${mb(epBytes)}`, async () => { if (!await dialog({ title: 'Slet alle hentede afsnit?', msg: 'Afsnittene bliver i listen og kan hentes igen.', ok: 'Slet', danger: true })) return;
+    for (const g of [...downloaded]) { await req(tx('readwrite', 'episodes').delete(g)); downloaded.delete(g); } status('Alle hentede afsnit er slettet', 2000); render(); }, 'danger']);
+  await dialog({ title: 'Lagerplads', msg: `Sange: ${mb(songBytes)} (${songs.length} sange)\nHentede afsnit: ${mb(epBytes)} (${epN} afsnit)\nI alt: ${mb(songBytes + epBytes)}.${free}`, ok: 'OK', alert: true });
+  if (opts.length) setTimeout(() => { menuAnchor = $('setBtn'); sheet('Ryd op', opts); }, 260);
 }
 function backupData() {
   const key = s => (s.name + '|' + (s.artist || '')).toLowerCase();
   return { app: 'Min Musik', version: 1, saved: new Date().toISOString(),
-    favs: meta.favs.map(byId).filter(Boolean).map(key), sort: meta.sort, favSort: meta.favSort,
-    playlists: meta.playlists.map(p => ({ name: p.name, sort: p.sort, songs: p.songs.map(byId).filter(Boolean).map(key) })),
-  };
+    favs: meta.favs.map(byId).filter(Boolean).map(key), sort: meta.sort, favSort: meta.favSort, rate: meta.rate,
+    playlists: meta.playlists.map(p => ({ name: p.name, songs: p.songs.map(byId).filter(Boolean).map(key) })),
+    pods: { shows: pods.shows.map(s => ({ url: s.url, title: s.title, image: s.image, since: s.since })), removed: pods.removed, pos: pods.pos, played: pods.played,
+      upnext: pods.upnext, hidden: pods.hidden, skip: pods.skip || {} },
+ };
 }
 async function saveBackup() {
   const d = new Date(), name = `Min-Musik-backup-${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}.json`;
@@ -1957,22 +2531,31 @@ async function saveBackup() {
   const a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
   meta.lastBackup = Date.now(); saveMeta();
 }
+const SAFEKEY = k => k === '__proto__' || k === 'constructor' || k === 'prototype';   // true = a key that must never be copied
 function loadBackup() {
   const inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'application/json,.json';
   inp.onchange = async () => {
     const f = inp.files[0]; if (!f) return; let b;
     if (f.size > 20e6) return dialog({ title: 'Filen er for stor til at være en backup', ok: 'OK', alert: true });   // v43 safety
     try { b = JSON.parse(await f.text()); if (b.app !== 'Min Musik') throw 0; } catch { return dialog({ title: 'Det er ikke en Min Musik-backup', ok: 'OK', alert: true }); }
-    if (!await dialog({ title: 'Gendan backup?', msg: `Fra ${new Date(b.saved).toLocaleString('da-DK')}. Playlister og favoritter lægges sammen med det, du har nu.`, ok: 'Gendan' })) return;
+    if (!await dialog({ title: 'Gendan backup?', msg: `Fra ${new Date(b.saved).toLocaleString('da-DK')}. Playlister, favoritter, podcasts og hvor langt du er, lægges sammen med det, du har nu.`, ok: 'Gendan' })) return;
     const byKey = new Map(songs.map(s => [(s.name + '|' + (s.artist || '')).toLowerCase(), s.id]));
     const ids = l => (Array.isArray(l) ? l : []).map(k => byKey.get(k)).filter(x => x != null);
     meta.favs = [...new Set([...meta.favs, ...ids(b.favs)])];
     for (const p of b.playlists || []) { if (typeof p.name !== 'string') continue; let mine = meta.playlists.find(x => x.name === p.name);
       if (!mine) { mine = { id: Date.now() + Math.random(), name: p.name.slice(0, 100), songs: [] }; meta.playlists.push(mine); }
-      mine.songs = [...new Set([...mine.songs, ...ids(p.songs)])]; if (['own', 'recent', 'az', 'artist'].includes(p.sort)) mine.sort = p.sort; }
+      mine.songs = [...new Set([...mine.songs, ...ids(p.songs)])]; }
 
-    if (['recent', 'az', 'artist'].includes(b.sort)) meta.sort = b.sort; if (['own', 'recent', 'az', 'artist'].includes(b.favSort)) meta.favSort = b.favSort; saveMeta();
-    status('Backup gendannet', 2500); render();
+    if (['recent', 'az', 'artist'].includes(b.sort)) meta.sort = b.sort; if (['own', 'recent', 'az', 'artist'].includes(b.favSort)) meta.favSort = b.favSort; if (b.rate) meta.rate = Math.min(2, Math.max(.75, +b.rate || 1)); saveMeta();
+    const P = b.pods || {};
+    for (const s of P.shows || []) if (s && typeof s.url === 'string' && /^https?:\/\//.test(s.url) && !showByUrl(s.url)) pods.shows.push({ url: s.url, title: String(s.title || '').slice(0, 200), image: /^https?:\/\//.test(s.image || '') ? String(s.image) : '', since: +s.since || 0 });
+    const uni = (a, b2) => [...new Set([...(a || []), ...(Array.isArray(b2) ? b2 : [])].map(String))];
+    pods.played = uni(pods.played, P.played); pods.hidden = uni(pods.hidden, P.hidden); pods.removed = uni(pods.removed, P.removed);
+    if (P.pos && typeof P.pos === 'object') for (const [k, v] of Object.entries(P.pos)) if (!SAFEKEY(k) && !Object.hasOwn(pods.pos, k)) pods.pos[k] = Math.max(0, +v || 0);
+    if (P.skip && typeof P.skip === 'object') { pods.skip = pods.skip || {}; for (const [k, v] of Object.entries(P.skip)) if (!SAFEKEY(k)) pods.skip[k] = Math.min(120, Math.max(0, +v || 0)); }
+    savePods(); updateBadges();
+    localStorage.mmOwner = '1';   // v46: your backup = your phone
+    status('Backup gendannet', 2500); render(); refreshPods(true);
   };
   inp.click();
 }
@@ -1986,7 +2569,7 @@ function pickIcon() {
   const cur = iconNo(), app = window.MinMusikApp && window.webkit?.messageHandlers?.app;
   const set = n => {
     if (n) localStorage.setItem('mmIcon', n); else localStorage.removeItem('mmIcon');
-    $('iconLink').href = n ? 'icons/ikon-' + n + '-180.png' : 'apple-touch-icon.png?v=80';
+    $('iconLink').href = n ? 'icons/ikon-' + n + '-180.png' : 'apple-touch-icon.png?v=81';
     $('mfLink').href = n ? 'icons/m-' + n + '.webmanifest' : 'manifest.webmanifest';
     if (app) { app.postMessage({ t: 'icon', n }); return; }   // iPhone viser selv en besked om det nye ikon
     dialog({ title: 'Ikon valgt', alert: true, ok: 'OK',
@@ -1994,13 +2577,17 @@ function pickIcon() {
         ? 'iPhone skifter ikke ikonet på en web-app, der allerede ligger på hjemmeskærmen. Vælg ikonet i Safari, lige før du trykker Del → Føj til hjemmeskærm.'
         : 'Tryk nu Del → Føj til hjemmeskærm, så bruges dette ikon.' });
   };
-  sheet('App-ikon', ICONS.map(([n, name]) => [name, () => set(n), '', n ? 'icons/ikon-' + n + '-180.png' : 'icon-192.png?v=80', cur === n ? '✓ Valgt' : '']));
+  sheet('App-ikon', ICONS.map(([n, name]) => [name, () => set(n), '', n ? 'icons/ikon-' + n + '-180.png' : 'icon-192.png?v=81', cur === n ? '✓ Valgt' : '']));
 }
 $('setBtn').onclick = () => sheet(`Indstillinger · version ${APP_VERSION}`, [
   ['Gem backup', saveBackup],
   ['Gendan backup', loadBackup],
   ['Lagerplads', storageInfo],
   ['App-ikon', pickIcon],
+  [(meta.autoDl === false ? 'Hent nyeste afsnit: Fra' : 'Hent nyeste afsnit: Til'), () => { meta.autoDl = meta.autoDl === false; saveMeta();
+    status(meta.autoDl ? 'Nyeste afsnit hentes automatisk' : 'Automatisk hentning slået fra', 2200); if (meta.autoDl) autoDownload(); }],
+  [`Spol frem: ${skipF()} sek`, () => sheet('Spol frem i podcasts', [5, 10, 15, 30, 45, 60].map(n => [(n === skipF() ? '✓  ' : '') + n + ' sek', () => { meta.skipF = n; saveMeta(); if (nowItem?.kind === 'ep') setPodControls(true); status(`Spol frem: ${n} sek`, 1600); }]))],
+  [`Spol tilbage: ${skipB()} sek`, () => sheet('Spol tilbage i podcasts', [5, 10, 15, 30, 45, 60].map(n => [(n === skipB() ? '✓  ' : '') + n + ' sek', () => { meta.skipB = n; saveMeta(); if (nowItem?.kind === 'ep') setPodControls(true); status(`Spol tilbage: ${n} sek`, 1600); }]))],
   ['Nyt i denne version', () => whatsNew(true)],
   [localStorage.errNew === '1' ? 'Kopiér fejlrapport  🔴' : 'Kopiér fejlrapport', copyReport],
 ]);
@@ -2040,7 +2627,7 @@ function renderSongQueue() {
     if (!now) { r.body.append(btn('<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>', 'ic', () => { queue.splice(pos, 1); renderSongQueue(); }, 'Fjern fra køen'), handle());
       r.onclick = () => { qpos = pos; playCurrent(); renderSongQueue(); }; }
     return r; };
-  if (currentId == null || !queue.length) { L.innerHTML = '<div class="qempty">Ingen sange i køen. Start en sang, så vises de næste her.</div>'; return; }
+  if (nowItem?.kind === 'ep' || currentId == null || !queue.length) { L.innerHTML = '<div class="qempty">Ingen sange i køen. Start en sang, så vises de næste her.</div>'; return; }
   const cur = mk(queue[qpos], qpos, true); if (cur) L.append(cur);
   const box = div('group qbox'); L.append(box);
   for (let p = qpos + 1; p < queue.length; p++) { const r = mk(queue[p], p, false); if (r) box.append(r); }
@@ -2049,15 +2636,75 @@ function renderSongQueue() {
 }
 $('qvDone').onclick = () => $('qv').classList.remove('open');
 $('npQueue').onclick = () => {
+  if (nowItem?.kind === 'ep') { closeNP(); tab = 'pod'; openPl = null; openPod = '__queue'; render(TOP); return; }
   openSongQueue();
 };
+function removeFromQueue(guid) { pods.upnext = pods.upnext.filter(q => q.guid !== guid); savePods(); updateQueueBadge(); render(); }
+function updateQueueBadge() { const n = pods.upnext.length; $('queueBadge').textContent = n; $('queueBadge').classList.toggle('hidden', !n); }
+$('queueBtn').onclick = () => { openPod = '__queue'; render(TOP); };
+function renderQueue() {
+  $('title').textContent = 'Næste i køen'; $('title').classList.remove('long');
+  $('back').classList.remove('hidden'); $('plMenu').classList.toggle('hidden', !pods.upnext.length);
+  ['addBtn', 'bellBtn', 'queueBtn', 'syncBtn', 'setBtn', 'searchWrap'].forEach(id => $(id).classList.add('hidden'));
+  document.querySelectorAll('nav button').forEach(b => b.classList.toggle('active', b.dataset.tab === 'pod'));
+  const list = $('list'); list.innerHTML = ''; list.classList.remove('grid');
+  if (nowItem?.kind === 'ep') {
+    const r = row(); r.classList.add('ep', 'playing'); if (audio.paused) r.classList.add('paused');
+    const a = div('art photo'); photo(a, { image: nowItem.cover, title: nowItem.artist }); r.prepend(a);
+    const eq = div('eq'); eq.innerHTML = '<i></i><i></i><i></i>';
+    const txt = div('txt'); const nm = div('name2'); nm.textContent = nowItem.name; const ar = div('artist'); ar.textContent = 'Spiller nu · ' + nowItem.artist; txt.append(nm, ar);
+    r.body.append(eq, txt); r.onclick = openNP; list.append(r);
+  }
+  pods.upnext.forEach((q, i) => {
+    const r = row(); r.classList.add('ep', 'qi');
+    const a = div('art photo'); photo(a, { image: q.image, title: q.showTitle }); r.prepend(a);
+    const txt = div('txt'); const nm = div('name2'); nm.textContent = q.title; const ar = div('artist');
+    ar.textContent = [q.showTitle, fmtDur(q.dur), downloaded.has(q.guid) ? 'Hentet' : ''].filter(Boolean).join(' · '); txt.append(nm, ar);
+    r.body.append(txt);
+    r.body.append(btn(I.more(20), 'ic', () => sheet(q.title, [
+      ['Afspil nu', () => playEpisode(showByUrl(q.showUrl) || { title: q.showTitle, image: q.image }, q)],
+      ...(i > 0 ? [['Flyt øverst i køen', () => { pods.upnext.splice(i, 1); pods.upnext.unshift(q); savePods(); render(); }]] : []),
+      ['Fjern fra køen', () => removeFromQueue(q.guid), 'danger'],
+    ]), 'Flere muligheder'), handle());
+    r.onclick = () => playEpisode(showByUrl(q.showUrl) || { title: q.showTitle, image: q.image }, q);
+    list.append(r);
+  });
+  makeSortable(list, '.row.qi', (from, to) => { const [m] = pods.upnext.splice(from, 1); pods.upnext.splice(to, 0, m); savePods(); render(); });
+  setEmpty(pods.upnext.length ? '' : ['list', 'Køen er tom', 'Tryk ••• ved et afsnit og vælg "Føj til køen" eller "Afspil som næste". Når et afsnit er færdigt, starter det næste automatisk.']);
+}
 
+// --- Notifications ---
+$('bellBtn').onclick = async () => {
+  const box = (html, copy) => {
+    const s = $('sheet'); s.classList.remove('menu');
+    s.innerHTML = `<div class="grp"><div class="panel">${html}</div>${copy ? '<button class="opt" id="cpy">Kopiér koden</button>' : ''}</div><div class="grp"><button class="opt bold">Luk</button></div>`;
+    s.querySelectorAll('.grp')[1].firstChild.onclick = closeSheet;
+    if (copy) $('cpy').onclick = async () => { try { await navigator.clipboard.writeText(copy); $('cpy').textContent = 'Kopieret ✓'; } catch { $('code').select(); } };
+    requestAnimationFrame(() => s.classList.add('open'));
+  };
+  const standalone = navigator.standalone || matchMedia('(display-mode: standalone)').matches;
+  if (!('PushManager' in window) || !('Notification' in window) || !standalone)
+    return box('<b>Læg appen på hjemmeskærmen først</b>Notifikationer virker kun, når appen er åbnet fra hjemmeskærmen (iOS 16.4 eller nyere). Åbn siden i Safari, tryk Del → "Føj til hjemmeskærm", og åbn den derfra.');
+  try {
+    if (await Notification.requestPermission() !== 'granted')
+      return box('<b>Notifikationer er slået fra</b>Slå dem til under Indstillinger → Notifikationer → Musik.');
+    const reg = await navigator.serviceWorker.ready;
+    const sub = (await reg.pushManager.getSubscription()) || await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64u(VAPID_PUBLIC) });
+    const code = JSON.stringify(sub);
+    box(`<b>Notifikationer er klar på telefonen</b>Til sidst skal GitHub have denne kode, så den ved, hvor den skal sende besked hen:
+      <ol><li>Tryk "Kopiér koden".</li><li>Gå til dit repository på GitHub → Settings → Secrets and variables → Actions.</li>
+      <li>Tryk "New repository secret". Navn: <b style="display:inline;font-size:inherit">PUSH_SUBSCRIPTIONS</b>. Indsæt koden og gem.</li></ol>
+      <textarea id="code" readonly></textarea>`, code);
+    $('code').value = code;
+  } catch (e) { box('<b>Det lykkedes ikke</b>' + String(e.message || e).replace(/[<&]/g, c => c === '<' ? '&lt;' : '&amp;')); }
+};
+function b64u(s) { const p = '='.repeat((4 - s.length % 4) % 4), b = atob((s + p).replace(/-/g, '+').replace(/_/g, '/')); return Uint8Array.from(b, c => c.charCodeAt(0)); }
 
 // ---------- Start ----------
 
 // ---------- v44: version, "Nyt i denne version", error log, backup reminder, car view ----------
-const APP_VERSION = 80;
-const WHATS_NEW = ['Vælg mellem alle app-ikonerne under Indstillinger → App-ikon'];
+const APP_VERSION = 81;
+const WHATS_NEW = ['Podcasts er tilbage: ny fane Podcasts', 'Find podcasts med + og abonnér – listen er kun på din telefon', 'Nyeste afsnit hentes til telefonen, så de kan høres uden net'];
 // Error log: the app keeps its last errors (never your songs or data) so they can be sent to Claude
 function logErr(msg, real) { try { const l = JSON.parse(localStorage.errLog || '[]'); l.push({ t: new Date().toISOString().slice(0, 16), v: APP_VERSION, m: String(msg).slice(0, 220) });
   localStorage.errLog = JSON.stringify(l.slice(-30));
@@ -2066,7 +2713,7 @@ function logErr(msg, real) { try { const l = JSON.parse(localStorage.errLog || '
 let errToldNow = false;
 function errDot() { const on = localStorage.errNew === '1'; $('setBtn').classList.toggle('errdot', on); document.querySelector('nav button[data-tab="all"]')?.classList.toggle('errdot', on); }
 addEventListener('error', e => logErr((e.message || 'Fejl') + (e.lineno ? ' @' + e.lineno : ''), true));
-// v49: expected hiccups (a sound that was interrupted, a file that could not be read) are not errors – no red dot for those
+// v49: expected hiccups (a sound that was interrupted, a podcast site that said no) are not errors – no red dot for those
 const NOISE = /Load failed|aborted|AbortError|NotAllowedError|NetworkError|Failed to fetch|interrupted|The request is not allowed/i;
 try { const l = JSON.parse(localStorage.errLog || '[]'), k = l.filter(x => !NOISE.test(x.m)); if (k.length !== l.length) { localStorage.errLog = JSON.stringify(k); if (!k.some(x => x.v >= 48 && !/^Advarsel/.test(x.m))) localStorage.errNew = '0'; } } catch {}   // remove old noise
 addEventListener('unhandledrejection', e => { const m = (e.reason && (e.reason.message || e.reason.name || e.reason)) || '?'; if (NOISE.test(String(m)) || NOISE.test(String(e.reason?.name))) return; logErr('Promise: ' + m, true); });
@@ -2076,6 +2723,7 @@ async function copyReport() {
   const l = JSON.parse(localStorage.errLog || '[]');
   const txt = [`Min Musik v${APP_VERSION}`, `Hjemmeskærm: ${navigator.standalone ? 'ja' : 'nej'}`, `Enhed: ${navigator.userAgent.replace(/\) .*/, ')')}`,
     `Sange: ${songs.length} · Playlister: ${meta.playlists.length} · Favoritter: ${meta.favs.length}`,
+    ...pods.shows.map(x => `- ${x.title}: nyeste ${x.eps && x.eps[0] ? new Date(x.eps[0].date).toISOString().slice(0, 10) : '?'}, hentet ${x.ok ? new Date(x.ok).toISOString().slice(5, 16) : 'aldrig'}, ${x.diag || ''}${x.err ? ' FEJL: ' + x.err : ''}${x.dlNote ? ', ' + x.dlNote : ''}`),
     '', 'Låseskærm-knapper: ' + lockLog, '', 'Spolinger:', ...(JSON.parse(localStorage.seekLog || '[]').length ? JSON.parse(localStorage.seekLog) : ['ingen endnu']),
     '', l.length ? l.map(x => `${x.t} v${x.v}: ${x.m}`).join('\n') : 'Ingen fejl gemt.'].join('\n');
   localStorage.errNew = ''; errDot();
@@ -2091,9 +2739,9 @@ function whatsNew(force) {
 function backupReminder() {
   if (!meta.firstRun) { meta.firstRun = Date.now(); saveMeta(); return; }
   const last = Math.max(meta.lastBackup || 0, meta.firstRun, meta.backupAsk || 0);
-  if (!(songs.length || meta.playlists.length) || Date.now() - last < 30 * 864e5) return;
+  if (!(songs.length || meta.playlists.length || pods.shows.length) || Date.now() - last < 30 * 864e5) return;
   meta.backupAsk = Date.now() - 23 * 864e5; saveMeta();   // "Senere" = ask again in a week
-  dialog({ title: 'Tid til backup', msg: 'Gem dine playlister og favoritter i Filer, så du ikke mister dem, hvis du skifter telefon. Det tager 5 sekunder.', ok: 'Gem backup' })
+  dialog({ title: 'Tid til backup', msg: 'Gem dine playlister, favoritter og podcasts i Filer, så du ikke mister dem, hvis du skifter telefon. Det tager 5 sekunder.', ok: 'Gem backup' })
     .then(ok => { if (ok) saveBackup(); });
 }
 setTimeout(() => { whatsNew(); backupReminder(); }, 2500);
@@ -2102,8 +2750,7 @@ syncPlay();
   db = await openDB();
   if (navigator.storage?.persist) navigator.storage.persist();
   loadSongs().then(restoreNow).catch(() => {});
-  // v58: podcasts removed – free the space their downloaded episodes used, and stop the old notification sign-up
-  try { if (db.objectStoreNames.contains('episodes')) req(tx('readwrite', 'episodes').clear()).catch(() => {}); } catch {}
+  initPods();
   if ('serviceWorker' in navigator) navigator.serviceWorker.ready.then(r => r.pushManager && r.pushManager.getSubscription()).then(sub => sub && sub.unsubscribe()).catch(() => {});
   try { if (navigator.clearAppBadge) navigator.clearAppBadge().catch(() => {}); caches.delete('minmusik-badge').catch(() => {}); } catch {}   // no more number on the app icon
   if ('serviceWorker' in navigator && !window.MinMusikApp) {   // v80: iPhone-appen har filerne indbygget
@@ -2116,17 +2763,96 @@ syncPlay();
     let reloaded = false;
     navigator.serviceWorker.addEventListener('controllerchange', () => {
       if (reloaded) return; reloaded = true;
-      if (audio.paused) { saveNow(true); location.reload(); } else status('Ny version klar – den bruges næste gang du åbner appen', 4000);
+      if (audio.paused && !document.hidden) { savePos(true); saveNow(true); location.reload(); } else status('Ny version klar – den bruges næste gang du åbner appen', 4000);
     });
   }
 })();
 
 
+// ---------- Swipe right on an episode to mark it as played ----------
 var swiping = false, eatClick = false; // the tap that ends a long press must not also count as a tap
 document.addEventListener('touchstart', () => { eatClick = false; }, { capture: true, passive: true });
+function addSwipe(r, show, e) {
+  const heard = pods.played.includes(e.guid);
+  const act = div('swipeAct' + (heard ? ' undo' : ''));
+  act.innerHTML = (heard ? '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12a8 8 0 1 0 2.4-5.7"/><path d="M4 4v5h5"/></svg>Ikke hørt'
+    : '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>Hørt');
+  r.prepend(act);
+  const hasDl = true;   // v40: swipe left = put the episode in the queue (or take it out again)
+  const inQ = pods.upnext.some(q => q.guid === e.guid);
+  const del = div('swipeAct del ' + (inQ ? 'unq' : 'q'));
+  del.innerHTML = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 6h12M4 12h12M4 18h8"/>' + (inQ ? '<path d="M16 18h6"/>' : '<path d="M19 15v6M16 18h6"/>') + '</svg>' + (inQ ? 'Ud af kø' : 'I kø');
+  r.append(del);
+  const GO = 90; let x0, y0, dx = 0, mode = null;
+  r.addEventListener('touchstart', ev => { if (selMode) return; x0 = ev.touches[0].clientX; y0 = ev.touches[0].clientY; dx = 0; mode = null; r.style.transition = 'none'; }, { passive: true });
+  r.addEventListener('touchmove', ev => {
+    if (x0 == null || selMode) return;
+    const mx = ev.touches[0].clientX - x0, my = ev.touches[0].clientY - y0;
+    if (!mode) { if (Math.abs(mx) < 8 && Math.abs(my) < 8) return; mode = Math.abs(mx) > Math.abs(my) ? 'x' : 'y'; }
+    if (mode !== 'x') return;
+    ev.preventDefault(); swiping = true; dx = hasDl ? mx : Math.max(0, mx);
+    const a = Math.abs(dx), p = Math.sign(dx) * (a < GO ? a : GO + (a - GO) * .5);
+    r.style.transform = `translateX(${p}px)`; act.classList.toggle('go', dx >= GO); del.classList.toggle('go', dx <= -GO);
+  }, { passive: false });
+  const end = () => {
+    if (x0 == null) return; x0 = null;
+    if (mode !== 'x') { mode = null; return; }
+    r.dataset.noclick = '1'; setTimeout(() => { delete r.dataset.noclick; swiping = false; }, 350);
+    r.style.transition = 'transform .3s cubic-bezier(.2,.8,.2,1)';
+    if (dx >= GO) {
+      if (navigator.vibrate) try { navigator.vibrate(10); } catch {}
+      r.style.transform = 'translateX(100%)';
+      setTimeout(() => { markPlayed(e.guid, !heard); status(heard ? 'Markeret som ikke hørt' : 'Markeret som hørt', 1500); render(); }, 260);
+    } else if (dx <= -GO) {
+      if (navigator.vibrate) try { navigator.vibrate(10); } catch {}
+      r.style.transform = '';
+      setTimeout(() => { inQ ? removeFromQueue(e.guid) : addToQueue(show, e, false); }, 250);
+    } else r.style.transform = '';
+    mode = null;
+  };
+  r.addEventListener('touchend', end); r.addEventListener('touchcancel', end);
+}
+
+// ---------- Select several episodes ----------
+var selMode = false; var sel = new Set();
+const curShow = () => tab === 'pod' && openPod && openPod !== '__queue' ? showByUrl(openPod) : null;
+function startSel(first) { selMode = true; sel.clear(); if (first) sel.add(first); document.body.classList.add('selmode'); updSel(); render(); }
+function endSel(norender) { if (!selMode) return; selMode = false; sel.clear(); document.body.classList.remove('selmode'); if (!norender) render(); }
+function toggleSel(guid) { sel.has(guid) ? sel.delete(guid) : sel.add(guid); updSel(); render(); }
+function updSel() {
+  const show = curShow(), all = (show?.eps || []).length;
+  $('selCount').textContent = sel.size ? `${sel.size} valgt` : 'Vælg afsnit';
+  $('selAll').textContent = sel.size && sel.size === all ? 'Fravælg alle' : 'Vælg alle';
+  ['selHeard', 'selUnheard', 'selDl'].forEach(id => $(id).disabled = !sel.size);
+}
+function addLongPress(r, guid) {
+  let t = null, x, y;
+  r.addEventListener('touchstart', ev => { if (selMode) return; x = ev.touches[0].clientX; y = ev.touches[0].clientY;
+    t = setTimeout(() => { t = null; eatClick = true;
+      if (navigator.vibrate) try { navigator.vibrate(15); } catch {} startSel(guid); }, 500); }, { passive: true });
+  r.addEventListener('touchmove', ev => { if (t && (Math.abs(ev.touches[0].clientX - x) > 8 || Math.abs(ev.touches[0].clientY - y) > 8)) { clearTimeout(t); t = null; } }, { passive: true });
+  const stop = () => { if (t) { clearTimeout(t); t = null; } };
+  r.addEventListener('touchend', stop); r.addEventListener('touchcancel', stop);
+  r.addEventListener('contextmenu', ev => ev.preventDefault());
+}
+$('selDone').onclick = () => endSel();
+$('selAll').onclick = () => { const show = curShow(); if (!show) return;
+  if (sel.size === show.eps.length) sel.clear(); else show.eps.forEach(e => sel.add(e.guid)); updSel(); render(); };
+$('selHeard').onclick = () => { const n = sel.size; sel.forEach(g => markPlayed(g, true)); status(`${n} markeret som hørt`, 2000); endSel(); };
+$('selUnheard').onclick = () => { const n = sel.size; sel.forEach(g => markPlayed(g, false)); status(`${n} markeret som ikke hørt`, 2000); endSel(); };
+$('selDl').onclick = () => { const show = curShow(); if (!show) return;
+  const eps = show.eps.filter(e => sel.has(e.guid) && !downloaded.has(e.guid)); eps.forEach(e => download(show, e));
+  status(eps.length ? `Henter ${eps.length} afsnit…` : 'Afsnittene er allerede hentet', 2500); endSel(); };
 
 
-
+// ---------- Delete an episode (swipe left) ----------
+function deleteEpisode(show, e) {
+  if (downloaded.has(e.guid)) req(tx('readwrite', 'episodes').delete(e.guid)).then(() => downloaded.delete(e.guid)).catch(() => {});
+  if (!pods.hidden.includes(e.guid)) pods.hidden.push(e.guid);
+  if (pods.hidden.length > 2000) pods.hidden.shift();
+  pods.upnext = pods.upnext.filter(q => q.guid !== e.guid);
+  savePods(); updateBadges(); updateQueueBadge(); status('Afsnit slettet', 2000); render();
+}
 
 // ---------- Sort songs ----------
 $('sortBtn').onclick = () => {
@@ -2138,13 +2864,61 @@ $('sortBtn').onclick = () => {
   sheet('Sortér sange efter', Object.entries(SORTS).map(([k, label]) => [(k === cur ? '✓  ' : '') + label, () => { meta.sort = k; saveMeta(); render(TOP); }]));
 };
 
+// ---------- Reorder podcast covers: hold one, then drag it ----------
+var tileClickBlock = 0;
+function addReorder(tile) {
+  let timer = null, drag = false, sx, sy, tiles, rects, from, over, fingerMoved = false;
+  const list = $('list');
+  tile.addEventListener('touchstart', ev => {
+    sx = ev.touches[0].clientX; sy = ev.touches[0].clientY;
+    timer = setTimeout(() => {
+      timer = null; drag = true; fingerMoved = false; tileClickBlock = Date.now() + 600;
+      if (navigator.vibrate) try { navigator.vibrate(15); } catch {}
+      tiles = [...list.querySelectorAll('.tile:not(.add)')]; rects = tiles.map(t => t.getBoundingClientRect());
+      from = over = tiles.indexOf(tile); list.classList.add('reorder'); tile.classList.add('lift'); tile.style.transform = 'scale(1.1)';
+    }, 380);
+  }, { passive: true });
+  tile.addEventListener('touchmove', ev => {
+    const x = ev.touches[0].clientX, y = ev.touches[0].clientY;
+    if (!drag) { if (timer && (Math.abs(x - sx) > 8 || Math.abs(y - sy) > 8)) { clearTimeout(timer); timer = null; } return; }
+    ev.preventDefault();
+    if (Math.abs(x - sx) > 10 || Math.abs(y - sy) > 10) fingerMoved = true;
+    tile.style.transform = `translate(${x - sx}px, ${y - sy}px) scale(1.1)`;
+    // which slot is the finger over?
+    let best = over, bd = 1e9;
+    rects.forEach((r, i) => { const d = Math.hypot(x - (r.left + r.width / 2), y - (r.top + r.height / 2)); if (d < bd) { bd = d; best = i; } });
+    if (best === over) return; over = best;
+    // slide the other covers to show where it will land
+    tiles.forEach((t, i) => {
+      if (t === tile) return;
+      let to = i;
+      if (from < over && i > from && i <= over) to = i - 1;
+      if (from > over && i >= over && i < from) to = i + 1;
+      t.classList.add('moving');
+      t.style.transform = to === i ? '' : `translate(${rects[to].left - rects[i].left}px, ${rects[to].top - rects[i].top}px)`;
+    });
+  }, { passive: false });
+  const end = () => {
+    if (timer) { clearTimeout(timer); timer = null; }
+    if (!drag) return; drag = false; tileClickBlock = Date.now() + 400;
+    if (!fingerMoved) {   // v38: held still and let go = show the podcast's menu (Afmeld etc.)
+      list.classList.remove('reorder'); tile.classList.remove('lift'); tile.style.transform = '';
+      tiles.forEach(t => { t.classList.remove('moving'); t.style.transform = ''; });
+      const sh = showByUrl(tile.dataset.url); if (sh) { menuAnchor = tile; showMenu(sh, false); } return;
+    }
+    const moved = pods.shows.splice(from, 1)[0]; pods.shows.splice(over, 0, moved); savePods();
+    list.classList.remove('reorder'); render();
+  };
+  tile.addEventListener('touchend', end); tile.addEventListener('touchcancel', end);
+  tile.addEventListener('contextmenu', ev => ev.preventDefault());
+}
 
 // ---------- Smooth screen changes ----------
 let lastView = '';
 // Screen changes glide like in iOS: tabs slide sideways, opening a playlist slides in from the right
-const TABS = ['home', 'all', 'fav', 'pl'];
-const viewKey = () => tab + '|' + (openPl || '') + '|' + (openGrp ? openGrp.kind + ':' + openGrp.key : '') + '|' + (tab === 'all' ? meta.libView || '' : '');
-const viewDepth = () => openPl || (tab === 'all' && openGrp) ? 1 : 0;
+const TABS = ['home', 'all', 'fav', 'pl', 'pod'];
+const viewKey = () => tab + '|' + (openPl || '') + '|' + (openGrp ? openGrp.kind + ':' + openGrp.key : '') + '|' + (tab === 'all' ? meta.libView || '' : '') + '|' + (openPod || '');
+const viewDepth = () => openPl || openPod || (tab === 'all' && openGrp) ? 1 : 0;
 let lastTab = tab, lastDepth = 0, vtBusy = false;
 function movePill() {
   const b = document.querySelector('nav button.active'), p = document.querySelector('nav .pill'); if (!b || !p) return;
@@ -2189,6 +2963,7 @@ const MOVE = { push: [-70, 90], pop: [110, -50], left: [-18, 24], right: [18, -2
 const _render = render;
 render = function (arg) {
   if (arg === TOP) wantTop = true;
+  if (selMode && !curShow()) endSel(true);
   const m = $('main'), key = viewKey(), changed = lastView && key !== lastView, dir = changed ? viewDir() : 'fade';
   const anim = changed && !fastTabs && !reduceMotion;
   if (changed) scrollMem[lastView] = m.scrollTop;
@@ -2197,7 +2972,7 @@ render = function (arg) {
   document.documentElement.dataset.dir = dir;
   lastTab = tab; lastDepth = viewDepth();
   const r = _render.apply(this, arguments); movePill();
-  try { localStorage.view = JSON.stringify({ tab, openPl }); } catch {}
+  try { localStorage.view = JSON.stringify({ tab, openPl, openPod }); } catch {}
   if (restoreScroll && $('list').children.length) { const y = restoreScroll; restoreScroll = 0; wantTop = false; setTimeout(() => { m.scrollTop = y; }, 450); }
   if (changed) {
     if (dir === 'pop' && scrollMem[key] != null) m.scrollTop = scrollMem[key];   // back = same place in the list as before
@@ -2220,7 +2995,7 @@ addEventListener('resize', movePill);
 // v49: swipe from the left edge = back (like iOS). The page follows the finger; let go past ~1/4 of the screen (or flick) to go back.
 (() => {
   const m = $('main'); let x0 = null, y0 = 0, t0 = 0, dx = 0, on = false;
-  const canBack = () => !$('back').classList.contains('hidden') && !$('np').classList.contains('open');
+  const canBack = () => !$('back').classList.contains('hidden') && !selMode && !$('np').classList.contains('open');
   const setX = (x, anim) => shown(m).forEach(k => { k.style.transition = anim ? 'transform .28s cubic-bezier(.32,.72,0,1), opacity .28s' : 'none';
     k.style.transform = x ? `translate3d(${x}px,0,0)` : ''; k.style.opacity = x ? String(1 - Math.min(.5, x / innerWidth)) : ''; });
   const clear = () => shown(m).forEach(k => { k.style.transition = k.style.transform = k.style.opacity = ''; });
@@ -2243,7 +3018,7 @@ addEventListener('resize', movePill);
 document.addEventListener('focusout', () => setTimeout(() => { if (!document.activeElement || document.activeElement === document.body) window.scrollTo(0, 0); }, 80));
 if (window.visualViewport) visualViewport.addEventListener('resize', () => { if (visualViewport.height >= window.innerHeight - 1) window.scrollTo(0, 0); });
 
-// ---------- Pull down to read the music library again ----------
+// ---------- Pull down on Podcasts to check for new episodes ----------
 (() => {
   const main = $('main'), ptr = document.createElement('div'); ptr.id = 'ptr';
   ptr.innerHTML = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M20 12a8 8 0 1 1-2.34-5.66"/><path d="M20 4v4.5h-4.5"/></svg>';
@@ -2253,11 +3028,11 @@ if (window.visualViewport) visualViewport.addEventListener('resize', () => { if 
     main.style.transition = ptr.style.transition = t; main.style.transform = p ? `translateY(${p}px)` : '';
     ptr.style.opacity = Math.min(1, p / 40); ptr.style.transform = `translateY(${Math.min(p, LIMIT) * .35}px) rotate(${p * 4}deg)`; };
   main.addEventListener('touchstart', e => {
-    y0 = (!busy && main.scrollTop <= 0 && e.touches.length === 1) ? e.touches[0].clientY : null; pull = 0;   // v53: pull to refresh on every page
+    y0 = (!(tab === 'pod' && openPod === '__queue') && !busy && main.scrollTop <= 0 && e.touches.length === 1 && !$('main').querySelector('.reorder')) ? e.touches[0].clientY : null; pull = 0;   // v53: pull to refresh on every page
   }, { passive: true });
   main.addEventListener('touchmove', e => {
     if (y0 == null) return;
-    if (swiping) { y0 = null; if (pull) set(0, true); pull = 0; return; }
+    if (swiping || selMode || $('list').classList.contains('reorder')) { y0 = null; if (pull) set(0, true); pull = 0; return; }
     const d = e.touches[0].clientY - y0;
     if (d <= 0 || main.scrollTop > 0) { if (pull) set(0, false); y0 = d <= 0 ? y0 : null; pull = 0; return; }
     e.preventDefault(); pull = Math.min(110, d * .5); set(pull, false); ptr.classList.toggle('ready', pull >= LIMIT);
@@ -2267,9 +3042,20 @@ if (window.visualViewport) visualViewport.addEventListener('resize', () => { if 
     if (pull < LIMIT) { pull = 0; set(0, true); return; }
     busy = true; pull = 0; set(52, true); ptr.style.opacity = 1; ptr.classList.add('spin');
     if (navigator.vibrate) try { navigator.vibrate(10); } catch {}
-    const n0 = songs.length; try { await loadSongs(); } catch (err) { console.warn(err); }   // read the library again (songs, covers, playlists)
-    await new Promise(r => setTimeout(r, 350));
-    status(songs.length > n0 ? `${songs.length - n0} nye sange` : `Opdateret · ${songs.length} sange`, 2000);
+    if (tab !== 'pod') {   // v53: music pages – read the library again (songs, covers, playlists)
+      const n0 = songs.length; try { await loadSongs(); } catch (err) { console.warn(err); }
+      await new Promise(r => setTimeout(r, 350));
+      status(songs.length > n0 ? `${songs.length - n0} nye sange` : `Opdateret · ${songs.length} sange`, 2000);
+      ptr.classList.remove('spin', 'ready'); set(0, true); busy = false; return;
+    }
+    const before = pods.shows.reduce((a, s) => a + newCount(s), 0); let failed = '';
+    try {
+      const show = openPod && showByUrl(openPod);
+      if (show) { await refreshShow(show, true); delete show.err; savePods(); updateBadges(); render(); autoDownload(); }   // v48: also fetch the newest after pull-down inside a podcast
+      else await refreshPods(true);
+    } catch (err) { console.warn(err); failed = String(err.message || err); }
+    const added = pods.shows.reduce((a, s) => a + newCount(s), 0) - before;
+    status(!navigator.onLine ? 'Du er offline' : failed ? 'Kunne ikke opdatere: ' + failed.slice(0, 80) : added > 0 ? `${added} ${added > 1 ? 'nye afsnit' : 'nyt afsnit'}` : 'Ingen nye afsnit', 2500);
     ptr.classList.remove('spin', 'ready'); set(0, true); busy = false;
   };
   main.addEventListener('touchend', end); main.addEventListener('touchcancel', end);

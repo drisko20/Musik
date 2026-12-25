@@ -93,6 +93,7 @@ final class LocalServer {
         let parts = first.split(separator: " ")
         let method = parts.first.map(String.init) ?? ""
         var path = parts.count > 1 ? String(parts[1]) : "/"
+        if path.hasPrefix("/p/") { proxy(c, path, head); return }
         if let q = path.firstIndex(where: { $0 == "?" || $0 == "#" }) { path = String(path[..<q]) }
         path = path.removingPercentEncoding ?? path
         if path.hasSuffix("/") { path += "index.html" }
@@ -107,6 +108,51 @@ final class LocalServer {
                 "Cache-Control: no-cache\r\nX-Content-Type-Options: nosniff\r\nConnection: close\r\n\r\n"
         var out = Data(h.utf8)
         if method != "HEAD" { out.append(body) }
+        c.send(content: out, completion: .contentProcessed { _ in c.cancel() })
+    }
+    // v81: podcasts – feeds, søgning, billeder og lyd hentes her (siden må kun tale med sin egen adresse).
+    // Listen over podcasts ligger kun på telefonen. Intet gemmes og intet logges.
+    private func proxy(_ c: NWConnection, _ full: String, _ head: String) {
+        let comps = URLComponents(string: "http://localhost" + full)
+        let kind = comps?.path.replacingOccurrences(of: "/p/", with: "") ?? ""
+        let u = comps?.queryItems?.first(where: { $0.name == "u" })?.value ?? ""
+        var target: URL?
+        if kind == "search" {
+            var q = URLComponents(string: "https://itunes.apple.com/search")!
+            q.queryItems = [URLQueryItem(name: "media", value: "podcast"), URLQueryItem(name: "limit", value: "25"),
+                            URLQueryItem(name: "term", value: String(u.prefix(100)))]
+            target = q.url
+        } else if ["feed", "img", "audio"].contains(kind), let t = URL(string: u),
+                  let sch = t.scheme?.lowercased(), sch == "https" || sch == "http" {
+            target = t
+        }
+        guard let url = target else { send(c, "400 Bad Request", "text/plain", Data("Ugyldig".utf8)); return }
+        var r = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: kind == "audio" ? 120 : 30)
+        r.setValue("MinMusik/1.0 (podcast-afspiller)", forHTTPHeaderField: "User-Agent")
+        if kind == "audio", let range = head.components(separatedBy: "\r\n")
+            .first(where: { $0.lowercased().hasPrefix("range:") })?.dropFirst(6).trimmingCharacters(in: .whitespaces) {
+            r.setValue(range, forHTTPHeaderField: "Range")
+        }
+        URLSession.shared.dataTask(with: r) { [weak self] data, resp, _ in
+            guard let self else { c.cancel(); return }
+            guard let h = resp as? HTTPURLResponse, let data else {
+                self.send(c, "502 Bad Gateway", "text/plain", Data("Kunne ikke hentes".utf8)); return }
+            var type = h.value(forHTTPHeaderField: "Content-Type") ?? "application/octet-stream"
+            if kind == "feed" { type = "text/xml; charset=utf-8" }
+            if kind == "search" { type = "application/json" }
+            if kind == "img" && !type.lowercased().hasPrefix("image/") {
+                self.send(c, "415 Unsupported Media Type", "text/plain", Data()); return }
+            var extra = ""
+            if let cr = h.value(forHTTPHeaderField: "Content-Range") { extra += "Content-Range: \(cr)\r\n" }
+            if kind == "audio" { extra += "Accept-Ranges: bytes\r\n" }
+            let reason = h.statusCode == 206 ? "206 Partial Content" : h.statusCode == 200 ? "200 OK" : "\(h.statusCode) Fejl"
+            self.send(c, reason, type, data, extra)
+        }.resume()
+    }
+    private func send(_ c: NWConnection, _ status: String, _ type: String, _ body: Data, _ extra: String = "") {
+        let h = "HTTP/1.1 \(status)\r\nContent-Type: \(type)\r\nContent-Length: \(body.count)\r\n\(extra)" +
+                "Cache-Control: no-store\r\nX-Content-Type-Options: nosniff\r\nConnection: close\r\n\r\n"
+        var out = Data(h.utf8); out.append(body)
         c.send(content: out, completion: .contentProcessed { _ in c.cancel() })
     }
     static func mime(_ e: String) -> String {
