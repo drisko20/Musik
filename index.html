@@ -2,6 +2,10 @@
 <!--
   Min Musik – version 86 (25.12.2026)
   Ændringslog:
+  v87: Swipe tilbage følger fingeren hele vejen og fortsætter, når man slipper (før sprang siden tilbage og begyndte forfra);
+       den forrige side ses bagved. Beskeder svæver i stedet for at skubbe siden. Mindre arbejde under afspilning af podcasts.
+       Skift mellem sider: den nye glider hen over den gamle, uden at de ses oven i hinanden. Album blinkede (covers rykkede én plads).
+       Låseskærm: pladsen meldes også, når der er pause (farten 0 blev afvist af iPhone).
   v86: Podcasts hakker ikke: billeder gemmes i telefonstørrelse, lange feeds skæres til før læsning, intet tegnes om uden grund. Mangler et billede, findes det hos Apple. "Afspillet"-knappen har fået sit udseende igen. Ny side: Lyttetid (uge, måned, år, altid), kun gemt på telefonen. Hentede filer slettes altid, når afsnittet er hørt. Indstillinger pr. podcast: hentning, notifikationer, kø, hastighed, spring start/slut over. Menuer: kun valgene ruller. De seks gamle ghettoblaster-ikoner er fjernet, ti nye er kommet til. Afsnit kan hentes ned uanset størrelse, og en afbrudt hentning fortsætter, hvor den slap. I iPhone-appen hentes afsnit færdig med låst skærm.
   v85: iPhone-appen lukkede med det samme ved start (iOS 27 kræver en nyere opstart). Rettet. Selve siden er uændret.
   v84: Podcasts: vælg selv, hvor mange nye afsnit der hentes ned automatisk (ingen, 1, 3, 5 eller 10) – under + på Podcasts-fanen, ved import,
@@ -167,7 +171,7 @@
 <meta name="apple-mobile-web-app-title" content="Musik">
 <meta name="theme-color" content="#121214">
 <link rel="manifest" id="mfLink" href="manifest.webmanifest">
-<link rel="apple-touch-icon" id="iconLink" href="apple-touch-icon.png?v=86">
+<link rel="apple-touch-icon" id="iconLink" href="apple-touch-icon.png?v=87">
 <script>/* v60: chosen app icon (dark/light) – used when the app is added to the home screen */
 try { let n = localStorage.getItem('mmIcon'); if (n === 'lys') n = '5'; if (+n > 5 && +n < 12) { localStorage.removeItem('mmIcon'); n = ''; try { webkit.messageHandlers.app.postMessage({ t: 'icon', n: '' }); } catch {} } if (n) { document.getElementById('iconLink').href = 'icons/ikon-' + n + '-180.png'; document.getElementById('mfLink').href = 'icons/m-' + n + '.webmanifest'; } } catch {}</script>
 <style>
@@ -207,7 +211,10 @@ try { let n = localStorage.getItem('mmIcon'); if (n === 'lys') n = '5'; if (+n >
   .search input { width:100%; height:36px; border:none; border-radius:10px; background:var(--fill); color:var(--text);
     font:inherit; font-size:17px; padding:0 10px 0 32px; outline:none; -webkit-appearance:none; }
   .search input::placeholder { color:var(--dim); }
-  #status { text-align:center; color:var(--dim); font-size:13px; min-height:0; margin:-6px 16px 8px; }
+  /* v87: beskeder svæver over afspilleren i stedet for at skubbe hele siden ned og op */
+  #status { position:fixed; left:50%; bottom:calc(env(safe-area-inset-bottom) + 158px); transform:translateX(-50%); z-index:4; width:max-content; max-width:84vw; box-sizing:border-box;
+    padding:9px 16px; border-radius:20px; text-align:center; color:#fff; font-size:14px; line-height:1.3; background:rgba(44,44,50,.96); box-shadow:inset 0 0 0 .5px rgba(255,255,255,.18), 0 8px 24px rgba(0,0,0,.4); pointer-events:none; }
+  .ghost #status { display:none; }
   #status:empty { display:none; }
   #syncBtn.spin svg { animation:spin 1s linear infinite; }
   @keyframes spin { to { transform:rotate(360deg); } }
@@ -913,6 +920,11 @@ try { let n = localStorage.getItem('mmIcon'); if (n === 'lys') n = '5'; if (+n >
   .hmix .mtop { position:relative; z-index:1; padding:14px 16px; text-shadow:0 1px 6px rgba(0,0,0,.5); }
   .hmix .pb { -webkit-backdrop-filter:blur(12px) saturate(180%) !important; backdrop-filter:blur(12px) saturate(180%) !important; background:rgba(255,255,255,.18) !important; }
   .hmix::before { z-index:2; }
+  /* v87: swipe tilbage: siden er ét lag, der glider hen over den forrige */
+  #main.swiping { z-index:2; will-change:transform; box-shadow:-12px 0 32px rgba(0,0,0,.45);
+    background:linear-gradient(180deg, #121214 0%, #08080a 50%, #030304 100%); }
+  #main.under { z-index:1; will-change:transform, opacity; pointer-events:none; animation:none; }
+  #main.under.over { z-index:3; background:linear-gradient(180deg, #121214 0%, #08080a 50%, #030304 100%); }
   /* v77: mere flydende. Glas-sløring (backdrop-filter) på ting, der glider med skærmen, får iPhone til at regne sløringen om i hvert billede.
      Baggrunden bag dem er næsten ensfarvet mørk, så sløringen kunne ikke ses – den er fjernet her. Bundbjælke, mini-afspiller, menuer og bokse beholder den. */
   #main .topbar .round, #main .topbar .tb, #main .lseg, #main .actbar .act, #main .podhead .pbtn, #main .podhead .psearch,
@@ -1019,9 +1031,42 @@ body.selmode #selbar { transform:none; visibility:visible; transition:transform 
   #bottom, nav, #mini, #selbar { will-change:transform; }
 #dlg .box, #selbar { background:linear-gradient(160deg, rgba(255,255,255,.16), rgba(255,255,255,.03) 40%, rgba(255,255,255,.06)), rgba(38,36,46,.3) !important; }
 
+  /* v87: Afspil og Bland deler hele bredden (D) */
+  .actbar .act { flex:1 1 0 !important; height:44px !important; border-radius:22px !important; font-size:16px !important; }
+  .actbar .act svg { width:17px; height:17px; }
+  /* v87: "Vælg afsnit"-bjælken i samme glas som menuer og bundbjælke, med knapper som Afspil og Bland */
+  #selbar { left:14px !important; right:14px !important; padding:12px !important; border:0 !important; border-radius:34px !important; background:rgba(30,29,36,.55) !important;
+    -webkit-backdrop-filter:blur(24px) saturate(190%) !important; backdrop-filter:blur(24px) saturate(190%) !important; box-shadow:0 18px 50px rgba(0,0,0,.4) !important; }
+  #selbar::before, #selbar button::before { content:""; position:absolute; inset:0; border-radius:inherit; padding:1px; pointer-events:none; background:var(--lg-rimg);
+    -webkit-mask:linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite:xor; mask-composite:exclude; }
+  #selbar button { position:relative; display:flex; align-items:center; justify-content:center; gap:7px; height:44px; min-height:44px; border-radius:22px; background:rgba(255,255,255,.07) !important;
+    color:var(--text) !important; font-size:15px !important; font-weight:600 !important; white-space:nowrap; transition:transform .15s, opacity .2s; }
+  #selbar button:active { transform:scale(.96); background:rgba(255,255,255,.16) !important; }
+  #selbar .top { gap:8px; } #selbar .top button { padding:0 16px !important; } #selbar .top .done { color:var(--accent) !important; }
+  #selbar .top b { flex:1; text-align:center; font-size:15px; color:var(--text); }
+  #selbar .acts { margin-top:10px !important; } #selbar .acts button { flex:1 1 0; padding:0 6px; } #selbar svg { width:18px; height:18px; flex:none; }
+
   /* v78: Dagens mix dobbelt så stor, med 20 covers */
   .hmix { min-height:312px !important; }
   .hmix .mbg { grid-template-rows:repeat(4, 1fr) !important; }
+  /* v87: ens gennemsigtighed i hele appen (D). To slags glas og ikke flere:
+     --g-float = alt, der svæver over noget (afspiller, bundbjælke, menuer, dialoger, Vælg afsnit, beskeder)
+     --g-flat  = alt, der ligger på siden (knapper, felter, rækker, kort). Nye flader skal bruge en af de to. */
+  :root { --g-float:linear-gradient(150deg, rgba(255,255,255,.12), rgba(255,255,255,.02) 40%, rgba(255,255,255,.06)), rgba(24,22,32,.3); --g-blur:blur(9px) saturate(180%);
+    --g-flat:rgba(255,255,255,.07); --g-on:rgba(255,255,255,.13); --g-line:rgba(255,255,255,.12); }
+  #mini, nav, #sheet.menu .mn, #sheet:not(.menu) .grp, #dlg .box, #selbar, #status, #ptr {
+    background:var(--g-float) !important; -webkit-backdrop-filter:var(--g-blur) !important; backdrop-filter:var(--g-blur) !important; }
+  #main .topbar .round, #main .topbar .tb, #main .lseg, #main .actbar .act, #main .podhead .pbtn, #main .podhead .pbtn.main, #main .podhead .psearch, #main .search input,
+  #main .row, #main .stcard, #main .stp, #main .group:not(.grid):not(#list), #mini #miniPlay, #mini #miniPrev, #mini #miniNext, #selbar button, #dlg .cancel,
+  #np .ctrl .main, #np .ctrl #prev, #np .ctrl #next, #np .npq .txtb, #np .npq #npQueue, #np .info #npFav { background:var(--g-flat) !important; }
+  #np .ctrl .main, #np .ctrl #prev, #np .ctrl #next, #np .npq .txtb, #np .npq #npQueue, #np .info #npFav { -webkit-backdrop-filter:none !important; backdrop-filter:none !important; }
+  nav .pill, .lseg button.on, #main .row.playing { background:var(--g-on) !important; }
+  #main .hmix .pb { background:rgba(24,22,32,.45) !important; }
+  #main .row, #main .stcard, #main .stp { border-color:var(--g-line) !important; }
+  #main .row.playing { border-color:rgba(255,255,255,.2) !important; }
+  #main .row:active { background:var(--g-on) !important; } #main .row.dragging { background:rgba(60,58,72,.92) !important; }
+  #main .podhead .psearch { box-shadow:inset 0 0 0 .5px var(--g-line) !important; }
+  #main .podhead .pbtn.main { border-color:transparent !important; box-shadow:none !important; }
 </style>
 </head>
 <body>
@@ -1095,7 +1140,7 @@ body.selmode #selbar { transform:none; visibility:visible; transition:transform 
 <div id="sheet"></div>
 <div id="selbar" aria-label="Valgte afsnit">
   <div class="top"><button id="selAll">Vælg alle</button><b id="selCount">0 valgt</b><button id="selDone" class="done">Færdig</button></div>
-  <div class="acts"><button id="selHeard">Hørt</button><button id="selUnheard">Ikke hørt</button><button id="selDl">Hent ned</button></div>
+  <div class="acts"><button id="selHeard"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m8 12.3 2.8 2.8L16 9.6"/></svg>Hørt</button><button id="selUnheard"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/></svg>Ikke hørt</button><button id="selDl"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11m0 0 4.5-4.5M12 15l-4.5-4.5M5 19.5h14"/></svg>Hent ned</button></div>
 </div>
 <div id="dlg" role="dialog" aria-modal="true"></div>
 <audio id="audio" preload="auto"></audio>
@@ -1321,6 +1366,7 @@ var rowsToken = 0;
 function render() {
   rowsToken++; $('podx').textContent = ''; $('statBtn').classList.add('hidden'); $('list').classList.remove('sbars', 'bars');
   if (tab === 'pod') return renderPod();
+  $('queueBtn').classList.add('hidden'); $('search').placeholder = 'Søg';   // v87: these two belong to Podcasts and stayed behind in the other tabs
   $('bellBtn').classList.add('hidden'); $('syncBtn').classList.toggle('hidden', tab !== 'all'); $('setBtn').classList.toggle('hidden', tab !== 'all' && tab !== 'home'); $('syncBtn').classList.add('hidden'); $('sortBtn').classList.toggle('hidden', !(tab === 'all' || tab === 'fav')); $('backLabel').textContent = 'Playlister'; $('title').classList.remove('long');
   const pl = openPl && meta.playlists.find(p => p.id === openPl);
   const plList = tab === 'pl' && !pl;
@@ -1911,9 +1957,10 @@ function paintSeek() { const m = +$('seek').max || 1; $('seek').style.setPropert
 // v48: robust jumping in the track – from the bar in the app and from the lock screen
 const dur = () => isFinite(audio.duration) && audio.duration > 0 ? audio.duration : 0;
 function setMax() { if (dur()) { $('seek').max = dur(); $('dur').textContent = '-' + fmt(dur() - audio.currentTime); paintSeek(); posState(); } }
+let posErr = '';
 function posState() {
   if (!('mediaSession' in navigator) || !navigator.mediaSession.setPositionState || !dur()) return;
-  try { navigator.mediaSession.setPositionState({ duration: dur(), playbackRate: audio.paused ? 0 : (audio.playbackRate || 1), position: Math.min(audio.currentTime, dur()) }); } catch {}
+  try { navigator.mediaSession.setPositionState({ duration: dur(), playbackRate: audio.playbackRate || 1, position: Math.min(audio.currentTime, dur()) }); posErr = ''; } catch (e) { posErr = String(e.message || e); }   // v87: a rate of 0 is refused by iPhone, so the lock screen never heard about a jump while paused
 }
 // v49: a short log of the last jumps (only on this phone) – shown in the error report
 const seekLog = [];
@@ -2025,7 +2072,7 @@ audio.addEventListener('playing', () => { clearTimeout(regT); regT = setTimeout(
 const PX = (kind, u) => 'p/' + kind + '?u=' + encodeURIComponent(u);
 const PX_OK = !/github\.io$/i.test(location.hostname);   // the old github.io address has no /p/ – podcasts only work on musik.drikad.workers.dev
 const POD_KEY = 'minmusik-pods';
-function loadPods() { try { return JSON.parse(localStorage.getItem(POD_KEY)) || {}; } catch { return {}; } }
+function loadPods() { try { const p = JSON.parse(localStorage.getItem(POD_KEY)) || {}; const q = JSON.parse(localStorage.podPos || 'null'); if (q && q.pos) { p.pos = q.pos; p.lastAt = q.lastAt; } return p; } catch { return {}; } }
 // v42: progress bar on the playing episode's row and under the mini player
 let lastProg = 0;
 function showProgress() {
@@ -2054,7 +2101,8 @@ function saveNow(force) {
 async function restoreNow() {
   if (nowItem) return; let v; try { v = JSON.parse(localStorage.nowPlaying || 'null'); } catch {} if (!v) return;
   if (v.kind === 'song') { queue = (v.queue || []).filter(id => byId(id)); qpos = queue.indexOf((v.queue || [])[v.qpos]); if (qpos < 0) return; await playCurrent(true, v.t); }
-  else if (v.ep && v.ep.url) { if (v.t) pods.pos[v.ep.guid] = v.t; await playEpisode(showByUrl(v.show.url) || v.show, v.ep, true); }
+  else if (v.ep && v.ep.url) { if (!pods.np87) { pods.np87 = 1; savePods(); if (isHeard(v.ep.guid)) return localStorage.removeItem('nowPlaying'); }   // v87: once: an already heard episode left behind by v85
+    if (v.t) pods.pos[v.ep.guid] = v.t; await playEpisode(showByUrl(v.show.url) || v.show, v.ep, true); }
   if ('mediaSession' in navigator) try { navigator.mediaSession.playbackState = 'paused'; } catch {}
 }
 addEventListener('pagehide', () => { savePos(true); saveNow(true); });
@@ -2066,7 +2114,7 @@ let pods = Object.assign({ shows: [], removed: [], pos: {}, played: [], upnext: 
 ['yt', 'ytSeen', 'ytHidden', 'ytChOff'].forEach(k => localStorage.removeItem(k));   // v47: YouTube removed
 // v83: is there no room for the whole list (many podcasts), save fewer old episodes instead of losing the list
 function savePods() {
-  for (const max of [100, 40, 15, 5]) try { localStorage.setItem(POD_KEY, JSON.stringify(max === 100 ? pods : { ...pods, shows: pods.shows.map(s => ({ ...s, eps: (s.eps || []).slice(0, max) })) })); break; } catch (e) { console.warn(e); }
+  for (const max of [100, 40, 15, 5]) try { localStorage.setItem(POD_KEY, JSON.stringify(max === 100 ? pods : { ...pods, shows: pods.shows.map(s => ({ ...s, eps: (s.eps || []).slice(0, max) })) })); localStorage.removeItem('podPos'); break; } catch (e) { console.warn(e); }
   tellApp();
 }
 // v82: iPhone-appen holder øje med nye afsnit i baggrunden og sender en notifikation (kun i appen, ikke web-versionen)
@@ -2696,7 +2744,7 @@ function savePos(force) {
   pods.lastAt = pods.lastAt || {}; pods.lastAt[nowItem.guid] = Date.now();   // v44: for "Fortsæt"
   { const k = Object.keys(pods.lastAt); if (k.length > 100) delete pods.lastAt[k[0]]; }
   const keys = Object.keys(pods.pos); if (keys.length > 300) delete pods.pos[keys[0]];
-  savePods();
+  try { localStorage.podPos = JSON.stringify({ pos: pods.pos, lastAt: pods.lastAt }); } catch { savePods(); }   // v87: only the place in the episode, not every podcast, every 5 seconds
 }
 function markPlayed(guid, on) { markMany([guid], on); }
 function markMany(guids, on) {   // v86: many at once is saved once; room for 5000 (1000 was too few with many podcasts)
@@ -2843,7 +2891,7 @@ function pickIcon() {
   const cur = iconNo(), app = window.MinMusikApp && window.webkit?.messageHandlers?.app;
   const set = n => {
     if (n) localStorage.setItem('mmIcon', n); else localStorage.removeItem('mmIcon');
-    $('iconLink').href = n ? 'icons/ikon-' + n + '-180.png' : 'apple-touch-icon.png?v=86';
+    $('iconLink').href = n ? 'icons/ikon-' + n + '-180.png' : 'apple-touch-icon.png?v=87';
     $('mfLink').href = n ? 'icons/m-' + n + '.webmanifest' : 'manifest.webmanifest';
     if (app) { app.postMessage({ t: 'icon', n }); return; }   // iPhone viser selv en besked om det nye ikon
     dialog({ title: 'Ikon valgt', alert: true, ok: 'OK',
@@ -2851,7 +2899,7 @@ function pickIcon() {
         ? 'iPhone skifter ikke ikonet på en web-app, der allerede ligger på hjemmeskærmen. Vælg ikonet i Safari, lige før du trykker Del → Føj til hjemmeskærm.'
         : 'Tryk nu Del → Føj til hjemmeskærm, så bruges dette ikon.' });
   };
-  sheet('App-ikon', ICONS.map(([n, name]) => [name, () => set(n), '', n ? 'icons/ikon-' + n + '-180.png' : 'icon-192.png?v=86', cur === n ? '✓ Valgt' : '']));
+  sheet('App-ikon', ICONS.map(([n, name]) => [name, () => set(n), '', n ? 'icons/ikon-' + n + '-180.png' : 'icon-192.png?v=87', cur === n ? '✓ Valgt' : '']));
 }
 $('setBtn').onclick = () => sheet(`Indstillinger · version ${APP_VERSION}`, [
   ['Gem backup', saveBackup],
@@ -3114,8 +3162,8 @@ function b64u(s) { const p = '='.repeat((4 - s.length % 4) % 4), b = atob((s + p
 // ---------- Start ----------
 
 // ---------- v44: version, "Nyt i denne version", error log, backup reminder, car view ----------
-const APP_VERSION = 86;
-const WHATS_NEW = ['Ti nye app-ikoner (tandhjulet på Hjem)', 'Afsnit kan hentes ned uanset størrelse', 'iPhone-appen: afsnit hentes færdig med låst skærm', 'Hver podcast har egne indstillinger: tryk på tandhjulet inde i podcasten', 'Hørte afsnit slettes fra telefonen, så de ikke fylder', 'Lyttetid: se hvor meget du lytter til podcasts (knappen med søjlerne på Podcasts)', 'Podcasts kører glattere, og billederne er der med det samme', 'Mangler en podcast sit billede, finder appen det selv', 'iPhone-appen åbner, som den skal (den lukkede ved start)', 'Vælg selv, hvor mange afsnit der hentes ned: ingen, 1, 3, 5 eller 10 – for alle eller for hver podcast', 'Importér alle dine podcasts fra Pocket Casts på én gang: tryk + på Podcasts-fanen', 'iPhone-appen giver besked, når der kommer nye afsnit af dine podcasts', 'I iPhone-appen spiller musikken videre efter et opkald'];
+const APP_VERSION = 87;
+const WHATS_NEW = ['Swipe tilbage glider nu uden hak, og den forrige side ligger bagved', 'Beskeder skubber ikke længere siden op og ned', 'Kø-knappen fra Podcasts ligger ikke længere oven i de andre faner', 'Album-siden blinker ikke længere, når du skifter til Sange eller Kunstnere', 'Spoling på låseskærmen virker nu også, når der er pause', 'Nyt udseende til Vælg afsnit, og Afspil og Bland fylder hele bredden', 'Samme gennemsigtighed på alle knapper, felter, menuer og bjælker'];
 // Error log: the app keeps its last errors (never your songs or data) so they can be sent to Claude
 function logErr(msg, real) { try { const l = JSON.parse(localStorage.errLog || '[]'); l.push({ t: new Date().toISOString().slice(0, 16), v: APP_VERSION, m: String(msg).slice(0, 220) });
   localStorage.errLog = JSON.stringify(l.slice(-30));
@@ -3135,7 +3183,7 @@ async function copyReport() {
   const txt = [`Min Musik v${APP_VERSION}`, `Hjemmeskærm: ${navigator.standalone ? 'ja' : 'nej'}`, `Enhed: ${navigator.userAgent.replace(/\) .*/, ')')}`,
     `Sange: ${songs.length} · Playlister: ${meta.playlists.length} · Favoritter: ${meta.favs.length}`,
     ...pods.shows.map(x => `- ${x.title}: nyeste ${x.eps && x.eps[0] ? new Date(x.eps[0].date).toISOString().slice(0, 10) : '?'}, hentet ${x.ok ? new Date(x.ok).toISOString().slice(5, 16) : 'aldrig'}, ${x.diag || ''}${x.err ? ' FEJL: ' + x.err : ''}${x.dlNote ? ', ' + x.dlNote : ''}`),
-    '', 'Låseskærm-knapper: ' + lockLog, '', 'Spolinger:', ...(JSON.parse(localStorage.seekLog || '[]').length ? JSON.parse(localStorage.seekLog) : ['ingen endnu']),
+    '', 'Låseskærm-knapper: ' + lockLog + (posErr ? ' · plads afvist: ' + posErr : ''), '', 'Spolinger:', ...(JSON.parse(localStorage.seekLog || '[]').length ? JSON.parse(localStorage.seekLog) : ['ingen endnu']),
     '', l.length ? l.map(x => `${x.t} v${x.v}: ${x.m}`).join('\n') : 'Ingen fejl gemt.'].join('\n');
   localStorage.errNew = ''; errDot();
   try { await navigator.clipboard.writeText(txt); await dialog({ title: 'Fejlrapport kopieret', msg: 'Sæt den ind i beskeden til Claude. Den indeholder kun fejlbeskeder – ingen sange eller personlige data.', ok: 'OK', alert: true }); }
@@ -3346,6 +3394,7 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) saveS
 const TOP = 'top', reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const EASE = 'cubic-bezier(.32,.72,0,1)', scrollMem = {};
 let wantTop = false, ghost = null;
+const under = new Map(); let backSwipe = false, renderLater = false;   // v87: a picture of the page you came from, shown behind while you swipe back
 const shown = m => [...m.children].filter(k => k.offsetParent !== null);
 function viewDir() {
   const ti = TABS.indexOf(tab) - TABS.indexOf(lastTab), dd = viewDepth() - lastDepth;
@@ -3354,7 +3403,7 @@ function viewDir() {
 // copy of the visible part of the screen (same look, no ids that the app looks up first – it sits after the real one)
 function makeGhost(m) {
   const g = m.cloneNode(false), top = m.scrollTop, H = innerHeight;
-  g.removeAttribute('id'); g.id = 'main'; g.className = m.className + ' ghost'; g.setAttribute('aria-hidden', 'true'); g.inert = true;
+  g.removeAttribute('id'); g.id = 'main'; g.className = m.className.replace('swiping', '') + ' ghost'; g.setAttribute('aria-hidden', 'true'); g.inert = true;
   for (const k of shown(m)) {
     if (k.id !== 'list' || k.children.length < 40) { g.append(k.cloneNode(true)); continue; }
     const l = k.cloneNode(false), kids = [...k.children]; let skipped = 0, first = null;
@@ -3362,7 +3411,8 @@ function makeGhost(m) {
       const rr = r.getBoundingClientRect();
       if (rr.bottom < -60) { skipped = rr.bottom; continue; }
       if (rr.top > H + 60) break;
-      if (!first) { first = r; const sp = document.createElement('div'); sp.style.height = Math.max(0, r.offsetTop - kids[0].offsetTop) + 'px'; l.append(sp); }
+      if (!first) { first = r; const sp = document.createElement('div'); const h = r.offsetTop - kids[0].offsetTop, grid = l.classList.contains('agrid') || l.classList.contains('grid');   // v87: in a grid the filler must take a whole row, or every cover moves one place
+        if (grid) sp.style.cssText = 'grid-column:1/-1;margin-bottom:-' + (parseFloat(getComputedStyle(k).rowGap) || 0) + 'px'; sp.style.height = Math.max(0, h) + 'px'; if (h > 0) l.append(sp); }
       l.append(r.cloneNode(true));
     }
     g.append(l);
@@ -3370,16 +3420,19 @@ function makeGhost(m) {
   m.after(g); g.scrollTop = top;
   return g;
 }
-const MOVE = { push: [-70, 90], pop: [110, -50], left: [-18, 24], right: [18, -24], fade: [0, 0] };   // px: old copy moves / new starts at
+const MOVE = { left: [-18, 24], right: [18, -24], fade: [0, 0] };   // px: old copy moves / new starts at
+const stopMove = m => { m.getAnimations().forEach(a => a.cancel()); if (!backSwipe) m.classList.remove('swiping'); if (ghost) { ghost.remove(); ghost = null; } };
 const _render = render;
 render = function (arg) {
+  if (backSwipe && arg !== TOP) { renderLater = true; return; }   // v87: never rebuild the page under the finger
   if (arg === TOP) wantTop = true;
   if (selMode && !curShow()) endSel(true);
   const m = $('main'), key = viewKey(), changed = lastView && key !== lastView, dir = changed ? viewDir() : 'fade';
   const anim = changed && !fastTabs && !reduceMotion;
   if (changed) scrollMem[lastView] = m.scrollTop;
-  if (anim && ghost) { ghost.remove(); ghost = null; }
+  if (changed) stopMove(m);
   const g = anim ? makeGhost(m) : null;
+  if (changed && dir === 'push') { const k = g ? g.cloneNode(true) : makeGhost(m); if (!g) k.remove(); under.set(key, { el: k, top: m.scrollTop }); if (under.size > 6) under.delete(under.keys().next().value); }
   document.documentElement.dataset.dir = dir;
   lastTab = tab; lastDepth = viewDepth();
   const r = _render.apply(this, arguments); movePill();
@@ -3391,36 +3444,59 @@ render = function (arg) {
   } else if (wantTop) m.scrollTop = 0;
   lastView = key; wantTop = false;
   if (anim) {
-    const [out, inn] = MOVE[dir], ms = dir === 'push' || dir === 'pop' ? 380 : 260;
     ghost = g;
-    const ga = g.animate([{ opacity: 1, transform: 'translate3d(0,0,0)' }, { opacity: 0, transform: `translate3d(${out}px,0,0)` }],
-      { duration: ms * .7, delay: 34, easing: 'cubic-bezier(.3,0,.6,1)', fill: 'both' });
-    ga.onfinish = () => { g.remove(); if (ghost === g) ghost = null; };
-    shown(m).forEach(k => k.animate([{ opacity: 0, transform: `translate3d(${inn}px,0,0)` }, { opacity: 1, transform: 'translate3d(0,0,0)' }],
-      { duration: ms, delay: 34, easing: EASE, fill: 'backwards' }));
+    if (dir === 'push' || dir === 'pop') {   // v87: like the swipe: one whole page slides over the other, never two see-through pages on top of each other
+      const o = { duration: 400, easing: 'cubic-bezier(.32,.72,0,1)', fill: 'both' }, W = innerWidth, push = dir === 'push', top = push ? m : g, low = push ? g : m;
+      const far = [{ transform: `translate3d(${W}px,0,0)` }, { transform: 'translate3d(0,0,0)' }], back = [{ transform: `translate3d(${-W * .28}px,0,0)`, opacity: .55 }, { transform: 'translate3d(0,0,0)', opacity: 1 }];
+      if (push) m.classList.add('swiping'); else g.classList.add('under', 'over');
+      const ta = top.animate(push ? far : far.reverse(), o), la = low.animate(push ? back.reverse() : back, o);
+      ta.onfinish = () => { if (ghost !== g) return; g.remove(); ghost = null; ta.cancel(); la.cancel(); if (!backSwipe) m.classList.remove('swiping'); };
+    } else {   // tabs and Sange/Album/Kunstnere: the old one is gone before the new one shows
+      const [out, inn] = MOVE[dir] || MOVE.fade;
+      const ga = g.animate([{ opacity: 1, transform: 'translate3d(0,0,0)' }, { opacity: 0, transform: `translate3d(${out}px,0,0)` }], { duration: 90, easing: 'linear', fill: 'both' });
+      ga.onfinish = () => { g.remove(); if (ghost === g) ghost = null; };
+      shown(m).forEach(k => k.animate([{ opacity: 0, transform: `translate3d(${inn}px,0,0)` }, { opacity: 1, transform: 'translate3d(0,0,0)' }],
+        { duration: 220, delay: 80, easing: EASE, fill: 'backwards' }));
+    }
   }
   fastTabs = false;
   return r;
 };
 addEventListener('resize', movePill);
-// v49: swipe from the left edge = back (like iOS). The page follows the finger; let go past ~1/4 of the screen (or flick) to go back.
+// v49/v87: swipe from the left edge = back, like iOS: the whole page follows the finger as one layer, the page you came from
+// lies behind it, and when you let go it carries on from where the finger was. The real page is built only when nothing moves.
 (() => {
-  const m = $('main'); let x0 = null, y0 = 0, t0 = 0, dx = 0, on = false;
-  const canBack = () => !$('back').classList.contains('hidden') && !selMode && !$('np').classList.contains('open');
-  const setX = (x, anim) => shown(m).forEach(k => { k.style.transition = anim ? 'transform .28s cubic-bezier(.32,.72,0,1), opacity .28s' : 'none';
-    k.style.transform = x ? `translate3d(${x}px,0,0)` : ''; k.style.opacity = x ? String(1 - Math.min(.5, x / innerWidth)) : ''; });
-  const clear = () => shown(m).forEach(k => { k.style.transition = k.style.transform = k.style.opacity = ''; });
-  m.addEventListener('touchstart', e => { const t = e.touches[0]; x0 = e.touches.length === 1 && t.clientX < 26 && canBack() ? t.clientX : null; y0 = t.clientY; t0 = performance.now(); dx = 0; on = false; }, { passive: true, capture: true });
+  const m = $('main'), W = () => innerWidth; let x0 = null, y0 = 0, dx = 0, on = false, busy = false, u = null, trail = [];
+  const canBack = () => !busy && !$('back').classList.contains('hidden') && !selMode && !$('np').classList.contains('open');
+  const setX = x => { m.style.transform = `translate3d(${x}px,0,0)`; if (u) { const p = Math.min(1, x / W()); u.style.transform = `translate3d(${(p - 1) * W() * .28}px,0,0)`; u.style.opacity = .55 + .45 * p; } };
+  const begin = () => {
+    on = true; stopMove(m); backSwipe = true; shown(m).forEach(k => k.getAnimations().forEach(a => a.finish()));
+    const v = under.get(viewKey()); if (v) { u = v.el; u.classList.add('under'); m.after(u); u.scrollTop = v.top; }
+    m.classList.add('swiping');
+  };
+  const done = () => { m.classList.remove('swiping'); m.style.transition = m.style.transform = ''; backSwipe = busy = on = false; if (renderLater) { renderLater = false; render(); } };
+  const glide = (to, ms, then) => {
+    busy = true; const t = `transform ${ms}ms cubic-bezier(.25,.8,.3,1)`; m.style.transition = t; if (u) u.style.transition = t + `, opacity ${ms}ms linear`;
+    m.getBoundingClientRect(); setX(to); setTimeout(then, ms + 20);
+  };
+  m.addEventListener('touchstart', e => { const t = e.touches[0]; x0 = e.touches.length === 1 && t.clientX < 26 && canBack() ? t.clientX : null; y0 = t.clientY; dx = 0; if (!busy) on = false; trail = []; }, { passive: true, capture: true });
   m.addEventListener('touchmove', e => {
     if (x0 == null) return; const t = e.touches[0], ddx = t.clientX - x0, ddy = t.clientY - y0;
-    if (!on) { if (Math.abs(ddy) > 12 && Math.abs(ddy) > ddx) { x0 = null; return; } if (ddx < 8) return; on = true; }
-    e.stopPropagation(); if (e.cancelable) e.preventDefault(); dx = Math.max(0, ddx); setX(dx);
+    if (!on) { if (Math.abs(ddy) > 12 && Math.abs(ddy) > ddx) { x0 = null; return; } if (ddx < 8) return; x0 += ddx; begin(); }   // start from 0, so it doesn't jump the first 8 px
+    e.stopPropagation(); if (e.cancelable) e.preventDefault(); dx = Math.max(0, t.clientX - x0); trail.push([performance.now(), dx]); if (trail.length > 6) trail.shift(); setX(dx);
   }, { passive: false, capture: true });
   const end = e => {
     if (x0 == null) return; x0 = null; if (!on) return; e.stopPropagation(); on = false;
-    const fast = dx > 40 && dx / (performance.now() - t0) > .5;
-    if (dx > innerWidth * .25 || fast) { clear(); eatClick = true; setTimeout(() => { eatClick = false; }, 400); $('back').click(); }
-    else { setX(0, true); setTimeout(clear, 300); }
+    const [t1, d1] = trail[0] || [0, 0], v = (dx - d1) / Math.max(1, performance.now() - t1);   // speed right now (px per ms)
+    if (e.type === 'touchend' && v > -.2 && (dx > W() * .33 || (dx > 24 && v > .4))) {
+      eatClick = true;
+      glide(W(), Math.round(Math.min(300, Math.max(150, (W() - dx) / Math.max(v, 1.1)))), () => {
+        const old = u; u = null; if (old) { old.style.transition = 'none'; old.style.transform = old.style.opacity = ''; old.classList.add('over'); }   // keep the picture on top until the real page is drawn
+        under.delete(viewKey()); fastTabs = true; renderLater = false; backSwipe = false; m.style.transition = 'none'; m.style.transform = '';
+        $('back').click(); done(); setTimeout(() => { eatClick = false; }, 60);
+        if (old) setTimeout(() => requestAnimationFrame(() => old.remove()), 120);
+      });
+    } else glide(0, 240, () => { if (u) { u.remove(); u.style.cssText = ''; u.classList.remove('under'); u = null; } done(); });
   };
   m.addEventListener('touchend', end, { capture: true }); m.addEventListener('touchcancel', end, { capture: true });
 })();
@@ -3443,7 +3519,7 @@ if (window.visualViewport) visualViewport.addEventListener('resize', () => { if 
   }, { passive: true });
   main.addEventListener('touchmove', e => {
     if (y0 == null) return;
-    if (swiping || selMode || $('list').classList.contains('reorder')) { y0 = null; if (pull) set(0, true); pull = 0; return; }
+    if (swiping || backSwipe || selMode || $('list').classList.contains('reorder')) { y0 = null; if (pull) set(0, true); pull = 0; return; }
     const d = e.touches[0].clientY - y0;
     if (d <= 0 || main.scrollTop > 0) { if (pull) set(0, false); y0 = d <= 0 ? y0 : null; pull = 0; return; }
     e.preventDefault(); pull = Math.min(110, d * .5); set(pull, false); ptr.classList.toggle('ready', pull >= LIMIT);
