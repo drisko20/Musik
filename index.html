@@ -714,6 +714,7 @@ try { let n = localStorage.getItem('mmIcon'); if (n === 'lys') n = '5'; if (n) {
   #list.bars .row.ep > .dot { width:6px; height:6px; }
   #list.bars .row.ep > .heardck { width:12px; height:12px; left:4px; top:12px; }
   #list.bars .row.ep > .heardck svg { width:9px; height:9px; }
+  #list.bars .row.ep.playing > .heardck { display:none; }
   #list.bars .etop { font-size:10.5px; font-weight:600; letter-spacing:.04em; text-transform:uppercase; color:rgba(235,235,245,.45); margin-bottom:1px; }
   #list.bars .name2 { font-size:14.5px; font-weight:600; line-height:1.22; -webkit-line-clamp:1; }
   #list.bars .artist { font-size:12px; margin-top:1px; }
@@ -1901,7 +1902,7 @@ $('repeat').onclick = () => { repeat = !repeat; $('repeat').classList.toggle('on
 
 audio.addEventListener('play', () => { if (metaNow) setMeta(...metaNow); });
 audio.onplay = audio.onpause = () => { syncPlay(); savePos(true); saveNow(true); if ('mediaSession' in navigator) try { navigator.mediaSession.playbackState = audio.paused ? 'paused' : 'playing'; } catch {} };
-audio.onended = () => { if (sleepAtEnd) { sleepAtEnd = false; updSleep(); if (nowItem?.kind === 'ep') { markPlayed(nowItem.guid, true); render(); } return; } nowItem?.kind === 'ep' ? episodeEnded() : next(true); };
+audio.onended = () => { if (sleepAtEnd) { sleepAtEnd = false; updSleep(); if (nowItem?.kind === 'ep') { markPlayed(nowItem.guid, true); clearEp(); render(); } return; } nowItem?.kind === 'ep' ? episodeEnded() : next(true); };
 let seeking = false;
 function paintSeek() { const m = +$('seek').max || 1; $('seek').style.setProperty('--p', ($('seek').value / m * 100) + '%'); }
 // v48: robust jumping in the track – from the bar in the app and from the lock screen
@@ -2274,7 +2275,7 @@ function renderPod() {
   const n = newCount(show), nowGuid = nowItem?.kind === 'ep' && nowItem.guid;
   list.classList.add('bars'); podHeader(show, n);
   // v48: played episodes are kept in a folded "Afspillet" section at the bottom
-  const eps = (show.eps || []).filter(e => !isHidden(e)), isPlayed = e => isHeard(e.guid) && e.guid !== nowGuid;
+  const eps = (show.eps || []).filter(e => !isHidden(e)), isPlayed = e => isHeard(e.guid);   // v86: heard = down under "Afspillet" at once, also the one in the player
   eps.filter(e => !isPlayed(e)).forEach(e => list.append(epRow(show, e, nowGuid)));
   const done = eps.filter(isPlayed);
   if (done.length) {
@@ -2623,7 +2624,16 @@ function markPlayed(guid, on) { markMany([guid], on); }
 function markMany(guids, on) {   // v86: many at once is saved once; room for 5000 (1000 was too few with many podcasts)
   const set = new Set(guids); pods.played = pods.played.filter(g => !set.has(g)); if (on) pods.played.push(...set);
   if (pods.played.length > 5000) pods.played = pods.played.slice(-5000);
-  set.forEach(g => delete pods.pos[g]); if (on) freeHeard([...set]); savePods(); updateBadges();
+  set.forEach(g => delete pods.pos[g]); 
+  if (on && nowItem?.kind === 'ep' && set.has(nowItem.guid) && audio.paused && !audio.ended && epDone !== nowItem.guid) clearEp();
+  if (on) freeHeard([...set]); savePods(); updateBadges();
+}
+// v86: the episode is finished and nothing is next: take it out of the player too
+function clearEp() {
+  if (nowItem?.kind !== 'ep') return;
+  audio.pause(); audio.removeAttribute('src'); if (currentUrl) { URL.revokeObjectURL(currentUrl); currentUrl = null; }
+  currentId = null; nowItem = null; pendingStart = 0; localStorage.removeItem('nowPlaying'); setPodControls(false); closeNP(); updateNP();
+  if ('mediaSession' in navigator) try { navigator.mediaSession.metadata = null; navigator.mediaSession.playbackState = 'none'; } catch {}
 }
 // v86: a heard episode's file is always deleted from the phone (it can still be streamed or downloaded again).
 // The one that is playing right now waits until the app is opened again.
@@ -2639,7 +2649,7 @@ function episodeEnded() {
   markPlayed(nowItem.guid, true);
   const q = pods.upnext.shift(); savePods();
   if (q) return playEpisode(showByUrl(q.showUrl) || { title: q.showTitle, image: q.image }, q);  // next in the queue
-  syncPlay(); render();
+  clearEp(); render();
 }
 
 // --- Up next queue ---

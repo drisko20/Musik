@@ -102,6 +102,64 @@ enum PodWatch {
     }
 }
 
+// v86: lyd fra internettet direkte videre til afspilleren, bid for bid. Stopper af sig selv, når der spoles eller lukkes.
+final class AudioPipe: NSObject, URLSessionDataDelegate {
+    private let c: NWConnection, queue: DispatchQueue
+    private var task: URLSessionDataTask?, pending = 0, paused = false, started = false, closed = false
+    init(_ c: NWConnection, _ queue: DispatchQueue) { self.c = c; self.queue = queue }
+    func start(_ r: URLRequest) {
+        let q = OperationQueue(); q.maxConcurrentOperationCount = 1; q.underlyingQueue = queue
+        let s = URLSession(configuration: .ephemeral, delegate: self, delegateQueue: q)   // holder selv fast i dette objekt, til den er færdig
+        task = s.dataTask(with: r); task?.resume(); s.finishTasksAndInvalidate()
+        watch()
+    }
+    private func watch() {   // afspilleren lukker forbindelsen, når den vil et andet sted hen
+        c.receive(minimumIncompleteLength: 1, maximumLength: 4096) { [weak self] _, _, done, err in
+            guard let self, !self.closed else { return }
+            if done || err != nil { self.stop() } else { self.watch() }
+        }
+    }
+    private func stop() { guard !closed else { return }; closed = true; task?.cancel(); c.cancel() }
+    private func push(_ d: Data) {
+        pending += d.count
+        c.send(content: d, completion: .contentProcessed { [weak self] err in
+            guard let self, !self.closed else { return }
+            if err != nil { self.stop(); return }
+            self.pending -= d.count
+            if self.paused && self.pending < 512 * 1024 { self.paused = false; self.task?.resume() }
+        })
+        if !paused && pending > 2 * 1024 * 1024 { paused = true; task?.suspend() }   // hent ikke mere, end afspilleren kan nå
+    }
+    func urlSession(_ s: URLSession, task: URLSessionTask, willPerformHTTPRedirection r: HTTPURLResponse, newRequest: URLRequest,
+                    completionHandler: @escaping (URLRequest?) -> Void) {
+        var n = newRequest; if let u = n.url { n.url = LocalServer.secure(u) }
+        if let range = task.originalRequest?.value(forHTTPHeaderField: "Range") { n.setValue(range, forHTTPHeaderField: "Range") }
+        completionHandler(n)
+    }
+    func urlSession(_ s: URLSession, dataTask: URLSessionDataTask, didReceive resp: URLResponse,
+                    completionHandler: @escaping (URLSession.ResponseDisposition) -> Void) {
+        guard !closed, let h = resp as? HTTPURLResponse else { completionHandler(.cancel); return }
+        var type = (h.value(forHTTPHeaderField: "Content-Type") ?? "").replacingOccurrences(of: "\r", with: "").replacingOccurrences(of: "\n", with: "")
+        if !type.lowercased().hasPrefix("audio/") && !type.lowercased().hasPrefix("video/") {
+            type = ["m4a", "mp4", "aac"].contains(h.url?.pathExtension.lowercased() ?? "") ? "audio/mp4" : "audio/mpeg"
+        }
+        let line = h.statusCode == 200 ? "200 OK" : h.statusCode == 206 ? "206 Partial Content" : "\(h.statusCode) Fejl"
+        var o = "HTTP/1.1 \(line)\r\nContent-Type: \(type)\r\n"
+        if h.expectedContentLength >= 0 { o += "Content-Length: \(h.expectedContentLength)\r\n" }
+        if let cr = h.value(forHTTPHeaderField: "Content-Range") { o += "Content-Range: \(cr)\r\n" }
+        o += "Accept-Ranges: bytes\r\nCache-Control: no-store\r\nX-Content-Type-Options: nosniff\r\nConnection: close\r\n\r\n"
+        started = true; push(Data(o.utf8)); completionHandler(.allow)
+    }
+    func urlSession(_ s: URLSession, dataTask: URLSessionDataTask, didReceive data: Data) { if !closed { push(data) } }
+    func urlSession(_ s: URLSession, task: URLSessionTask, didCompleteWithError error: Error?) {
+        guard !closed else { return }
+        closed = true
+        let last = started ? nil : Data("HTTP/1.1 502 Bad Gateway\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".utf8)
+        let c = self.c
+        c.send(content: last, contentContext: .finalMessage, isComplete: true, completion: .contentProcessed { _ in c.cancel() })
+    }
+}
+
 // Finder det nyeste afsnit i et podcast-feed (efter dato, ligesom siden gør)
 final class Newest: NSObject, XMLParserDelegate {
     struct Ep { var guid = "", title = "", url = "", date = Date.distantPast }
@@ -270,6 +328,10 @@ final class LocalServer {
             .first(where: { $0.lowercased().hasPrefix("range:") })?.dropFirst(6).trimmingCharacters(in: .whitespaces) {
             r.setValue(range, forHTTPHeaderField: "Range")
         }
+        if kind == "audio" {   // v86: lyden sendes videre, mens den hentes (før skulle hele filen hentes først, så man ikke kunne spole)
+            r.setValue("identity", forHTTPHeaderField: "Accept-Encoding")
+            AudioPipe(c, queue).start(r); return
+        }
         URLSession.shared.dataTask(with: r) { [weak self] data, resp, _ in
             guard let self else { c.cancel(); return }
             guard let h = resp as? HTTPURLResponse, let data else {
@@ -285,7 +347,6 @@ final class LocalServer {
                 self.send(c, "415 Unsupported Media Type", "text/plain", Data()); return }
             var extra = ""
             if let cr = h.value(forHTTPHeaderField: "Content-Range") { extra += "Content-Range: \(cr)\r\n" }
-            if kind == "audio" { extra += "Accept-Ranges: bytes\r\n" }
             let reason = h.statusCode == 206 ? "206 Partial Content" : h.statusCode == 200 ? "200 OK" : "\(h.statusCode) Fejl"
             self.send(c, reason, type, data, extra)
         }.resume()
