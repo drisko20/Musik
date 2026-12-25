@@ -1,7 +1,7 @@
-// Min Musik – service worker v81
+// Min Musik – service worker v82
 // Keeps the app itself on the phone so it opens without internet.
 // Songs live in IndexedDB on the phone, not here. The app fetches nothing from other sites.
-const CACHE = 'minmusik-v81';
+const CACHE = 'minmusik-v82';
 const FILES = ['./', 'index.html', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png', 'dj.png', 'manifest-lys.webmanifest', 'icon-192-lys.png', 'icon-512-lys.png', 'apple-touch-icon-lys.png', 'icons/ikon-10-180.png', 'icons/ikon-10.png', 'icons/ikon-11-180.png', 'icons/ikon-11.png', 'icons/ikon-2-180.png', 'icons/ikon-2.png', 'icons/ikon-3-180.png', 'icons/ikon-3.png', 'icons/ikon-4-180.png', 'icons/ikon-4.png', 'icons/ikon-5-180.png', 'icons/ikon-5.png', 'icons/ikon-6-180.png', 'icons/ikon-6.png', 'icons/ikon-7-180.png', 'icons/ikon-7.png', 'icons/ikon-8-180.png', 'icons/ikon-8.png', 'icons/ikon-9-180.png', 'icons/ikon-9.png', 'icons/m-10.webmanifest', 'icons/m-11.webmanifest', 'icons/m-2.webmanifest', 'icons/m-3.webmanifest', 'icons/m-4.webmanifest', 'icons/m-5.webmanifest', 'icons/m-6.webmanifest', 'icons/m-7.webmanifest', 'icons/m-8.webmanifest', 'icons/m-9.webmanifest'];
 
 self.addEventListener('install', e => {

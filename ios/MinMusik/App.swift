@@ -4,11 +4,13 @@
 // En rigtig app kører for sig selv og kan spille i baggrunden.
 //
 // Sikkerhed: siden serveres fra appens egne filer på en lille server, der KUN lytter på
-// telefonens interne adresse (localhost). Intet hentes udefra, intet sendes ud.
+// telefonens interne adresse (localhost). Det eneste, der hentes udefra, er podcasts.
 import UIKit
 import WebKit
 import AVFoundation
 import Network
+import BackgroundTasks
+import UserNotifications
 
 @main
 final class AppDelegate: UIResponder, UIApplicationDelegate {
@@ -22,7 +24,97 @@ final class AppDelegate: UIResponder, UIApplicationDelegate {
         w.rootViewController = WebViewController()
         w.makeKeyAndVisible()
         window = w
+        PodWatch.register()
         return true
+    }
+    func applicationDidEnterBackground(_ application: UIApplication) { PodWatch.schedule() }
+}
+
+// Nye podcast-afsnit: iPhone vækker appen i baggrunden en gang imellem (iPhone bestemmer hvornår),
+// og så tjekker den feeds for de podcasts, du abonnerer på. Er der et nyt afsnit, kommer en
+// notifikation. Alt sker på telefonen: ingen server, ingen nøgler, intet sendes ud ud over at hente feedet.
+enum PodWatch {
+    static let id = "dk.drisko20.minmusik.podcasts"
+    private static let key = "podWatch"   // [[url, titel, nyeste guid]]
+    static func register() {
+        BGTaskScheduler.shared.register(forTaskWithIdentifier: id, using: nil) { t in
+            schedule()
+            let task = Task { await check(); t.setTaskCompleted(success: true) }
+            t.expirationHandler = { task.cancel() }
+        }
+    }
+    static func schedule() {
+        guard !(UserDefaults.standard.array(forKey: key) ?? []).isEmpty else { return }
+        let r = BGAppRefreshTaskRequest(identifier: id)
+        r.earliestBeginDate = Date(timeIntervalSinceNow: 30 * 60)
+        try? BGTaskScheduler.shared.submit(r)
+    }
+    // Siden fortæller, hvilke podcasts du følger, og hvilket afsnit der er det nyeste, du har set
+    static func update(_ shows: [[String: Any]]) {
+        let list = shows.compactMap { d -> [String]? in
+            guard let u = d["url"] as? String, u.hasPrefix("http") else { return nil }
+            return [u, d["title"] as? String ?? "", d["last"] as? String ?? ""]
+        }
+        UserDefaults.standard.set(list, forKey: key)
+        if !list.isEmpty {
+            UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound]) { _, _ in }
+            schedule()
+        }
+    }
+    static func check() async {
+        guard var list = UserDefaults.standard.array(forKey: key) as? [[String]] else { return }
+        for i in list.indices where list[i].count == 3 && !Task.isCancelled {
+            guard let url = URL(string: list[i][0]) else { continue }
+            var rq = URLRequest(url: url, timeoutInterval: 20)
+            rq.setValue("MinMusik/1.0 (podcast-afspiller)", forHTTPHeaderField: "User-Agent")
+            guard let (data, _) = try? await URLSession.shared.data(for: rq),
+                  let ep = Newest.find(data), !ep.guid.isEmpty, ep.guid != list[i][2] else { continue }
+            let first = list[i][2].isEmpty
+            list[i][2] = ep.guid
+            if first { continue }   // første gang: husk bare, hvad der er nyest
+            let c = UNMutableNotificationContent()
+            c.title = list[i][1].isEmpty ? "Nyt podcast-afsnit" : list[i][1]
+            c.body = ep.title.isEmpty ? "Nyt afsnit" : ep.title
+            c.sound = .default
+            try? await UNUserNotificationCenter.current().add(
+                UNNotificationRequest(identifier: "ep-" + ep.guid, content: c, trigger: nil))
+        }
+        UserDefaults.standard.set(list, forKey: key)
+    }
+}
+
+// Finder det nyeste afsnit i et podcast-feed (efter dato, ligesom siden gør)
+final class Newest: NSObject, XMLParserDelegate {
+    struct Ep { var guid = "", title = "", url = "", date = Date.distantPast }
+    private var cur: Ep?, text = "", best: Ep?
+    private static let df: [DateFormatter] = ["EEE, dd MMM yyyy HH:mm:ss Z", "dd MMM yyyy HH:mm:ss Z",
+                                              "EEE, dd MMM yyyy HH:mm Z", "EEE, dd MMM yyyy HH:mm:ss zzz"].map {
+        let f = DateFormatter(); f.locale = Locale(identifier: "en_US_POSIX"); f.dateFormat = $0; return f }
+    static func find(_ d: Data) -> Ep? {
+        let n = Newest(), p = XMLParser(data: d); p.delegate = n; p.parse()
+        guard var e = n.best else { return nil }
+        if e.guid.isEmpty { e.guid = e.url }
+        return e
+    }
+    func parser(_ p: XMLParser, didStartElement el: String, namespaceURI: String?, qualifiedName: String?,
+                attributes a: [String: String] = [:]) {
+        text = ""
+        if el == "item" { cur = Ep() }
+        if el == "enclosure", let u = a["url"] { cur?.url = u }
+    }
+    func parser(_ p: XMLParser, foundCharacters s: String) { text += s }
+    func parser(_ p: XMLParser, foundCDATA d: Data) { text += String(decoding: d, as: UTF8.self) }
+    func parser(_ p: XMLParser, didEndElement el: String, namespaceURI: String?, qualifiedName: String?) {
+        let t = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        switch el {
+        case "guid": cur?.guid = t
+        case "title": cur?.title = t
+        case "pubDate": if let d = Newest.df.lazy.compactMap({ $0.date(from: t) }).first { cur?.date = d }
+        case "item":
+            if let c = cur, !c.url.isEmpty, best == nil || c.date > best!.date { best = c }
+            cur = nil
+        default: break
+        }
     }
 }
 
@@ -207,16 +299,27 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
         server.start()
         NotificationCenter.default.addObserver(self, selector: #selector(foreground),
                                                name: UIApplication.willEnterForegroundNotification, object: nil)
+        NotificationCenter.default.addObserver(self, selector: #selector(interrupted(_:)),
+                                               name: AVAudioSession.interruptionNotification, object: nil)
     }
     private func load() {
         web.load(URLRequest(url: URL(string: "http://localhost:\(LocalServer.port)/")!))
     }
     @objc private func foreground() { server.start() }
+    // Efter et opkald (eller Siri, alarm osv.) spiller musikken videre af sig selv, når iPhone siger, den må
+    @objc private func interrupted(_ n: Notification) {
+        guard let i = n.userInfo, (i[AVAudioSessionInterruptionTypeKey] as? UInt) == AVAudioSession.InterruptionType.ended.rawValue,
+              let o = i[AVAudioSessionInterruptionOptionKey] as? UInt,
+              AVAudioSession.InterruptionOptions(rawValue: o).contains(.shouldResume) else { return }
+        try? AVAudioSession.sharedInstance().setActive(true)
+        web.evaluateJavaScript("typeof audio !== 'undefined' && audio.src && audio.play().catch(() => {})", completionHandler: nil)
+    }
 
-    // Beskeder fra siden: skift app-ikon
+    // Beskeder fra siden: skift app-ikon, eller hvilke podcasts der skal holdes øje med
     func userContentController(_ u: WKUserContentController, didReceive m: WKScriptMessage) {
-        guard let d = m.body as? [String: Any], d["t"] as? String == "icon",
-              UIApplication.shared.supportsAlternateIcons else { return }
+        guard let d = m.body as? [String: Any] else { return }
+        if d["t"] as? String == "pods", let shows = d["shows"] as? [[String: Any]] { PodWatch.update(shows); return }
+        guard d["t"] as? String == "icon", UIApplication.shared.supportsAlternateIcons else { return }
         let n = d["n"] as? String ?? ""
         UIApplication.shared.setAlternateIconName(n.isEmpty ? nil : "Ikon\(n)") { _ in }
     }

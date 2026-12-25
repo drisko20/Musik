@@ -1,7 +1,9 @@
 <!doctype html>
 <!--
-  Min Musik – version 81 (25.12.2026)
+  Min Musik – version 82 (25.12.2026)
   Ændringslog:
+  v82: iPhone-appen: notifikation ved nye afsnit af de podcasts, man abonnerer på (tjekkes i baggrunden på telefonen,
+       ingen server/nøgler). Intet tal på app-ikonet mere – kun på Podcasts-fanen. Musikken fortsætter efter et opkald.
   v81: PODCASTS ER TILBAGE (D's ønske, 25.12) – bygget ind igen fra v57. Feeds, søgning, billeder og lyd hentes via appens egen
        adresse (/p/...), så siden stadig kun taler med sig selv (CSP uændret). Listen over podcasts ligger kun på telefonen.
   v80: Vælg mellem alle 11 app-ikoner under Indstillinger → App-ikon. Musik findes nu også som rigtig iPhone-app (SideStore), bygget af GitHub (ios/).
@@ -158,7 +160,7 @@
 <meta name="apple-mobile-web-app-title" content="Musik">
 <meta name="theme-color" content="#121214">
 <link rel="manifest" id="mfLink" href="manifest.webmanifest">
-<link rel="apple-touch-icon" id="iconLink" href="apple-touch-icon.png?v=81">
+<link rel="apple-touch-icon" id="iconLink" href="apple-touch-icon.png?v=82">
 <script>/* v60: chosen app icon (dark/light) – used when the app is added to the home screen */
 try { let n = localStorage.getItem('mmIcon'); if (n === 'lys') n = '5'; if (n) { document.getElementById('iconLink').href = 'icons/ikon-' + n + '-180.png'; document.getElementById('mfLink').href = 'icons/m-' + n + '.webmanifest'; } } catch {}</script>
 <style>
@@ -2013,7 +2015,9 @@ let pods = Object.assign({ shows: [], removed: [], pos: {}, played: [], upnext: 
 // A phone that already uses them counts as the owner; a new phone (fx your son's) starts empty.
 // Restoring your backup on a new phone makes it yours too.
 ['yt', 'ytSeen', 'ytHidden', 'ytChOff'].forEach(k => localStorage.removeItem(k));   // v47: YouTube removed
-function savePods() { try { localStorage.setItem(POD_KEY, JSON.stringify(pods)); } catch (e) { console.warn(e); } }
+function savePods() { try { localStorage.setItem(POD_KEY, JSON.stringify(pods)); } catch (e) { console.warn(e); } tellApp(); }
+// v82: iPhone-appen holder øje med nye afsnit i baggrunden og sender en notifikation (kun i appen, ikke web-versionen)
+function tellApp() { try { if (window.MinMusikApp) webkit.messageHandlers.app.postMessage({ t: 'pods', shows: pods.shows.map(s => ({ url: s.url, title: s.title || '', last: (s.eps && s.eps[0] && s.eps[0].guid) || '' })) }); } catch {} }
 let feedIndex = [];          // feeds copied by GitHub: [{url, file, title, image}]
 const downloaded = new Set(); // guids saved on the phone
 const dlProgress = {};        // guid -> percent while downloading
@@ -2114,8 +2118,6 @@ function newCount(show) { return (show.eps || []).filter(e => isNew(show, e)).le
 function updateBadges() {
   const n = pods.shows.reduce((a, s) => a + newCount(s), 0);
   $('podBadge').textContent = n; $('podBadge').classList.toggle('hidden', !n);
-  try { if (navigator.setAppBadge) n ? navigator.setAppBadge(n) : navigator.clearAppBadge(); } catch {}
-  try { caches.open('minmusik-badge').then(c => c.put('count', new Response(String(n)))); } catch {} // v38: the service worker adds new episodes to this number
 }
 async function refreshPods(force) {
   if (!force && Date.now() - lastRefresh < 5 * 60e3) return;
@@ -2569,7 +2571,7 @@ function pickIcon() {
   const cur = iconNo(), app = window.MinMusikApp && window.webkit?.messageHandlers?.app;
   const set = n => {
     if (n) localStorage.setItem('mmIcon', n); else localStorage.removeItem('mmIcon');
-    $('iconLink').href = n ? 'icons/ikon-' + n + '-180.png' : 'apple-touch-icon.png?v=81';
+    $('iconLink').href = n ? 'icons/ikon-' + n + '-180.png' : 'apple-touch-icon.png?v=82';
     $('mfLink').href = n ? 'icons/m-' + n + '.webmanifest' : 'manifest.webmanifest';
     if (app) { app.postMessage({ t: 'icon', n }); return; }   // iPhone viser selv en besked om det nye ikon
     dialog({ title: 'Ikon valgt', alert: true, ok: 'OK',
@@ -2577,7 +2579,7 @@ function pickIcon() {
         ? 'iPhone skifter ikke ikonet på en web-app, der allerede ligger på hjemmeskærmen. Vælg ikonet i Safari, lige før du trykker Del → Føj til hjemmeskærm.'
         : 'Tryk nu Del → Føj til hjemmeskærm, så bruges dette ikon.' });
   };
-  sheet('App-ikon', ICONS.map(([n, name]) => [name, () => set(n), '', n ? 'icons/ikon-' + n + '-180.png' : 'icon-192.png?v=81', cur === n ? '✓ Valgt' : '']));
+  sheet('App-ikon', ICONS.map(([n, name]) => [name, () => set(n), '', n ? 'icons/ikon-' + n + '-180.png' : 'icon-192.png?v=82', cur === n ? '✓ Valgt' : '']));
 }
 $('setBtn').onclick = () => sheet(`Indstillinger · version ${APP_VERSION}`, [
   ['Gem backup', saveBackup],
@@ -2703,8 +2705,8 @@ function b64u(s) { const p = '='.repeat((4 - s.length % 4) % 4), b = atob((s + p
 // ---------- Start ----------
 
 // ---------- v44: version, "Nyt i denne version", error log, backup reminder, car view ----------
-const APP_VERSION = 81;
-const WHATS_NEW = ['Podcasts er tilbage: ny fane Podcasts', 'Find podcasts med + og abonnér – listen er kun på din telefon', 'Nyeste afsnit hentes til telefonen, så de kan høres uden net'];
+const APP_VERSION = 82;
+const WHATS_NEW = ['iPhone-appen giver besked, når der kommer nye afsnit af dine podcasts', 'Tallet for nye afsnit står nu kun på Podcasts-fanen, ikke på app-ikonet', 'I iPhone-appen spiller musikken videre efter et opkald'];
 // Error log: the app keeps its last errors (never your songs or data) so they can be sent to Claude
 function logErr(msg, real) { try { const l = JSON.parse(localStorage.errLog || '[]'); l.push({ t: new Date().toISOString().slice(0, 16), v: APP_VERSION, m: String(msg).slice(0, 220) });
   localStorage.errLog = JSON.stringify(l.slice(-30));
