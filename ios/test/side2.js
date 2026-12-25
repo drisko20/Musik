@@ -1,5 +1,4 @@
-// Sætter fire hentninger i gang og svarer med det samme; appen sendes så i baggrunden
-await new Promise(r => setTimeout(r, 1500)); setDlAll(0);
-const s = pods.shows[0], l = s.eps.filter(e => !downloaded.has(e.guid) && !isHeard(e.guid)).slice(1, 5);
-l.forEach(e => download(s, e)); await new Promise(r => setTimeout(r, 400));
-return 'sat i gang: ' + l.length + ', husket: ' + dlq.all().length + ', hentet nu: ' + downloaded.size;
+// Beder kun iPhone hente fire afsnit; siden rører dem ikke, mens appen er i baggrunden
+await new Promise(r => setTimeout(r, 1500)); setDlAll(0); tellApp = () => {};
+const s = pods.shows[0], l = s.eps.filter(e => !downloaded.has(e.guid)).slice(5, 9); await Promise.all(l.map(e => appDl('start', e.url))); l.forEach(e => dlq.add(e.guid));
+return 'sat i gang: ' + l.length + ', husket: ' + dlq.all().length + ', i appen nu: ' + downloaded.size;
