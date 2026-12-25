@@ -20,7 +20,8 @@ if [ -n "$PODCAST" ]; then python3 "$HER/podcast.py" "$PODCAST" > "$UD/$NAVN-pod
 if [ -n "$PODCAST" ] && [ -f "$HER/side.js" ]; then
   T=/tmp/side-$NAVN.js; { python3 -c "import json,sys;print('const PODCAST='+json.dumps(sys.argv[1])+';')" "$PODCAST"; cat "$HER/side.js"; } > $T; rm -f $T.svar
   xcrun simctl terminate booted $ID; SIMCTL_CHILD_MUSIK_TEST=$T xcrun simctl launch booted $ID
-  MAX=0; for i in $(seq 1 200); do [ -f $T.svar ] && break; M=$(ps axo rss,comm | grep -E 'WebKit|Musik.app' | sort -rn | head -1 | awk '{print int($1/1024)}'); [ "${M:-0}" -gt $MAX ] && MAX=$M; sleep 1.5; done; echo "mest hukommelse i en proces: $MAX MB" | tee "$UD/$NAVN-hukommelse.txt" 
+  : > "$UD/$NAVN-hukommelse.txt"; T0=$(date +%s)   # rigtig hukommelse (footprint) for appens processer
+  for i in $(seq 1 150); do [ -f $T.svar ] && break; echo "$(($(date +%s)-T0))s $(top -l 1 -o mem -n 25 -stats command,mem | grep -E 'WebKit|Musik' | awk '{printf "%s=%s ", $1, $NF}')" >> "$UD/$NAVN-hukommelse.txt"; sleep 0.5; done
   { echo "== inde i appen"; cat $T.svar 2>/dev/null || echo "FEJL intet svar"; } | tee "$UD/$NAVN-side.txt"
   xcrun simctl io booted screenshot "$UD/$NAVN-podcasts.png"
   # Hentning med appen i baggrunden: sæt i gang, skift til en anden app, se om filerne bliver færdige, åbn igen
