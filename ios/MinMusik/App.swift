@@ -11,6 +11,8 @@ import AVFoundation
 import Network
 import BackgroundTasks
 import UserNotifications
+import ImageIO
+import CryptoKit
 
 @main
 final class AppDelegate: UIResponder, UIApplicationDelegate {
@@ -226,7 +228,24 @@ final class LocalServer {
         return c.url ?? u
     }
     // v81: podcasts – feeds, søgning, billeder og lyd hentes her (siden må kun tale med sin egen adresse).
-    // Listen over podcasts ligger kun på telefonen. Intet gemmes og intet logges.
+    // Listen over podcasts ligger kun på telefonen. Kun podcast-billeder gemmes (på telefonen); intet logges.
+    // v86: billeder gøres små (600 px) og gemmes, så de vises med det samme og ikke fylder skærmens arbejde op
+    private static let coverDir: URL = {
+        let d = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0].appendingPathComponent("covers")
+        try? FileManager.default.createDirectory(at: d, withIntermediateDirectories: true)
+        return d
+    }()
+    private static func coverFile(_ u: URL, _ w: Int) -> URL {
+        let h = SHA256.hash(data: Data("\(w)|\(u.absoluteString)".utf8)).map { String(format: "%02x", $0) }.joined()
+        return coverDir.appendingPathComponent(h + ".jpg")
+    }
+    private static func shrink(_ d: Data, _ w: Int) -> Data? {
+        guard let src = CGImageSourceCreateWithData(d as CFData, [kCGImageSourceShouldCache: false] as CFDictionary),
+              let img = CGImageSourceCreateThumbnailAtIndex(src, 0, [
+                kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceCreateThumbnailWithTransform: true,
+                kCGImageSourceThumbnailMaxPixelSize: w] as CFDictionary) else { return nil }
+        return UIImage(cgImage: img).jpegData(compressionQuality: 0.85)
+    }
     private func proxy(_ c: NWConnection, _ full: String, _ head: String) {
         let comps = URLComponents(string: "http://localhost" + full)
         let kind = comps?.path.replacingOccurrences(of: "/p/", with: "") ?? ""
@@ -242,6 +261,9 @@ final class LocalServer {
             target = Self.secure(t)
         }
         guard let url = target else { send(c, "400 Bad Request", "text/plain", Data("Ugyldig".utf8)); return }
+        let width = min(1200, max(60, Int(comps?.queryItems?.first(where: { $0.name == "w" })?.value ?? "") ?? 600))
+        let keep = "max-age=604800", file = kind == "img" ? Self.coverFile(url, width) : nil
+        if let file, let d = try? Data(contentsOf: file) { send(c, "200 OK", "image/jpeg", d, cache: keep); return }
         var r = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: kind == "audio" ? 120 : 30)
         r.setValue("MinMusik/1.0 (podcast-afspiller)", forHTTPHeaderField: "User-Agent")
         if kind == "audio", let range = head.components(separatedBy: "\r\n")
@@ -255,6 +277,10 @@ final class LocalServer {
             var type = h.value(forHTTPHeaderField: "Content-Type") ?? "application/octet-stream"
             if kind == "feed" { type = "text/xml; charset=utf-8" }
             if kind == "search" { type = "application/json" }
+            if let file, h.statusCode == 200, let small = Self.shrink(data, width) {   // også når serveren kalder billedet noget forkert
+                try? small.write(to: file, options: .atomic)
+                self.send(c, "200 OK", "image/jpeg", small, cache: keep); return
+            }
             if kind == "img" && !type.lowercased().hasPrefix("image/") {
                 self.send(c, "415 Unsupported Media Type", "text/plain", Data()); return }
             var extra = ""
@@ -264,9 +290,10 @@ final class LocalServer {
             self.send(c, reason, type, data, extra)
         }.resume()
     }
-    private func send(_ c: NWConnection, _ status: String, _ type: String, _ body: Data, _ extra: String = "") {
+    private func send(_ c: NWConnection, _ status: String, _ type: String, _ body: Data, _ extra: String = "",
+                      cache: String = "no-store") {
         let h = "HTTP/1.1 \(status)\r\nContent-Type: \(type)\r\nContent-Length: \(body.count)\r\n\(extra)" +
-                "Cache-Control: no-store\r\nX-Content-Type-Options: nosniff\r\nConnection: close\r\n\r\n"
+                "Cache-Control: \(cache)\r\nX-Content-Type-Options: nosniff\r\nConnection: close\r\n\r\n"
         var out = Data(h.utf8); out.append(body)
         c.send(content: out, completion: .contentProcessed { _ in c.cancel() })
     }

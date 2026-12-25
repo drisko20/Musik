@@ -1,7 +1,8 @@
-// Min Musik – service worker v85
+// Min Musik – service worker v86
 // Keeps the app itself on the phone so it opens without internet.
 // Songs live in IndexedDB on the phone, not here. The app fetches nothing from other sites.
-const CACHE = 'minmusik-v85';
+const CACHE = 'minmusik-v86';
+const IMGS = 'minmusik-billeder';   // v86: podcast covers, kept between versions
 const FILES = ['./', 'index.html', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png', 'dj.png', 'manifest-lys.webmanifest', 'icon-192-lys.png', 'icon-512-lys.png', 'apple-touch-icon-lys.png', 'icons/ikon-10-180.png', 'icons/ikon-10.png', 'icons/ikon-11-180.png', 'icons/ikon-11.png', 'icons/ikon-2-180.png', 'icons/ikon-2.png', 'icons/ikon-3-180.png', 'icons/ikon-3.png', 'icons/ikon-4-180.png', 'icons/ikon-4.png', 'icons/ikon-5-180.png', 'icons/ikon-5.png', 'icons/ikon-6-180.png', 'icons/ikon-6.png', 'icons/ikon-7-180.png', 'icons/ikon-7.png', 'icons/ikon-8-180.png', 'icons/ikon-8.png', 'icons/ikon-9-180.png', 'icons/ikon-9.png', 'icons/m-10.webmanifest', 'icons/m-11.webmanifest', 'icons/m-2.webmanifest', 'icons/m-3.webmanifest', 'icons/m-4.webmanifest', 'icons/m-5.webmanifest', 'icons/m-6.webmanifest', 'icons/m-7.webmanifest', 'icons/m-8.webmanifest', 'icons/m-9.webmanifest'];
 
 self.addEventListener('install', e => {
@@ -10,13 +11,22 @@ self.addEventListener('install', e => {
 });
 self.addEventListener('activate', e => {
   // v58: podcasts removed – throw away every older cache (old versions, podcast covers, the icon number)
-  e.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(k => k !== CACHE).map(k => caches.delete(k)))));
+  e.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(k => k !== CACHE && k !== IMGS).map(k => caches.delete(k)))));
   self.clients.claim();
 });
 self.addEventListener('fetch', e => {
   const r = e.request, url = new URL(r.url);
   // Only the app's own small files – never songs (they are on the phone) and never partial (range) requests
   if (r.method !== 'GET' || url.origin !== location.origin || r.headers.has('range')) return;
+  if (url.pathname.endsWith('/p/img')) {   // v86: covers: the saved one at once, otherwise fetch and keep (max 300)
+    e.respondWith(caches.open(IMGS).then(async c => {
+      const hit = await c.match(r); if (hit) return hit;
+      const res = await fetch(r);
+      if (res.ok) { const copy = res.clone(); e.waitUntil(c.put(r, copy).then(() => c.keys()).then(k => k.length > 300 ? c.delete(k[0]) : 0).catch(() => {})); }
+      return res;
+    })); return;
+  }
+  if (/\/p\/(feed|search|audio)$/.test(url.pathname)) return;   // never saved here
   e.respondWith(
     // Always ask for the newest file (no-cache), use the saved copy only when offline
     fetch(r, { cache: 'no-cache' }).then(res => {

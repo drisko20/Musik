@@ -2,7 +2,7 @@
 # Prøvestarter appen på en simuleret iPhone: bliver den åben, og vises siden?
 # Brug: start.sh <mappe med repoet> <navn>. Skriver billede, resultat og evt. nedbrudsrapport til test-ud/.
 set -o pipefail
-REPO=$1; NAVN=$2; UD=$PWD/test-ud; mkdir -p "$UD"
+HER=$(cd "$(dirname "$0")" && pwd); REPO=$1; NAVN=$2; UD=$PWD/test-ud; mkdir -p "$UD"
 cd "$REPO/ios" && mkdir -p web && cp ../*.html ../sw.js ../*.webmanifest ../*.png web/ && cp -R ../icons web/
 A=MinMusik/Assets.xcassets/AppIcon.appiconset; mkdir -p $A; sips -s format png -z 1024 1024 ../icon-512.png --out $A/icon.png >/dev/null
 echo '{"info":{"author":"xcode","version":1}}' > MinMusik/Assets.xcassets/Contents.json
@@ -15,6 +15,8 @@ xcrun simctl uninstall booted $ID 2>/dev/null
 xcrun simctl install booted $APP
 date > /tmp/start-$NAVN; xcrun simctl launch booted $ID; sleep 15
 xcrun simctl spawn booted log show --last 40s --style compact --predicate 'process == "Musik" AND messageType >= 16' 2>/dev/null | tail -15 | cut -c1-400 | tee "$UD/$NAVN-log.txt"
+# Valgfrit: PODCAST="navn" – hent søgning, feed og billede gennem appen, som siden gør
+if [ -n "$PODCAST" ]; then python3 "$HER/podcast.py" "$PODCAST" > "$UD/$NAVN-podcast.txt" 2>&1; cat "$UD/$NAVN-podcast.txt"; fi
 L=$(xcrun simctl spawn booted launchctl list)   # hele listen først: grep -q + pipefail gav falsk "LUKKET"
 if [[ $L == *"$ID"* ]]; then R=ÅBEN; else R=LUKKET; fi
 xcrun simctl io booted screenshot "$UD/$NAVN.png"
