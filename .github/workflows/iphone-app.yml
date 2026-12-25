@@ -2,9 +2,8 @@ name: iPhone-app
 
 # Bygger Musik som rigtig iPhone-app (Musik.ipa) til SideStore og lægger den under Releases → "app".
 # Ingen nøgler eller certifikater her: SideStore signerer appen på telefonen med D's eget Apple-ID.
+# Codemagic (codemagic.yaml) bygger nu automatisk; denne er en reserve, der kun startes manuelt.
 on:
-  push:
-    branches: [main]
   workflow_dispatch:
 
 permissions:

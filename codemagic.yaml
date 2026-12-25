@@ -8,6 +8,25 @@ workflows:
     max_build_duration: 30
     environment:
       xcode: latest
+    # Bygger af sig selv, når der kommer en ny version af appen på main (ikke ved fx README-rettelser)
+    triggering:
+      events:
+        - push
+      branch_patterns:
+        - pattern: main
+          include: true
+          source: true
+      cancel_previous_builds: true
+    when:
+      changeset:
+        includes:
+          - 'ios/**'
+          - 'icons/**'
+          - '*.png'
+          - '*.webmanifest'
+          - index.html
+          - sw.js
+          - codemagic.yaml
     scripts:
       - name: Klargør filer og ikoner
         script: |
