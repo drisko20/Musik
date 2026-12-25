@@ -23,6 +23,12 @@ if [ -n "$PODCAST" ] && [ -f "$HER/side.js" ]; then
   MAX=0; for i in $(seq 1 200); do [ -f $T.svar ] && break; M=$(ps axo rss,comm | grep -E 'WebKit|Musik.app' | sort -rn | head -1 | awk '{print int($1/1024)}'); [ "${M:-0}" -gt $MAX ] && MAX=$M; sleep 1.5; done; echo "mest hukommelse i en proces: $MAX MB" | tee "$UD/$NAVN-hukommelse.txt" 
   { echo "== inde i appen"; cat $T.svar 2>/dev/null || echo "FEJL intet svar"; } | tee "$UD/$NAVN-side.txt"
   xcrun simctl io booted screenshot "$UD/$NAVN-podcasts.png"
+  # Hentning med appen i baggrunden: sæt i gang, skift til en anden app, se om filerne bliver færdige, åbn igen
+  koer() { rm -f $T.svar; cp "$HER/$1" $T; xcrun simctl terminate booted $ID 2>/dev/null; SIMCTL_CHILD_MUSIK_TEST=$T xcrun simctl launch booted $ID; for i in $(seq 1 $2); do [ -f $T.svar ] && break; sleep 0.5; done; cat $T.svar 2>/dev/null || echo "FEJL intet svar"; }
+  D=$(xcrun simctl get_app_container booted $ID data)/Library/"Application Support"/afsnit
+  { echo "== i baggrunden"; koer side2.js 60; xcrun simctl launch booted com.apple.Preferences >/dev/null; echo "lige efter skift: $(ls "$D" | wc -l) færdige"
+    for i in $(seq 1 12); do sleep 5; N=$(ls "$D" | wc -l); echo "  $((i*5)) s i baggrunden: $((N)) færdige"; [ $N -ge 4 ] && break; done; ls -la "$D"
+    koer side3.js 300; echo "filer tilbage i mappen: $(ls "$D" | wc -l)"; } 2>&1 | tee -a "$UD/$NAVN-side.txt"
 fi
 L=$(xcrun simctl spawn booted launchctl list)   # hele listen først: grep -q + pipefail gav falsk "LUKKET"
 if [[ $L == *"$ID"* ]]; then R=ÅBEN; else R=LUKKET; fi

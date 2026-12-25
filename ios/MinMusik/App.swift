@@ -21,7 +21,13 @@ final class AppDelegate: UIResponder, UIApplicationDelegate {
         // Musik spiller videre med skærmen låst og i baggrunden
         try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .default, options: [])
         PodWatch.register()
+        _ = BgLoader.shared
         return true
+    }
+    // iPhone vækker appen kort, når en hentning er færdig, mens telefonen var låst
+    func application(_ application: UIApplication, handleEventsForBackgroundURLSession identifier: String,
+                     completionHandler: @escaping () -> Void) {
+        BgLoader.shared.finished = completionHandler
     }
 }
 
@@ -99,6 +105,110 @@ enum PodWatch {
         rq.setValue("MinMusik/1.0 (podcast-afspiller)", forHTTPHeaderField: "User-Agent")
         guard let (data, _) = try? await URLSession.shared.data(for: rq) else { return nil }
         return Newest.find(data)
+    }
+}
+
+// v86: podcast-afsnit hentes af iPhone selv, så de bliver færdige med låst skærm eller med appen i baggrunden.
+// Filen ligger kun i appens egen mappe, til siden har flyttet den ind mellem de andre hentede afsnit.
+final class BgLoader: NSObject, URLSessionDownloadDelegate {
+    static let shared = BgLoader()
+    var finished: (() -> Void)?
+    private struct Item { var got: Int64 = 0, total: Int64 = 0, err = "" }
+    private var items: [String: Item] = [:]
+    private let lock = NSLock()
+    private var session: URLSession!
+    private let dir: URL
+    override init() {
+        dir = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("afsnit", isDirectory: true)
+        super.init()
+        let fm = FileManager.default
+        try? fm.createDirectory(at: dir, withIntermediateDirectories: true)
+        var d = dir, v = URLResourceValues(); v.isExcludedFromBackup = true; try? d.setResourceValues(v)
+        // ryd op efter hentninger, som siden aldrig fik brug for
+        for f in (try? fm.contentsOfDirectory(at: dir, includingPropertiesForKeys: [.contentModificationDateKey])) ?? [] {
+            if let m = try? f.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate, m < Date(timeIntervalSinceNow: -3 * 86400) { try? fm.removeItem(at: f) }
+        }
+        let c = URLSessionConfiguration.background(withIdentifier: "dk.drisko20.minmusik.hent")
+        c.isDiscretionary = false; c.sessionSendsLaunchEvents = true; c.timeoutIntervalForResource = 86400
+        c.httpAdditionalHeaders = ["User-Agent": "MinMusik/1.0 (podcast-afspiller)", "Accept-Encoding": "identity"]
+        session = URLSession(configuration: c, delegate: self, delegateQueue: nil)
+    }
+    func file(_ u: String) -> URL {
+        dir.appendingPathComponent(SHA256.hash(data: Data(u.utf8)).map { String(format: "%02x", $0) }.joined() + ".lyd")
+    }
+    private func size(_ u: String) -> Int64? {
+        ((try? FileManager.default.attributesOfItem(atPath: file(u).path))?[.size] as? NSNumber)?.int64Value
+    }
+    private func set(_ u: String, _ change: (inout Item) -> Void) { lock.lock(); var i = items[u] ?? Item(); change(&i); items[u] = i; lock.unlock() }
+    func start(_ u: String, _ url: URL, _ done: @escaping () -> Void) {
+        if size(u) != nil { done(); return }
+        session.getAllTasks { all in
+            if !all.contains(where: { $0.taskDescription == u && ($0.state == .running || $0.state == .suspended) }) {
+                self.set(u) { $0 = Item() }
+                let t = self.session.downloadTask(with: url); t.taskDescription = u; t.resume()
+            }
+            done()
+        }
+    }
+    func status(_ u: String, _ done: @escaping ([String: Any]) -> Void) {
+        if let n = size(u) { done(["s": "done", "got": n, "total": n]); return }
+        session.getAllTasks { all in
+            if let n = self.size(u) { done(["s": "done", "got": n, "total": n]); return }
+            self.lock.lock(); let i = self.items[u]; self.lock.unlock()
+            if let i, !i.err.isEmpty { done(["s": "err", "err": i.err]); return }
+            if let t = all.first(where: { $0.taskDescription == u && ($0.state == .running || $0.state == .suspended) }) {
+                done(["s": "run", "got": max(i?.got ?? 0, t.countOfBytesReceived), "total": max(0, t.countOfBytesExpectedToReceive)])
+            } else { done(["s": i == nil ? "none" : "run", "got": i?.got ?? 0, "total": i?.total ?? 0]) }
+        }
+    }
+    func drop(_ u: String, _ done: @escaping () -> Void) {
+        session.getAllTasks { all in
+            all.filter { $0.taskDescription == u }.forEach { $0.cancel() }
+            self.lock.lock(); self.items[u] = nil; self.lock.unlock()
+            try? FileManager.default.removeItem(at: self.file(u)); done()
+        }
+    }
+    func urlSession(_ s: URLSession, downloadTask t: URLSessionDownloadTask, didWriteData: Int64,
+                    totalBytesWritten got: Int64, totalBytesExpectedToWrite total: Int64) {
+        guard let u = t.taskDescription else { return }
+        set(u) { $0.got = got; $0.total = max(0, total) }
+    }
+    func urlSession(_ s: URLSession, downloadTask t: URLSessionDownloadTask, didFinishDownloadingTo tmp: URL) {
+        guard let u = t.taskDescription else { return }
+        let code = (t.response as? HTTPURLResponse)?.statusCode ?? 0
+        guard (200..<300).contains(code) else { set(u) { $0.err = "HTTP \(code)" }; return }
+        let f = file(u); try? FileManager.default.removeItem(at: f)
+        do { try FileManager.default.moveItem(at: tmp, to: f) } catch { set(u) { $0.err = "kunne ikke gemme" } }
+    }
+    func urlSession(_ s: URLSession, task t: URLSessionTask, didCompleteWithError e: Error?) {
+        guard let u = t.taskDescription, let e = e as NSError?, e.code != NSURLErrorCancelled else { return }
+        let under = (e.userInfo[NSUnderlyingErrorKey] as? NSError)?.code
+        let full = e.code == NSURLErrorCannotWriteToFile || e.code == NSFileWriteOutOfSpaceError || under == 28
+        set(u) { $0.err = full ? "plads" : "net \(e.code)" }
+    }
+    func urlSessionDidFinishEvents(forBackgroundURLSession s: URLSession) {
+        DispatchQueue.main.async { let f = self.finished; self.finished = nil; f?() }
+    }
+}
+
+// v86: en hentet fil gives til siden bid for bid, så selv meget store afsnit aldrig ligger i hukommelsen
+final class FilePipe {
+    static func send(_ c: NWConnection, _ f: URL, _ range: String?) {
+        guard let h = try? FileHandle(forReadingFrom: f), let end = try? h.seekToEnd() else {
+            c.send(content: Data("HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".utf8), completion: .contentProcessed { _ in c.cancel() }); return }
+        var from: UInt64 = 0
+        if let r = range?.lowercased(), r.hasPrefix("bytes="), let a = UInt64(r.dropFirst(6).prefix(while: { $0.isNumber })), a < end { from = a }
+        try? h.seek(toOffset: from)
+        var o = "HTTP/1.1 \(range == nil ? "200 OK" : "206 Partial Content")\r\nContent-Type: application/octet-stream\r\nContent-Length: \(end - from)\r\n"
+        if range != nil { o += "Content-Range: bytes \(from)-\(max(end, 1) - 1)/\(end)\r\n" }
+        o += "Cache-Control: no-store\r\nX-Content-Type-Options: nosniff\r\nConnection: close\r\n\r\n"
+        func next() {
+            guard let d = try? h.read(upToCount: 512 * 1024), !d.isEmpty else {
+                try? h.close()
+                c.send(content: nil, contentContext: .finalMessage, isComplete: true, completion: .contentProcessed { _ in c.cancel() }); return }
+            c.send(content: d, completion: .contentProcessed { e in if e == nil { next() } else { try? h.close(); c.cancel() } })
+        }
+        c.send(content: Data(o.utf8), completion: .contentProcessed { e in if e == nil { next() } else { try? h.close(); c.cancel() } })
     }
 }
 
@@ -308,6 +418,21 @@ final class LocalServer {
         let comps = URLComponents(string: "http://localhost" + full)
         let kind = comps?.path.replacingOccurrences(of: "/p/", with: "") ?? ""
         let u = comps?.queryItems?.first(where: { $0.name == "u" })?.value ?? ""
+        if kind == "hent" {   // start/følg/slet en hentning. Kræver en header, som kun appens egen side kan sende
+            let lines = head.components(separatedBy: "\r\n")
+            func hd(_ n: String) -> String? { lines.first(where: { $0.lowercased().hasPrefix(n + ":") }).map { String($0.dropFirst(n.count + 1)).trimmingCharacters(in: .whitespaces) } }
+            guard hd("x-musik") == "1", let t = URL(string: u), let sch = t.scheme?.lowercased(), sch == "https" || sch == "http" else {
+                send(c, "403 Forbidden", "text/plain", Data()); return }
+            let b = BgLoader.shared, json = { (d: [String: Any]) in
+                self.send(c, "200 OK", "application/json", (try? JSONSerialization.data(withJSONObject: d)) ?? Data("{}".utf8)) }
+            switch comps?.queryItems?.first(where: { $0.name == "a" })?.value ?? "" {
+            case "start": b.start(u, Self.secure(t)) { b.status(u, json) }
+            case "drop": b.drop(u) { json(["s": "none"]) }
+            case "fil": FilePipe.send(c, b.file(u), hd("range"))
+            default: b.status(u, json)
+            }
+            return
+        }
         var target: URL?
         if kind == "search" {
             var q = URLComponents(string: "https://itunes.apple.com/search")!

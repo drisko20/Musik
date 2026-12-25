@@ -19,7 +19,7 @@ try {
   audio.pause();
   { // en kæmpe fil på 1,5 GB, hvor nettet ryger to gange undervejs
     const real = window.fetch, N = 1.5e9, cut = [4e8, 1.1e9]; let calls = 0;
-    window.fetch = (u, o) => { if (!String(u).includes('kaempe')) return real(u, o);
+    window.fetch = (u, o) => { if (!String(u).includes('kaempe')) return real(u, o); if (String(u).includes('p/hent')) return Promise.reject(new Error('prøve: kun siden'));
       const from = +(/bytes=(\d+)/.exec(o?.headers?.Range || '')?.[1] || 0), stop = cut[calls++] || N; let p = from;
       const st = new ReadableStream({ pull(c) { if (p >= stop) return stop < N ? c.error(new TypeError('net væk')) : c.close(); const n = Math.min(1048576, stop - p), a = new Uint8Array(n); for (let i = (4096 - p % 4096) % 4096; i < n; i += 4096) a[i] = ((p + i) / 4096) % 251; p += n; c.enqueue(a); } });
       return Promise.resolve(new Response(st, { status: from ? 206 : 200, headers: { 'content-length': N - from, 'content-range': `bytes ${from}-${N - 1}/${N}` } })); };
@@ -30,6 +30,8 @@ try {
     out.push('kæmpe fil: ' + ok + ' ' + f?.size + ' bytes, forsøg ' + calls + ', forkerte prøver ' + bad + ', rester ' + left + ', ' + ((Date.now() - a) / 1000).toFixed(1) + ' s ' + (ok ? '' : lastDlErr));
     await deleteDownload(k);
   }
+  // fire afsnit sættes i gang, og så lukkes appen ned i baggrunden (se start.sh)
+  const w = await fetch(PX('hent', e.url) + '&a=start'); out.push('uden appens egen header afvises: ' + (w.status === 403));
   openPod = null; tab = 'pod'; render(TOP); await wait(1500);
 } catch (x) { out.push('STOP ' + x); }
 return out.join('\n');

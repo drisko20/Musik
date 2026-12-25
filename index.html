@@ -2,7 +2,7 @@
 <!--
   Min Musik – version 86 (25.12.2026)
   Ændringslog:
-  v86: Podcasts hakker ikke: billeder gemmes i telefonstørrelse, lange feeds skæres til før læsning, intet tegnes om uden grund. Mangler et billede, findes det hos Apple. "Afspillet"-knappen har fået sit udseende igen. Ny side: Lyttetid (uge, måned, år, altid), kun gemt på telefonen. Hentede filer slettes altid, når afsnittet er hørt. Indstillinger pr. podcast: hentning, notifikationer, kø, hastighed, spring start/slut over. Menuer: kun valgene ruller. De seks gamle ghettoblaster-ikoner er fjernet, ti nye er kommet til. Afsnit kan hentes ned uanset størrelse, og en afbrudt hentning fortsætter, hvor den slap.
+  v86: Podcasts hakker ikke: billeder gemmes i telefonstørrelse, lange feeds skæres til før læsning, intet tegnes om uden grund. Mangler et billede, findes det hos Apple. "Afspillet"-knappen har fået sit udseende igen. Ny side: Lyttetid (uge, måned, år, altid), kun gemt på telefonen. Hentede filer slettes altid, når afsnittet er hørt. Indstillinger pr. podcast: hentning, notifikationer, kø, hastighed, spring start/slut over. Menuer: kun valgene ruller. De seks gamle ghettoblaster-ikoner er fjernet, ti nye er kommet til. Afsnit kan hentes ned uanset størrelse, og en afbrudt hentning fortsætter, hvor den slap. I iPhone-appen hentes afsnit færdig med låst skærm.
   v85: iPhone-appen lukkede med det samme ved start (iOS 27 kræver en nyere opstart). Rettet. Selve siden er uændret.
   v84: Podcasts: vælg selv, hvor mange nye afsnit der hentes ned automatisk (ingen, 1, 3, 5 eller 10) – under + på Podcasts-fanen, ved import,
        under Indstillinger, og for hver podcast for sig under •••. Podcast-billederne har igen luft ud til skærmens kanter.
@@ -2226,7 +2226,7 @@ async function initPods() {
   dropBits();   // left over if the app was closed in the middle of a download
   const keys = await req(tx('readonly', 'episodes').getAllKeys()); keys.forEach(k => downloaded.add(k));
   { const l = pods.freed ? pods.free || [] : keys; pods.freed = 1; pods.free = []; freeHeard(l.filter(isHeard)); }   // v86: first time: clean up everything already heard
-  updateBadges(); refreshPods(true);
+  updateBadges(); resumeDl(); refreshPods(true);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) refreshPods(false); });
 }
 
@@ -2524,14 +2524,14 @@ async function saveBit(blob, keys) {   // put it on disk and get back a handle t
 }
 async function dropBits(keys) { try { const d = await openBits(), t = d.transaction('b', 'readwrite').objectStore('b'); if (keys) keys.forEach(k => t.delete(k)); else t.clear(); } catch {} }
 const waitSeen = () => document.hidden ? new Promise(r => document.addEventListener('visibilitychange', r, { once: true })) : 0;
-async function fetchBig(url, type, keys, onPct) {
+async function fetchBig(src, type, keys, onPct, hdr = {}) {
   let bits = [], buf = [], held = 0, got = 0, total = 0, fails = 0, last = 0;
   const flush = async () => { if (!held) return; const b = new Blob(buf); buf = []; held = 0; bits.push(await saveBit(b, keys)); };
   const restart = async () => { await dropBits(keys.splice(0)); bits = []; buf = []; held = got = total = 0; };
   for (;;) {
     const from = got; let saving = false;
     try {
-      const r = await fetch(PX('audio', url), from ? { headers: { Range: `bytes=${from}-` } } : undefined);
+      const r = await fetch(src, { headers: from ? { ...hdr, Range: `bytes=${from}-` } : hdr });
       if (!r.ok) { const x = new Error('HTTP ' + r.status); x.stop = r.status >= 400 && r.status < 500 && ![408, 416, 429].includes(r.status); if (r.status === 416) await restart(); throw x; }
       const len = +r.headers.get('content-length') || 0;
       if (from) {   // only continue if it is the same file and the right place; otherwise start over
@@ -2557,19 +2557,47 @@ async function fetchBig(url, type, keys, onPct) {
     }
   }
 }
+// v86, iPhone app: the phone itself does the download, so it also finishes with the screen locked. The page then moves the file in.
+const APPH = { 'X-Musik': '1' }, appDl = (a, u) => fetch(PX('hent', u) + '&a=' + a, { headers: APPH }).then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); });
+async function phoneFetch(e, keys, onPct) {
+  let st = await appDl('start', e.url), idle = 0, lastGot = -1, lost = 0;
+  while (st.s !== 'done') {
+    if (st.s === 'err') { if (st.err === 'plads') throw Object.assign(new Error('plads'), { name: 'QuotaExceededError' }); throw new Error(st.err); }
+    if (st.s === 'none') st = await appDl('start', e.url);
+    onPct(st.total ? Math.min(99, Math.floor(st.got / st.total * 100)) : 0);
+    const seen = !document.hidden; await new Promise(r => setTimeout(r, 700));
+    idle = st.got !== lastGot || !seen || document.hidden || !navigator.onLine ? 0 : idle + 1; lastGot = st.got;
+    if (idle > 170) throw new Error('hentningen står stille');   // about 2 minutes
+    try { st = await appDl('status', e.url); lost = 0; } catch (x) { if (++lost > 40) throw x; await waitSeen(); }
+  }
+  return fetchBig(PX('hent', e.url) + '&a=fil', e.type, keys, () => {}, APPH);
+}
+// Downloads you started yourself: remembered, so they are finished the next time if the app was closed meanwhile
+const dlq = { all() { try { return JSON.parse(localStorage.dlq || '[]'); } catch { return []; } }, set(l) { try { localStorage.dlq = JSON.stringify(l); } catch {} },
+  add(g) { this.set([...this.all().filter(x => x !== g), g]); }, del(g) { this.set(this.all().filter(x => x !== g)); } };
+function resumeDl() {
+  for (const g of dlq.all()) { let hit = null; for (const s of pods.shows) { const e = (s.eps || []).find(x => x.guid === g); if (e) { hit = [s, e]; break; } }
+    if (!hit || downloaded.has(g) || isHeard(g)) dlq.del(g); else download(hit[0], hit[1]); }
+}
 async function download(show, e, quiet) {
   if (dlProgress[e.guid] != null) return false;
   dlProgress[e.guid] = 0; if (!quiet) render();
-  const keys = [];
+  const keys = []; if (!quiet) dlq.add(e.guid);
   try {
-    const file = await fetchBig(e.url, e.type, keys, pct => { dlProgress[e.guid] = pct; const b = document.querySelector(`#main .row[data-guid="${CSS.escape(e.guid)}"] .ic.dl`); if (b) b.textContent = pct + '%'; });
+    const onPct = pct => { dlProgress[e.guid] = pct; const b = document.querySelector(`#main .row[data-guid="${CSS.escape(e.guid)}"] .ic.dl`); if (b) b.textContent = pct + '%'; };
+    let file = null;
+    if (window.MinMusikApp) {
+      try { file = await phoneFetch(e, keys, onPct); } catch (x) { if (x.name === 'QuotaExceededError') throw x; console.warn('phone download', x); await dropBits(keys.splice(0)); }
+      appDl('drop', e.url).catch(() => {});   // the pieces are safe with the page now (or we try the other way)
+    }
+    file ||= await fetchBig(PX('audio', e.url), e.type, keys, onPct);
     const t = db.transaction('episodes', 'readwrite'), done = txDone(t); t.objectStore('episodes').put({ guid: e.guid, type: e.type, data: file }); await done;
     downloaded.add(e.guid); if (!quiet) status('Hentet – kan nu høres offline', 2500);
   } catch (err) {
-    console.warn(err); delete dlProgress[e.guid]; lastDlErr = err?.name === 'QuotaExceededError' ? 'der er ikke plads nok på telefonen' : String(err?.message || err); dropBits(keys); if (quiet) return false;
+    console.warn(err); delete dlProgress[e.guid]; lastDlErr = err?.name === 'QuotaExceededError' ? 'der er ikke plads nok på telefonen' : String(err?.message || err); dropBits(keys); dlq.del(e.guid); if (window.MinMusikApp) appDl('drop', e.url).catch(() => {}); if (quiet) return false;
     status('Afsnittet kunne ikke hentes ned (' + lastDlErr + '). Det kan stadig streames med internet.', 5000);
   }
-  dropBits(keys); delete dlProgress[e.guid]; if (!quiet || tab === 'pod') render(); return true;
+  dropBits(keys); dlq.del(e.guid); delete dlProgress[e.guid]; if (!quiet || tab === 'pod') render(); return true;
 }
 async function deleteDownload(e) { await req(tx('readwrite', 'episodes').delete(e.guid)); downloaded.delete(e.guid); if (pods.autoDl) pods.autoDl = pods.autoDl.filter(g => g !== e.guid); render(); }
 
@@ -2599,6 +2627,8 @@ async function autoDownload() {
       eps.slice(0, n).forEach((e, i) => { newest.add(e.guid); jobs.push([i, s, e]); });
     }
     jobs.sort((a, b) => a[0] - b[0]);   // the newest of every podcast first, then the older ones
+    // v86, iPhone app: hand the first ones to the phone at once, so they all finish even if the screen is locked now
+    if (window.MinMusikApp) jobs.filter(([, , e]) => !downloaded.has(e.guid) && !isHeard(e.guid) && !isHidden(e)).slice(0, 10).forEach(([, , e]) => appDl('start', e.url).catch(() => {}));
     for (const [i, s, e] of jobs) {
       if (autoAgain || !pods.shows.includes(s) || i >= dlFor(s)) continue;   // the choice was changed meanwhile: start over with the new one
       const note = t => { if (!i) s.dlNote = t; };
@@ -3085,7 +3115,7 @@ function b64u(s) { const p = '='.repeat((4 - s.length % 4) % 4), b = atob((s + p
 
 // ---------- v44: version, "Nyt i denne version", error log, backup reminder, car view ----------
 const APP_VERSION = 86;
-const WHATS_NEW = ['Ti nye app-ikoner (tandhjulet på Hjem)', 'Afsnit kan hentes ned uanset størrelse', 'Hver podcast har egne indstillinger: tryk på tandhjulet inde i podcasten', 'Hørte afsnit slettes fra telefonen, så de ikke fylder', 'Lyttetid: se hvor meget du lytter til podcasts (knappen med søjlerne på Podcasts)', 'Podcasts kører glattere, og billederne er der med det samme', 'Mangler en podcast sit billede, finder appen det selv', 'iPhone-appen åbner, som den skal (den lukkede ved start)', 'Vælg selv, hvor mange afsnit der hentes ned: ingen, 1, 3, 5 eller 10 – for alle eller for hver podcast', 'Importér alle dine podcasts fra Pocket Casts på én gang: tryk + på Podcasts-fanen', 'iPhone-appen giver besked, når der kommer nye afsnit af dine podcasts', 'I iPhone-appen spiller musikken videre efter et opkald'];
+const WHATS_NEW = ['Ti nye app-ikoner (tandhjulet på Hjem)', 'Afsnit kan hentes ned uanset størrelse', 'iPhone-appen: afsnit hentes færdig med låst skærm', 'Hver podcast har egne indstillinger: tryk på tandhjulet inde i podcasten', 'Hørte afsnit slettes fra telefonen, så de ikke fylder', 'Lyttetid: se hvor meget du lytter til podcasts (knappen med søjlerne på Podcasts)', 'Podcasts kører glattere, og billederne er der med det samme', 'Mangler en podcast sit billede, finder appen det selv', 'iPhone-appen åbner, som den skal (den lukkede ved start)', 'Vælg selv, hvor mange afsnit der hentes ned: ingen, 1, 3, 5 eller 10 – for alle eller for hver podcast', 'Importér alle dine podcasts fra Pocket Casts på én gang: tryk + på Podcasts-fanen', 'iPhone-appen giver besked, når der kommer nye afsnit af dine podcasts', 'I iPhone-appen spiller musikken videre efter et opkald'];
 // Error log: the app keeps its last errors (never your songs or data) so they can be sent to Claude
 function logErr(msg, real) { try { const l = JSON.parse(localStorage.errLog || '[]'); l.push({ t: new Date().toISOString().slice(0, 16), v: APP_VERSION, m: String(msg).slice(0, 220) });
   localStorage.errLog = JSON.stringify(l.slice(-30));
