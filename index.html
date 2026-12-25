@@ -2,7 +2,7 @@
 <!--
   Min Musik – version 86 (25.12.2026)
   Ændringslog:
-  v86: Podcasts hakker ikke: billeder gemmes i telefonstørrelse, lange feeds skæres til før læsning, intet tegnes om uden grund. Mangler et billede, findes det hos Apple. "Afspillet"-knappen har fået sit udseende igen.
+  v86: Podcasts hakker ikke: billeder gemmes i telefonstørrelse, lange feeds skæres til før læsning, intet tegnes om uden grund. Mangler et billede, findes det hos Apple. "Afspillet"-knappen har fået sit udseende igen. Ny side: Lyttetid (uge, måned, år, altid), kun gemt på telefonen. Hentede filer slettes altid, når afsnittet er hørt. Indstillinger pr. podcast: hentning, notifikationer, kø, hastighed, spring start/slut over.
   v85: iPhone-appen lukkede med det samme ved start (iOS 27 kræver en nyere opstart). Rettet. Selve siden er uændret.
   v84: Podcasts: vælg selv, hvor mange nye afsnit der hentes ned automatisk (ingen, 1, 3, 5 eller 10) – under + på Podcasts-fanen, ved import,
        under Indstillinger, og for hver podcast for sig under •••. Podcast-billederne har igen luft ud til skærmens kanter.
@@ -373,6 +373,32 @@ try { let n = localStorage.getItem('mmIcon'); if (n === 'lys') n = '5'; if (n) {
   .tile:active { transform:scale(.97); }
   .noimg { overflow:hidden; } .pcover.noimg { display:flex; align-items:flex-end; padding:14px; font-size:16px; font-weight:700; text-align:left; color:#fff; }
   .sechd { font-size:13px; font-weight:600; letter-spacing:.02em; text-transform:uppercase; color:rgba(235,235,245,.6); padding:14px 20px 4px; }
+  /* v86: indstillinger for en podcast */
+  .pshead { display:flex; align-items:center; gap:14px; margin:8px 20px 4px; font-size:18px; } .pshead .art { width:56px; height:56px; border-radius:13px; flex:none; background-size:cover !important; background-position:center !important; } .pshead b { min-width:0; }
+  .psrow { width:100%; min-height:54px; display:flex; align-items:center; gap:10px; padding:6px 0; background:none; border:0; color:var(--text); font:400 17px -apple-system, system-ui, sans-serif; text-align:left; }
+  .psrow + .psrow { border-top:.5px solid rgba(255,255,255,.1); } .psrow > span { flex:1; min-width:0; } .psrow em { font-style:normal; font-size:15px; color:var(--dim); text-align:right; font-variant-numeric:tabular-nums; } .psrow > svg { flex:none; color:var(--dim); }
+  .psrow .stp { width:44px; height:44px; flex:none; border-radius:50%; background:rgba(255,255,255,.08); border:.5px solid rgba(255,255,255,.16); color:var(--accent); font-size:24px; line-height:1; display:flex; align-items:center; justify-content:center; padding:0; } .psrow .stp:active { transform:scale(.92); }
+  .psrow .sw { width:52px; height:32px; flex:none; border-radius:16px; background:rgba(120,120,128,.36); position:relative; transition:background .2s; } .psrow .sw::after { content:""; position:absolute; left:2px; top:2px; width:28px; height:28px; border-radius:50%; background:#fff; transition:transform .2s cubic-bezier(.32,.72,0,1); }
+  .psrow .sw.on { background:var(--accent); } .psrow .sw.on::after { transform:translateX(20px); }
+  .psnote { margin:8px 34px 0; font-size:13px; color:var(--dim); }
+  /* v86: lyttetid */
+  .stcard { margin:12px 18px 0; padding:16px; border-radius:22px; background:rgba(255,255,255,.06); border:.5px solid rgba(255,255,255,.12); }
+  .stlab { font-size:14px; color:var(--dim); } .stbig { font-size:34px; font-weight:700; letter-spacing:-.02em; margin:2px 0; color:var(--text); }
+  .stbars { display:flex; gap:2px; height:150px; margin:14px -4px 0; }
+  .stbars button { flex:1 1 0; min-width:0; display:flex; flex-direction:column; align-items:center; gap:6px; padding:0; }
+  .stbars .w { flex:1; width:100%; display:flex; align-items:flex-end; justify-content:center; border-bottom:1px solid rgba(255,255,255,.14); }
+  .stbars i { display:block; width:min(24px,72%); border-radius:4px 4px 0 0; background:var(--accent); }
+  .stbars.many i { width:100%; border-radius:3px 3px 0 0; }
+  .stbars small { font-size:12px; line-height:14px; height:14px; color:var(--dim); white-space:nowrap; } .stbars .off i { opacity:.35; }
+  .heat { display:grid; grid-template-columns:30px repeat(25, 1fr); gap:2px; align-items:center; } .hl, .hm { font-size:11px; line-height:12px; color:var(--dim); white-space:nowrap; } .hm { padding-bottom:3px; } .hl { height:0; line-height:0; }
+  .hc { aspect-ratio:1; border-radius:3px; background:rgba(255,255,255,.07); } .hc.l1 { background:rgba(10,132,255,.32); } .hc.l2 { background:rgba(10,132,255,.55); } .hc.l3 { background:rgba(10,132,255,.78); } .hc.l4 { background:#3d9fff; }
+  .hkey { display:flex; align-items:center; justify-content:flex-end; gap:3px; margin-top:10px; font-size:12px; color:var(--dim); } .hkey .hc { width:12px; } .hkey .hc:first-of-type { margin-left:4px; } .hkey .hc:last-of-type { margin-right:4px; }
+  .stadd { min-height:44px; margin-top:6px; padding:0; background:none; border:0; color:var(--accent); font-size:15px; }
+  .strows { padding:6px 14px; } .strow { display:flex; align-items:center; gap:12px; padding:10px 0; } .strow + .strow { border-top:.5px solid rgba(255,255,255,.1); }
+  .strow .art { width:44px; height:44px; border-radius:10px; flex:none; background-size:cover !important; background-position:center !important; }
+  .strow .t { flex:1; min-width:0; } .strow .nm { font-size:16px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; } .strow .sub { font-size:13px; color:var(--dim); margin-top:4px; }
+  .strow .tr { height:4px; margin-top:6px; } .strow .tr i { display:block; height:100%; border-radius:2px; background:var(--accent); }
+  .strow .v { flex:none; font-size:15px; color:var(--text); font-variant-numeric:tabular-nums; }
   /* v86: "Afspillet (n)" had lost its look */
   .playedTgl { position:relative; display:flex; align-items:center; justify-content:center; gap:6px; margin:14px auto 6px; height:44px; padding:0 18px; border-radius:22px;
     font-size:15px; font-weight:600; color:rgba(235,235,245,.75); background:rgba(255,255,255,.07); border:.5px solid rgba(255,255,255,.12); }
@@ -1000,6 +1026,7 @@ body.selmode #selbar { transform:none; visibility:visible; transition:transform 
     <button id="back" class="tb hidden"><svg width="12" height="20" viewBox="0 0 12 20"><path d="M10 2 2 10l8 8" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg><span id="backLabel" hidden>Playlister</span></button>
     <h1 id="title">Bibliotek</h1>
     <div class="right">
+      <button id="statBtn" class="round hidden" aria-label="Lyttetid"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M5 19v-6M12 19V5M19 19v-9"/></svg></button>
       <button id="queueBtn" class="round hidden" aria-label="Næste i køen" style="position:relative"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 6h12M4 12h12M4 18h8"/><path d="M17 15.5v5l4-2.5z" fill="currentColor"/></svg><span class="qb hidden" id="queueBadge"></span></button>
       <button id="bellBtn" class="round hidden" aria-label="Notifikationer"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M12 22a2.5 2.5 0 0 0 2.4-2h-4.8a2.5 2.5 0 0 0 2.4 2zm7-6V11a7 7 0 0 0-5.5-6.8V3a1.5 1.5 0 0 0-3 0v1.2A7 7 0 0 0 5 11v5l-2 2v1h18v-1z"/></svg></button>
       <button id="plMenu" class="round hidden" aria-label="Mere"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg></button>
@@ -1233,7 +1260,7 @@ let songs = [], tab = 'all', openPl = null, openGrp = null;   // v61: openGrp = 
 // v42: open where you left off (tab, playlist and scroll position)
 const lastPlace = (() => { try { return JSON.parse(localStorage.view || '{}'); } catch { return {}; } })();
 if (['home', 'all', 'fav', 'pl', 'pod'].includes(lastPlace.tab)) { tab = lastPlace.tab; openPl = lastPlace.openPl || null; } else tab = 'home';   // v62: new phones start on Hjem
-let nowItem = null, openPod = (tab === 'pod' && lastPlace.openPod) || null;
+let nowItem = null, openPod = (tab === 'pod' && lastPlace.openPod !== '__stats' && lastPlace.openPod) || null;
 let queue = [], qpos = -1, shuffle = false, repeat = false, currentUrl = null, currentId = null;
 const byId = id => songs.find(s => s.id === id);
 const coverUrls = new Map();
@@ -1288,7 +1315,7 @@ function viewSongs() {
 // ---------- Render ----------
 var rowsToken = 0;
 function render() {
-  rowsToken++; $('podx').textContent = ''; $('list').classList.remove('sbars', 'bars');
+  rowsToken++; $('podx').textContent = ''; $('statBtn').classList.add('hidden'); $('list').classList.remove('sbars', 'bars');
   if (tab === 'pod') return renderPod();
   $('bellBtn').classList.add('hidden'); $('syncBtn').classList.toggle('hidden', tab !== 'all'); $('setBtn').classList.toggle('hidden', tab !== 'all' && tab !== 'home'); $('syncBtn').classList.add('hidden'); $('sortBtn').classList.toggle('hidden', !(tab === 'all' || tab === 'fav')); $('backLabel').textContent = 'Playlister'; $('title').classList.remove('long');
   const pl = openPl && meta.playlists.find(p => p.id === openPl);
@@ -1897,6 +1924,7 @@ function seekTo(t, src = 'app') {
   t = Math.max(0, dur() ? Math.min(+t, dur() - 0.3) : +t); if (!isFinite(t)) return;
   pendingStart = 0;   // the listener chose a place: never jump back to an old saved place
   const from = audio.currentTime, gen = ++seekGen, isFile = audio.src.startsWith('blob:');
+  if (nowItem?.kind === 'ep' && t > from && (src === 'app' || src.includes('⏩'))) saved('skip', t - from);   // v86
   try { audio.currentTime = t; } catch {}
   lastSec = -1; posState();
   // v49.1: wait until the phone has finished the jump (it can take a while), then check it really landed there.
@@ -2038,7 +2066,7 @@ function savePods() {
   tellApp();
 }
 // v82: iPhone-appen holder øje med nye afsnit i baggrunden og sender en notifikation (kun i appen, ikke web-versionen)
-function tellApp() { try { if (window.MinMusikApp) webkit.messageHandlers.app.postMessage({ t: 'pods', shows: pods.shows.map(s => ({ url: s.url, title: s.title || '', last: (s.eps && s.eps[0] && s.eps[0].guid) || '' })) }); } catch {} }
+function tellApp() { try { if (window.MinMusikApp) webkit.messageHandlers.app.postMessage({ t: 'pods', shows: pods.shows.filter(s => !s.quiet).map(s => ({ url: s.url, title: s.title || '', last: (s.eps && s.eps[0] && s.eps[0].guid) || '' })) }); } catch {} }
 let feedIndex = [];          // feeds copied by GitHub: [{url, file, title, image}]
 const downloaded = new Set(); // guids saved on the phone
 const dlProgress = {};        // guid -> percent while downloading
@@ -2160,6 +2188,12 @@ async function fetchFeedText(url, fresh, show) {
 }
 async function refreshShow(show, fresh) {
   const f = parseFeed(await fetchFeedText(show.url, fresh, show)); delete show.err;
+  { const keep = new Set(f.eps.map(e => e.guid)), last = f.eps.length ? f.eps[f.eps.length - 1].date : 0; statGone(show, (show.eps || []).filter(e => !keep.has(e.guid) && e.date <= last)); }
+  if (show.toQ && show.ok && show.eps?.length) {   // v86: new episodes go to the end of the queue (max 100 there)
+    const had = new Set(show.eps.map(e => e.guid)), top = show.eps[0].date;
+    f.eps.filter(e => !had.has(e.guid) && e.date > top && !isHeard(e.guid) && !pods.upnext.some(q => q.guid === e.guid)).reverse()
+      .forEach(e => { if (pods.upnext.length < 100) pods.upnext.push({ ...e, showUrl: show.url, showTitle: f.title || show.title, image: show.image }); });
+  }
   if (f.image && f.image !== show.image) delete show.cover;
   show.title = f.title || show.title; show.image = f.image || show.image; show.eps = f.eps; show.ok = Date.now();
   if (!show.since) show.since = Date.now() - 14 * 864e5; // episodes from the last 14 days count as new the first time
@@ -2186,13 +2220,17 @@ async function refreshPods(force) {
 }
 async function initPods() {
   const keys = await req(tx('readonly', 'episodes').getAllKeys()); keys.forEach(k => downloaded.add(k));
+  { const l = pods.freed ? pods.free || [] : keys; pods.freed = 1; pods.free = []; freeHeard(l.filter(isHeard)); }   // v86: first time: clean up everything already heard
   updateBadges(); refreshPods(true);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) refreshPods(false); });
 }
 
 // --- Screens ---
 function renderPod() {
+  $('statBtn').classList.toggle('hidden', !!openPod || !pods.shows.length);
+  if (openPod === '__stats') return renderStats();
   if (openPod === '__queue') return renderQueue();
+  if (openPod?.startsWith('__set:')) { const s = showByUrl(openPod.slice(6)); if (s) return renderPodSet(s); openPod = null; }
   const show = openPod && showByUrl(openPod);
   $('queueBtn').classList.toggle('hidden', !!show); updateQueueBadge();
   $('title').textContent = show ? '' : 'Podcasts';   // v48: inside a podcast the name sits under the big cover
@@ -2200,7 +2238,7 @@ function renderPod() {
   $('back').classList.toggle('hidden', !show); $('backLabel').textContent = 'Podcasts';
   $('plMenu').classList.toggle('hidden', !show || true);   // v48: the ••• lives in the podcast header now
   $('addBtn').classList.toggle('hidden', !!show);
-  $('bellBtn').classList.add('hidden'); $('syncBtn').classList.add('hidden'); $('setBtn').classList.add('hidden'); $('sortBtn').classList.add('hidden');
+  $('bellBtn').classList.add('hidden'); $('syncBtn').classList.add('hidden'); $('setBtn').classList.toggle('hidden', !show); $('sortBtn').classList.add('hidden');   // v86: the gear = this podcast's own settings
   $('searchWrap').classList.toggle('hidden', !!show || !pods.shows.length); $('search').placeholder = show ? 'Søg' : 'Søg i afsnit';
   document.querySelectorAll('nav button').forEach(b => b.classList.toggle('active', b.dataset.tab === 'pod'));
   const list = $('list'); list.innerHTML = '';
@@ -2445,7 +2483,7 @@ $('plMenu').addEventListener('click', ev => {
 function unsubscribeShow(s) {
   return async () => { if (!await dialog({ title: `Afmeld "${s.title}"?`, msg: 'Hentede afsnit bliver slettet fra telefonen.', ok: 'Afmeld', danger: true })) return;
     (s.eps || []).forEach(e => downloaded.has(e.guid) && deleteDownload(e));
-    pods.shows = pods.shows.filter(x => x !== s); pods.removed.push(s.url); openPod = null; savePods(); updateBadges(); render(); status('Podcasten er afmeldt', 2000); };
+    statGone(s, s.eps || []); pods.shows = pods.shows.filter(x => x !== s); pods.removed.push(s.url); openPod = null; savePods(); updateBadges(); render(); status('Podcasten er afmeldt', 2000); };
 }
 function showMenu(s, inside) {
   if (!inside) return sheet(s.title, [
@@ -2455,13 +2493,14 @@ function showMenu(s, inside) {
   ]);
   sheet(s.title, [
     ['Vælg afsnit', () => startSel()],
-    ['Hent automatisk', () => pickDl(s)],
+    ['Indstillinger', () => { openPod = '__set:' + s.url; render(TOP); }],
     ...((s.eps || []).some(isHidden) ? [[`Vis slettede afsnit (${s.eps.filter(isHidden).length})`, () => { const g = new Set(s.eps.map(e => e.guid)); pods.hidden = pods.hidden.filter(x => !g.has(x)); savePods(); updateBadges(); render(); }]] : []),
     ['Opdater', async () => { status('Opdaterer…'); try { await refreshShow(s); delete s.err; } catch (e) { s.err = String(e.message || e); } savePods(); status(''); render(); autoDownload(); }],
     ['Afmeld podcast', unsubscribeShow(s), 'danger'],
   ]);
 }
-$('back').addEventListener('click', ev => { if (tab === 'pod') { ev.stopImmediatePropagation(); openPod = null; render(); } }, true);
+$('back').addEventListener('click', ev => { if (tab === 'pod') { ev.stopImmediatePropagation(); openPod = openPod?.startsWith('__set:') ? openPod.slice(6) : null; render(); } }, true);
+$('setBtn').addEventListener('click', ev => { const s = curShow(); if (s) { ev.stopImmediatePropagation(); openPod = '__set:' + s.url; render(TOP); } }, true);
 $('addBtn').addEventListener('click', ev => { if (tab === 'pod') { ev.stopImmediatePropagation(); podAddMenu(); } }, true);
 
 // --- Downloads ---
@@ -2496,7 +2535,7 @@ function pickDlAll() {
   sheet('Hent automatisk til telefonen', DLN.map(n => [(n === dlAll() ? '✓  ' : '') + dlTxt(n), () => { setDlAll(n); status(n ? dlTxt(n) + ' hentes af hver podcast' : 'Automatisk hentning slået fra', 2500); autoDownload(); }]));
 }
 function pickDl(show) {
-  const set = n => () => { if (n == null) delete show.dl; else show.dl = n; savePods(); status('Gemt', 1500); autoDownload(); };
+  const set = n => () => { if (n == null) delete show.dl; else show.dl = n; savePods(); status('Gemt', 1500); if (openPod?.startsWith('__set:')) render(); autoDownload(); };
   sheet('Hent automatisk: ' + show.title, [[(show.dl == null ? '✓  ' : '') + 'Som de andre podcasts', set(null)], ...DLN.map(n => [(n === show.dl ? '✓  ' : '') + dlTxt(n), set(n)])]);
 }
 async function autoDownload() {
@@ -2540,11 +2579,12 @@ async function playEpisode(show, e, noplay) {
   } else if (!navigator.onLine) { return status('Afsnittet er ikke hentet ned, og du er offline', 3000); }
   if (pods.upnext.some(q => q.guid === e.guid)) { pods.upnext = pods.upnext.filter(q => q.guid !== e.guid); savePods(); }
   queue = []; qpos = -1; currentId = 'ep:' + e.guid;
-  nowItem = { kind: 'ep', guid: e.guid, name: e.title, artist: show.title, cover: pimg(covUrl(show)), id: currentId };
+  nowItem = { kind: 'ep', guid: e.guid, url: show.url || e.showUrl || '', name: e.title, artist: show.title, cover: pimg(covUrl(show)), id: currentId };
   setPodControls(true);
   audio.src = src;
-  const skip = (pods.skip || {})[e.guid] || 0;   // v43: chosen "skip intro" seconds for this episode
+  epDone = ''; const skip = (pods.skip || {})[e.guid] || show.skip || 0;   // v43: chosen "skip intro" seconds for this episode
   const start = Math.max(isHeard(e.guid) ? 0 : (pods.pos[e.guid] || 0), skip);
+  if (skip && start === skip && !noplay) saved('auto', skip - (isHeard(e.guid) ? 0 : pods.pos[e.guid] || 0));
   pendingStart = (start > 5 || skip) ? start : 0;   // v48: never save 0 before the jump has happened
   audio.addEventListener('loadedmetadata', () => { if (pendingStart && pendingStart < (audio.duration || 1e9) - 10) audio.currentTime = pendingStart; else pendingStart = 0; applyRate(); }, { once: true });
   applyRate();
@@ -2552,7 +2592,14 @@ async function playEpisode(show, e, noplay) {
   setMeta(e.title, show.title, show.title, pimg(covUrl(show)));
   updateNP(); markPlaying(); syncPlay();
 }
-let lastSave = 0;
+let lastSave = 0, epDone = '';
+// v86: this podcast's own choices (Indstillinger): speed, skip the start/end, notifications, new episodes into the queue
+const nowShow = () => nowItem?.kind === 'ep' && nowItem.url ? showByUrl(nowItem.url) : null;
+const epRate = () => nowShow()?.rate || meta.rate || 1;
+audio.addEventListener('timeupdate', () => {
+  const s = nowShow(), D = audio.duration; if (!s?.skipEnd || audio.paused || audio.seeking || seeking || pendingStart || epDone === nowItem.guid || !(D > s.skipEnd * 2 + 30) || !isFinite(D) || audio.currentTime < D - s.skipEnd) return;
+  epDone = nowItem.guid; saved('auto', D - audio.currentTime); audio.pause(); audio.onended();   // the rest is skipped = the episode is finished
+});
 // v48: pendingStart = where an episode should start; until the player is really there, nothing is saved
 var pendingStart = 0;
 function startApplied() {
@@ -2576,11 +2623,20 @@ function markPlayed(guid, on) { markMany([guid], on); }
 function markMany(guids, on) {   // v86: many at once is saved once; room for 5000 (1000 was too few with many podcasts)
   const set = new Set(guids); pods.played = pods.played.filter(g => !set.has(g)); if (on) pods.played.push(...set);
   if (pods.played.length > 5000) pods.played = pods.played.slice(-5000);
-  set.forEach(g => delete pods.pos[g]); savePods(); updateBadges();
+  set.forEach(g => delete pods.pos[g]); if (on) freeHeard([...set]); savePods(); updateBadges();
+}
+// v86: a heard episode's file is always deleted from the phone (it can still be streamed or downloaded again).
+// The one that is playing right now waits until the app is opened again.
+function freeHeard(guids) {
+  for (const g of guids) {
+    if (!downloaded.has(g)) continue;
+    if (nowItem?.guid === g && !audio.ended && epDone !== g) { pods.free = [...new Set([...(pods.free || []), g])]; continue; }
+    downloaded.delete(g); req(tx('readwrite', 'episodes').delete(g)).catch(() => downloaded.add(g));
+    if (pods.autoDl) pods.autoDl = pods.autoDl.filter(x => x !== g);
+  }
 }
 function episodeEnded() {
   markPlayed(nowItem.guid, true);
-  if (downloaded.has(nowItem.guid)) { const g = nowItem.guid; req(tx('readwrite', 'episodes').delete(g)).then(() => downloaded.delete(g)).catch(() => {}); downloaded.delete(g); } // v38: free the space, keep the episode
   const q = pods.upnext.shift(); savePods();
   if (q) return playEpisode(showByUrl(q.showUrl) || { title: q.showTitle, image: q.image }, q);  // next in the queue
   syncPlay(); render();
@@ -2596,9 +2652,9 @@ function addToQueue(show, e, first) {
 // ---------- v43: speed, sleep timer, skip intro, storage, backup ----------
 const RATES = [0.75, 1, 1.25, 1.5, 1.75, 2];
 const rateTxt = r => String(r).replace('.', ',') + '×';
-function applyRate() { const ep = nowItem?.kind === 'ep'; audio.playbackRate = ep ? (meta.rate || 1) : 1; try { audio.preservesPitch = true; } catch {}
-  $('npRate').textContent = rateTxt(ep ? (meta.rate || 1) : 1); $('npRate').style.visibility = ep ? '' : 'hidden'; document.querySelector('#np .npq').classList.toggle('song', !ep); }
-$('npRate').onclick = () => sheet('Afspilningshastighed', RATES.map(r => [(r === (meta.rate || 1) ? '✓  ' : '') + rateTxt(r), () => { meta.rate = r; saveMeta(); applyRate(); }]));
+function applyRate() { const ep = nowItem?.kind === 'ep'; audio.playbackRate = ep ? epRate() : 1; try { audio.preservesPitch = true; } catch {}
+  $('npRate').textContent = rateTxt(ep ? epRate() : 1); $('npRate').style.visibility = ep ? '' : 'hidden'; document.querySelector('#np .npq').classList.toggle('song', !ep); }
+$('npRate').onclick = () => sheet('Afspilningshastighed', RATES.map(r => [(r === epRate() ? '✓  ' : '') + rateTxt(r), () => { const s = nowShow(); if (s?.rate) { s.rate = r; savePods(); } else { meta.rate = r; saveMeta(); } applyRate(); }]));
 let sleepT = 0, sleepEnd = 0, sleepAtEnd = false, sleepTick = 0;
 function updSleep() {
   const on = sleepEnd || sleepAtEnd; $('npSleep').classList.toggle('on', !!on);
@@ -2642,8 +2698,8 @@ function backupData() {
   return { app: 'Min Musik', version: 1, saved: new Date().toISOString(),
     favs: meta.favs.map(byId).filter(Boolean).map(key), sort: meta.sort, favSort: meta.favSort, rate: meta.rate,
     playlists: meta.playlists.map(p => ({ name: p.name, songs: p.songs.map(byId).filter(Boolean).map(key) })),
-    pods: { shows: pods.shows.map(s => ({ url: s.url, title: s.title, image: s.image, since: s.since })), removed: pods.removed, pos: pods.pos, played: pods.played,
-      upnext: pods.upnext, hidden: pods.hidden, skip: pods.skip || {} },
+    pods: { shows: pods.shows.map(s => ({ url: s.url, title: s.title, image: s.image, since: s.since, ...Object.fromEntries(['dl', 'rate', 'skip', 'skipEnd', 'quiet', 'toQ'].filter(k => s[k] != null).map(k => [k, s[k]])) })), removed: pods.removed, pos: pods.pos, played: pods.played,
+      upnext: pods.upnext, hidden: pods.hidden, skip: pods.skip || {}, stats: pstat },
  };
 }
 async function saveBackup() {
@@ -2670,11 +2726,19 @@ function loadBackup() {
 
     if (['recent', 'az', 'artist'].includes(b.sort)) meta.sort = b.sort; if (['own', 'recent', 'az', 'artist'].includes(b.favSort)) meta.favSort = b.favSort; if (b.rate) meta.rate = Math.min(2, Math.max(.75, +b.rate || 1)); saveMeta();
     const P = b.pods || {};
-    for (const s of P.shows || []) if (s && typeof s.url === 'string' && /^https?:\/\//.test(s.url) && !showByUrl(s.url)) pods.shows.push({ url: s.url, title: String(s.title || '').slice(0, 200), image: /^https?:\/\//.test(s.image || '') ? String(s.image) : '', since: +s.since || 0 });
+    for (const s of P.shows || []) if (s && typeof s.url === 'string' && /^https?:\/\//.test(s.url) && !showByUrl(s.url)) pods.shows.push({ url: s.url, title: String(s.title || '').slice(0, 200), image: /^https?:\/\//.test(s.image || '') ? String(s.image) : '', since: +s.since || 0, ...(DLN.includes(s.dl) ? { dl: s.dl } : {}), ...(RATES.includes(s.rate) ? { rate: s.rate } : {}), ...(+s.skip > 0 ? { skip: Math.min(300, +s.skip) } : {}), ...(+s.skipEnd > 0 ? { skipEnd: Math.min(300, +s.skipEnd) } : {}), ...(s.quiet ? { quiet: 1 } : {}), ...(s.toQ ? { toQ: 1 } : {}) });
     const uni = (a, b2) => [...new Set([...(a || []), ...(Array.isArray(b2) ? b2 : [])].map(String))];
     pods.played = uni(pods.played, P.played); pods.hidden = uni(pods.hidden, P.hidden); pods.removed = uni(pods.removed, P.removed);
     if (P.pos && typeof P.pos === 'object') for (const [k, v] of Object.entries(P.pos)) if (!SAFEKEY(k) && !Object.hasOwn(pods.pos, k)) pods.pos[k] = Math.max(0, +v || 0);
     if (P.skip && typeof P.skip === 'object') { pods.skip = pods.skip || {}; for (const [k, v] of Object.entries(P.skip)) if (!SAFEKEY(k)) pods.skip[k] = Math.min(120, Math.max(0, +v || 0)); }
+    if (P.stats && Array.isArray(P.stats.n)) {   // v86: listening time: the highest number wins, so nothing is counted twice
+      const no = P.stats.n.map(x => Array.isArray(x) ? statNo(String(x[0]).slice(0, 2000), String(x[1]).slice(0, 200), /^https?:\/\//.test(x[2] || '') ? String(x[2]) : '') : -1);
+      for (const [k, o] of Object.entries(P.stats.d || {})) if (/^\d{4}-\d\d-\d\d$/.test(k) && o && typeof o === 'object') { const day = pstat.d[k] = pstat.d[k] || {};
+        for (const [i, v] of Object.entries(o)) if (no[i] >= 0) day[no[i]] = Math.max(day[no[i]] || 0, Math.min(86400, Math.max(0, +v || 0))); }
+      for (const [i, g] of Object.entries(P.stats.g || {})) if (no[i] >= 0 && Array.isArray(g)) { const m = pstat.g[no[i]] || [0, 0]; pstat.g[no[i]] = [Math.max(m[0], +g[0] || 0), Math.max(m[1], +g[1] || 0)]; }
+      pstat.p = Math.max(pstat.p, Math.min(3153600000, +P.stats.p || 0)); for (const k of ['skip', 'fast', 'auto']) pstat.s[k] = Math.max(+pstat.s[k] || 0, +(P.stats.s || {})[k] || 0);
+      saveStat();
+    }
     savePods(); updateBadges();
     localStorage.mmOwner = '1';   // v46: your backup = your phone
     status('Backup gendannet', 2500); render(); refreshPods(true);
@@ -2762,7 +2826,145 @@ $('npQueue').onclick = () => {
 };
 function removeFromQueue(guid) { pods.upnext = pods.upnext.filter(q => q.guid !== guid); savePods(); updateQueueBadge(); render(); }
 function updateQueueBadge() { const n = pods.upnext.length; $('queueBadge').textContent = n; $('queueBadge').classList.toggle('hidden', !n); }
+$('statBtn').onclick = () => { openPod = '__stats'; render(TOP); };
 $('queueBtn').onclick = () => { openPod = '__queue'; render(TOP); };
+// ---------- v86: lyttetid (podcasts). Tælles og gemmes kun på telefonen. ----------
+// n: [adresse, titel, billede] · d: dag -> { nummer i n: sekunder } · g: hørte afsnit, der er gledet ud af feedet [antal, sekunder]
+const pstat = (() => { let o; try { o = JSON.parse(localStorage.podStats); } catch {} o = o && typeof o === 'object' ? o : {};
+  return { n: Array.isArray(o.n) ? o.n : [], d: o.d && typeof o.d === 'object' ? o.d : {}, g: o.g && typeof o.g === 'object' ? o.g : {}, s: o.s && typeof o.s === 'object' ? o.s : {}, p: Math.max(0, +o.p || 0) }; })();   // p: seconds from another app, typed in by you
+const saved = (k, sec) => { if (sec > 0) pstat.s[k] = Math.round(((+pstat.s[k] || 0) + sec) * 10) / 10; };   // time saved: skip, fast (speed), auto (start/end)
+const saveStat = () => { try { localStorage.podStats = JSON.stringify(pstat); } catch (e) { console.warn(e); } };
+const dayKey = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+function statNo(url, title, image) {
+  let i = pstat.n.findIndex(x => x[0] === url); if (i < 0) i = pstat.n.push([url, title || url, image || '']) - 1;
+  if (title) pstat.n[i][1] = title; if (image) pstat.n[i][2] = image; return i;
+}
+let lsT = null, lsW = 0, lsG = '', lsSaved = 0;
+audio.addEventListener('timeupdate', () => {
+  const t = audio.currentTime, w = Date.now(), g = nowItem?.kind === 'ep' ? nowItem.guid : '';
+  const same = g && g === lsG && lsT != null, d = t - lsT, gone = (w - lsW) / 1000; lsT = t; lsW = w; lsG = g;
+  if (!same || audio.paused || d <= 0) return;
+  const rate = audio.playbackRate || 1; if (d > gone * rate * 1.3 + 1.5) return;   // a jump, not listening
+  const sh = nowItem.url && showByUrl(nowItem.url), k = dayKey(), day = pstat.d[k] = pstat.d[k] || {};
+  const no = statNo(nowItem.url || nowItem.artist, sh?.title || nowItem.artist, sh ? covUrl(sh) : ''); day[no] = Math.round(((day[no] || 0) + d / rate) * 10) / 10;   // real minutes, also at 1.5x
+  if (rate > 1) saved('fast', d - d / rate);
+  if (w - lsSaved > 15000) { lsSaved = w; saveStat(); }
+});
+['pause', 'ended'].forEach(ev => audio.addEventListener(ev, saveStat)); addEventListener('pagehide', saveStat);
+document.addEventListener('visibilitychange', () => { if (document.hidden) saveStat(); });
+// heard episodes that disappear (too old for the feed, or you unsubscribe) still count
+function statGone(show, eps) {
+  const l = eps.filter(e => isHeard(e.guid)); if (!l.length) return;
+  const i = statNo(show.url, show.title, covUrl(show)), g = pstat.g[i] || [0, 0]; pstat.g[i] = [g[0] + l.length, g[1] + l.reduce((a, e) => a + (e.dur || 0), 0)]; saveStat();
+}
+const hm = s => { const m = Math.round(s / 60); return m < 60 ? `${m} min` : `${Math.floor(m / 60).toLocaleString('da-DK')} t${m % 60 ? ` ${m % 60} min` : ''}`; };
+let statSpan = 'uge', statPick = null;
+const dh = s => { const h = Math.round(s / 3600), d = Math.floor(h / 24); return `${d} ${d === 1 ? 'dag' : 'dage'}${h % 24 ? ` ${h % 24} ${h % 24 === 1 ? 'time' : 'timer'}` : ''}`; };
+// v86: "82 dage 15 timer", "82 days 15 hours" or just a number of hours
+function readTime(t) {
+  t = String(t).toLowerCase().trim(); if (/^[\d.\s]+$/.test(t)) return +t.replace(/[.\s]/g, '') * 3600;
+  const f = re => +((t.match(re) || [])[1] || 0); return f(/(\d+)\s*d/) * 86400 + f(/(\d+)\s*(?:t|h)/) * 3600 + f(/(\d+)\s*m/) * 60;
+}
+async function priorTime() {
+  const a = await dialog({ title: 'Tid fra en anden app', msg: 'Skriv, hvor længe du har lyttet, for eksempel "82 dage 15 timer". Skriv 0 for at fjerne den igen.', input: true, value: pstat.p ? dh(pstat.p) : '', placeholder: '82 dage 15 timer', ok: 'Gem' });
+  if (a == null || a === false || !String(a).trim()) return; const v = readTime(a);
+  if (!v && !/^\s*0/.test(a)) return status('Skriv for eksempel: 82 dage 15 timer', 3000);
+  pstat.p = Math.min(v, 100 * 365 * 86400); saveStat(); render();
+}
+function renderStats() {
+  $('title').textContent = 'Lyttetid'; $('title').classList.remove('long'); $('back').classList.remove('hidden'); $('plMenu').classList.add('hidden');
+  ['addBtn', 'bellBtn', 'queueBtn', 'syncBtn', 'setBtn', 'sortBtn', 'searchWrap'].forEach(id => $(id).classList.add('hidden'));
+  document.querySelectorAll('nav button').forEach(b => b.classList.toggle('active', b.dataset.tab === 'pod'));
+  const list = $('list'), px = $('podx'); list.innerHTML = ''; list.classList.remove('grid', 'bars', 'sbars', 'home', 'agrid'); setEmpty('');
+  const el = (c, t, p) => { const x = div(c); if (t != null) x.textContent = t; if (p) p.append(x); return x; };
+  const seg = el('lseg', null, px); [['uge', 'Uge'], ['md', 'Måned'], ['aar', 'År'], ['alt', 'Altid']].forEach(([k, l]) => {
+    const b = document.createElement('button'); b.textContent = l; b.classList.toggle('on', k === statSpan); b.onclick = () => { statSpan = k; statPick = null; render(); }; seg.append(b); });
+  // the bars of the chosen period: [short label, long label, first part of the day key]
+  const now = new Date(), Y = now.getFullYear(), M = now.getMonth(), cap = t => t[0].toUpperCase() + t.slice(1), loc = (d, o) => cap(d.toLocaleDateString('da-DK', o)); let bars = [];
+  const dayBar = d => [d.getDate(), loc(d, { weekday: 'long', day: 'numeric', month: 'long' }), dayKey(d)];
+  if (statSpan === 'uge') bars = Array.from({ length: 7 }, (_, i) => { const d = new Date(Y, M, now.getDate() - (now.getDay() + 6) % 7 + i), b = dayBar(d); b[0] = 'MTOTFLS'[i]; return b; });
+  else if (statSpan === 'md') bars = Array.from({ length: new Date(Y, M + 1, 0).getDate() }, (_, i) => { const b = dayBar(new Date(Y, M, i + 1)); if (i % 7) b[0] = ''; return b; });
+  else if (statSpan === 'aar') bars = Array.from({ length: 12 }, (_, i) => ['JFMAMJJASOND'[i], loc(new Date(Y, i, 1), { month: 'long', year: 'numeric' }), dayKey(new Date(Y, i, 1)).slice(0, 7)]);
+  else { const from = Math.min(Y, ...Object.keys(pstat.d).map(k => +k.slice(0, 4)).filter(Boolean)); for (let y = Math.max(from, Y - 11); y <= Y; y++) bars.push([y, String(y), String(y)]); }
+  const by = {}, val = bars.map(() => 0); let days = 0;
+  for (const [k, o] of Object.entries(pstat.d)) {
+    const i = bars.findIndex(b => k.startsWith(b[2])); if (i < 0) continue; let sum = 0;
+    for (const [no, s] of Object.entries(o)) { const v = +s || 0; sum += v; if (statPick == null || statPick === i) by[no] = (by[no] || 0) + v; }
+    val[i] += sum; if (sum >= 60) days++;
+  }
+  const old = statSpan === 'alt' ? pstat.p : 0, total = val.reduce((a, b) => a + b, 0), max = Math.max(...val);
+  const card = el('stcard', null, px), names = { uge: 'Denne uge', md: loc(now, { month: 'long' }), aar: String(Y), alt: old ? 'I alt, med tiden fra før' : 'Siden du begyndte at bruge appen' };
+  el('stlab', statPick == null ? names[statSpan] : bars[statPick][1], card);
+  el('stbig', statPick == null ? (total + old >= 172800 && statSpan === 'alt' ? dh(total + old) : hm(total + old)) : hm(val[statPick]), card);
+  el('stlab', statPick == null ? (old && !days ? `${hm(old)} fra en anden app` : days ? `${hm(total / days)} i snit · ${days} ${days === 1 ? 'dag' : 'dage'} med podcasts` : 'Tiden tælles, når du lytter i appen') : 'Tryk igen for at se det hele', card);
+  if (statSpan === 'alt') { const b = btn(pstat.p ? 'Ret tid fra en anden app' : 'Læg tid til fra en anden app', 'stadd', priorTime); card.append(b); }
+  if (max >= 30 && bars.length > 1) {
+    const ch = el('stbars', null, card); ch.classList.toggle('many', bars.length > 12);
+    bars.forEach((b, i) => { const c = document.createElement('button'); c.setAttribute('aria-label', `${b[1]}: ${hm(val[i])}`); c.classList.toggle('off', statPick != null && statPick !== i); c.setAttribute('aria-pressed', statPick === i);
+      const w = el('w', null, c), f = document.createElement('i'); f.style.height = val[i] ? Math.max(3, val[i] / max * 100) + '%' : '0'; w.append(f); const l = document.createElement('small'); l.textContent = b[0]; c.append(l);
+      c.onclick = () => { statPick = statPick === i ? null : i; render(); }; ch.append(c); });
+  }
+  const table = (title, rows, fmtV) => {   // [show, value, small line]
+    if (!rows.length) return; el('sechd', title, px); const box = el('stcard strows', null, px), top = rows[0][1];
+    rows.slice(0, 10).forEach(([s, v, sub]) => { const r = el('strow', null, box), a = el('art', null, r); setCover(a, s); a.textContent = '';
+      const t = el('t', null, r); el('nm', s.title, t); const tr = el('tr', null, t), f = document.createElement('i'); f.style.width = Math.max(2, v / top * 100) + '%'; tr.append(f); if (sub) el('sub', sub, t); el('v', fmtV(v), r); });
+  };
+  const info = no => { const n = pstat.n[no] || ['', 'Ukendt', '']; return showByUrl(n[0]) || { url: n[0], title: n[1], image: n[2] }; };
+  table('Mest lyttet til', Object.entries(by).filter(x => x[1] >= 30).sort((a, b) => b[1] - a[1]).map(([no, v]) => [info(no), v]), hm);
+  // activity: the last 25 weeks, one square a day (stronger blue = more)
+  if (Object.keys(pstat.d).length) {
+    el('sechd', 'Aktivitet', px); const c = el('stcard', null, px), g = el('heat', null, c), W = 25, start = new Date(Y, M, now.getDate() - (now.getDay() + 6) % 7 - (W - 1) * 7);
+    const lvl = v => v < 60 ? 0 : v < 1200 ? 1 : v < 2700 ? 2 : v < 5400 ? 3 : 4; let last = -1, act = 0, lastCol = -9;
+    ['Man', '', 'Ons', '', 'Fre', '', 'Søn'].forEach((t, i) => { const x = el('hl', t, g); x.style.gridArea = `${i + 2}/1`; });
+    for (let w = 0; w < W; w++) for (let i = 0; i < 7; i++) {
+      const d = new Date(start.getFullYear(), start.getMonth(), start.getDate() + w * 7 + i); if (d > now) break;
+      if (!i && d.getMonth() !== last) { last = d.getMonth(); if (w - lastCol >= 3 && w < W - 2) { lastCol = w; const x = el('hm', loc(d, { month: 'short' }).replace('.', ''), g); x.style.gridArea = `1/${w + 2}/auto/span 3`; } }
+      const v = Object.values(pstat.d[dayKey(d)] || {}).reduce((a, b) => a + (+b || 0), 0), x = el('hc l' + lvl(v), null, g); x.style.gridArea = `${i + 2}/${w + 2}`; if (v >= 60) act++;
+    }
+    g.setAttribute('role', 'img'); g.setAttribute('aria-label', `Du har lyttet ${act} dage de sidste ${W} uger`);
+    const k = el('hkey', null, c); k.append('Mindre'); for (let i = 0; i < 5; i++) el('hc l' + i, null, k); k.append('Mere');
+  }
+  const S = [['Spring frem', 'skip'], ['Højere hastighed', 'fast'], ['Start og slut sprunget over', 'auto']].map(([t, k]) => [t, +pstat.s[k] || 0]).filter(x => x[1] >= 30);
+  if (S.length) {
+    el('sechd', 'Sparet tid', px); const c = el('stcard strows', null, px);
+    [...S, ...(S.length > 1 ? [['I alt', S.reduce((a, x) => a + x[1], 0)]] : [])].forEach(([t, v]) => { const x = el('psrow', null, c), a = document.createElement('span'), b = document.createElement('em'); a.textContent = t; b.textContent = hm(v); if (t === 'I alt') x.style.fontWeight = 600; x.append(a, b); });
+  }
+  // everything marked as heard, also from before the app started counting
+  const heard = new Map(); pods.shows.forEach(s => { const l = (s.eps || []).filter(e => isHeard(e.guid)); if (l.length) heard.set(s.url, [s, l.length, l.reduce((a, e) => a + (e.dur || 0), 0)]); });
+  for (const [no, g] of Object.entries(pstat.g)) { const s = info(no), h = heard.get(s.url) || [s, 0, 0]; heard.set(s.url, [s, h[1] + g[0], h[2] + g[1]]); }
+  const hl = [...heard.values()].sort((a, b) => b[2] - a[2] || b[1] - a[1]), num = hl.reduce((a, x) => a + x[1], 0), sec = hl.reduce((a, x) => a + x[2], 0);
+  if (num) {
+    el('sechd', 'Hørte afsnit gennem tiden', px); const c = el('stcard', null, px);
+    el('stbig', sec ? 'ca. ' + Math.round(sec / 3600).toLocaleString('da-DK') + ' timer' : num.toLocaleString('da-DK') + ' afsnit', c); el('stlab', `${num.toLocaleString('da-DK')} afsnit markeret som hørt`, c);
+    if (sec) table('Flest hørte timer', hl.map(([s, n, t]) => [s, t, n + ' afsnit']), v => v < 3600 ? hm(v) : Math.round(v / 3600).toLocaleString('da-DK') + ' t');
+  }
+}
+// ---------- v86: indstillinger for én podcast ----------
+function renderPodSet(s) {
+  $('title').textContent = 'Indstillinger'; $('title').classList.remove('long'); $('back').classList.remove('hidden'); $('plMenu').classList.add('hidden');
+  ['addBtn', 'bellBtn', 'queueBtn', 'syncBtn', 'setBtn', 'sortBtn', 'searchWrap'].forEach(id => $(id).classList.add('hidden'));
+  document.querySelectorAll('nav button').forEach(b => b.classList.toggle('active', b.dataset.tab === 'pod'));
+  const list = $('list'), px = $('podx'); list.innerHTML = ''; list.classList.remove('grid', 'bars', 'sbars', 'home', 'agrid'); setEmpty('');
+  const save = () => { savePods(); render(); }; let box;
+  const group = t => { if (t) { const h = div('sechd'); h.textContent = t; px.append(h); } box = div('stcard strows'); px.append(box); };
+  const note = t => { const n = div('psnote'); n.textContent = t; px.append(n); };
+  const line = (tag, label) => { const r = document.createElement(tag); r.className = 'psrow'; const l = document.createElement('span'); l.textContent = label; r.append(l); box.append(r); return r; };
+  const pick = (label, value, fn) => { const r = line('button', label), v = document.createElement('em'); v.textContent = value; r.append(v); r.insertAdjacentHTML('beforeend', '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></svg>'); r.onclick = fn; };
+  const flip = (label, on, fn) => { const r = line('button', label), k = document.createElement('i'); k.className = 'sw' + (on ? ' on' : ''); r.setAttribute('role', 'switch'); r.setAttribute('aria-checked', on); r.append(k); r.onclick = () => { on = !on; k.classList.toggle('on', on); r.setAttribute('aria-checked', on); fn(on); savePods(); }; };
+  const step = (label, key) => { const r = line('div', label), v = document.createElement('em'), show = () => { v.textContent = (s[key] || 0) + ' sek.'; };
+    const b = (t, d, a) => { const x = document.createElement('button'); x.className = 'stp'; x.textContent = t; x.setAttribute('aria-label', a); x.onclick = () => { const n = Math.min(300, Math.max(0, (s[key] || 0) + d)); if (n) s[key] = n; else delete s[key]; show(); savePods(); }; return x; };
+    show(); r.append(v, b('−', -5, label + ': 5 sekunder mindre'), b('+', 5, label + ': 5 sekunder mere')); };
+  const h = div('pshead'), a = div('art'), t = document.createElement('b'); setCover(a, s); a.textContent = ''; t.textContent = s.title; h.append(a, t); px.append(h);
+  group(); pick('Hent automatisk', dlTxt(dlFor(s)), () => pickDl(s));
+  if (window.MinMusikApp) flip('Notifikationer', !s.quiet, on => { if (on) delete s.quiet; else s.quiet = 1; });
+  flip('Læg nye afsnit i køen', !!s.toQ, on => { if (on) s.toQ = 1; else delete s.toQ; });
+  note('Hentede afsnit slettes af sig selv, når de er hørt.');
+  group('Afspilning');
+  pick('Hastighed', s.rate ? rateTxt(s.rate) : `Som de andre (${rateTxt(meta.rate || 1)})`, () => sheet('Hastighed for denne podcast', [[(s.rate ? '' : '✓  ') + `Som de andre (${rateTxt(meta.rate || 1)})`, () => { delete s.rate; save(); applyRate(); }],
+    ...RATES.map(r => [(r === s.rate ? '✓  ' : '') + rateTxt(r), () => { s.rate = r; save(); applyRate(); }])]));
+  step('Spring start over', 'skip'); step('Spring slut over', 'skipEnd');
+  note('Godt til intro- og slutmusik.');
+}
 function renderQueue() {
   $('title').textContent = 'Næste i køen'; $('title').classList.remove('long');
   $('back').classList.remove('hidden'); $('plMenu').classList.toggle('hidden', !pods.upnext.length);
@@ -2825,7 +3027,7 @@ function b64u(s) { const p = '='.repeat((4 - s.length % 4) % 4), b = atob((s + p
 
 // ---------- v44: version, "Nyt i denne version", error log, backup reminder, car view ----------
 const APP_VERSION = 86;
-const WHATS_NEW = ['Podcasts kører glattere, og billederne er der med det samme', 'Mangler en podcast sit billede, finder appen det selv', 'iPhone-appen åbner, som den skal (den lukkede ved start)', 'Vælg selv, hvor mange afsnit der hentes ned: ingen, 1, 3, 5 eller 10 – for alle eller for hver podcast', 'Importér alle dine podcasts fra Pocket Casts på én gang: tryk + på Podcasts-fanen', 'iPhone-appen giver besked, når der kommer nye afsnit af dine podcasts', 'I iPhone-appen spiller musikken videre efter et opkald'];
+const WHATS_NEW = ['Hver podcast har egne indstillinger: tryk på tandhjulet inde i podcasten', 'Hørte afsnit slettes fra telefonen, så de ikke fylder', 'Lyttetid: se hvor meget du lytter til podcasts (knappen med søjlerne på Podcasts)', 'Podcasts kører glattere, og billederne er der med det samme', 'Mangler en podcast sit billede, finder appen det selv', 'iPhone-appen åbner, som den skal (den lukkede ved start)', 'Vælg selv, hvor mange afsnit der hentes ned: ingen, 1, 3, 5 eller 10 – for alle eller for hver podcast', 'Importér alle dine podcasts fra Pocket Casts på én gang: tryk + på Podcasts-fanen', 'iPhone-appen giver besked, når der kommer nye afsnit af dine podcasts', 'I iPhone-appen spiller musikken videre efter et opkald'];
 // Error log: the app keeps its last errors (never your songs or data) so they can be sent to Claude
 function logErr(msg, real) { try { const l = JSON.parse(localStorage.errLog || '[]'); l.push({ t: new Date().toISOString().slice(0, 16), v: APP_VERSION, m: String(msg).slice(0, 220) });
   localStorage.errLog = JSON.stringify(l.slice(-30));
@@ -2936,7 +3138,7 @@ function addSwipe(r, show, e) {
 
 // ---------- Select several episodes ----------
 var selMode = false; var sel = new Set();
-const curShow = () => tab === 'pod' && openPod && openPod !== '__queue' ? showByUrl(openPod) : null;
+const curShow = () => tab === 'pod' && openPod && !openPod.startsWith('__') ? showByUrl(openPod) : null;
 function startSel(first) { selMode = true; sel.clear(); if (first) sel.add(first); document.body.classList.add('selmode'); updSel(); render(); }
 function endSel(norender) { if (!selMode) return; selMode = false; sel.clear(); document.body.classList.remove('selmode'); if (!norender) render(); }
 function toggleSel(guid) { sel.has(guid) ? sel.delete(guid) : sel.add(guid); updSel(); render(); }
@@ -3039,7 +3241,7 @@ let lastView = '';
 // Screen changes glide like in iOS: tabs slide sideways, opening a playlist slides in from the right
 const TABS = ['home', 'all', 'fav', 'pl', 'pod'];
 const viewKey = () => tab + '|' + (openPl || '') + '|' + (openGrp ? openGrp.kind + ':' + openGrp.key : '') + '|' + (tab === 'all' ? meta.libView || '' : '') + '|' + (openPod || '');
-const viewDepth = () => openPl || openPod || (tab === 'all' && openGrp) ? 1 : 0;
+const viewDepth = () => openPod?.startsWith('__set:') ? 2 : openPl || openPod || (tab === 'all' && openGrp) ? 1 : 0;
 let lastTab = tab, lastDepth = 0, vtBusy = false;
 function movePill() {
   const b = document.querySelector('nav button.active'), p = document.querySelector('nav .pill'); if (!b || !p) return;
@@ -3149,7 +3351,7 @@ if (window.visualViewport) visualViewport.addEventListener('resize', () => { if 
     main.style.transition = ptr.style.transition = t; main.style.transform = p ? `translateY(${p}px)` : '';
     ptr.style.opacity = Math.min(1, p / 40); ptr.style.transform = `translateY(${Math.min(p, LIMIT) * .35}px) rotate(${p * 4}deg)`; };
   main.addEventListener('touchstart', e => {
-    y0 = (!(tab === 'pod' && openPod === '__queue') && !busy && main.scrollTop <= 0 && e.touches.length === 1 && !$('main').querySelector('.reorder')) ? e.touches[0].clientY : null; pull = 0;   // v53: pull to refresh on every page
+    y0 = (!(tab === 'pod' && openPod?.startsWith('__')) && !busy && main.scrollTop <= 0 && e.touches.length === 1 && !$('main').querySelector('.reorder')) ? e.touches[0].clientY : null; pull = 0;   // v53: pull to refresh on every page
   }, { passive: true });
   main.addEventListener('touchmove', e => {
     if (y0 == null) return;
