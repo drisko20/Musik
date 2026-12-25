@@ -29,7 +29,7 @@ targets:
     info:
       path: MinMusik/Info.plist
       properties:
-        CFBundleDisplayName: Musik
+        CFBundleDisplayName: "D's Musik"
         CFBundleExecutable: $(EXECUTABLE_NAME)
         CFBundleIdentifier: $(PRODUCT_BUNDLE_IDENTIFIER)
         CFBundleName: $(PRODUCT_NAME)
