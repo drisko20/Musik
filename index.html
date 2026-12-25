@@ -1,7 +1,9 @@
 <!doctype html>
 <!--
-  Min Musik – version 83 (25.12.2026)
+  Min Musik – version 84 (25.12.2026)
   Ændringslog:
+  v84: Podcasts: vælg selv, hvor mange nye afsnit der hentes ned automatisk (ingen, 1, 3, 5 eller 10) – under + på Podcasts-fanen, ved import,
+       under Indstillinger, og for hver podcast for sig under •••. Podcast-billederne har igen luft ud til skærmens kanter.
   v83: Podcasts: importér alle dine podcasts på én gang fra Pocket Casts eller en anden podcast-app (OPML-fil). Filen læses kun
        på telefonen. + på Podcasts-fanen viser nu "Søg efter podcast" og "Importér podcasts". Mange podcasts hentes 6 ad gangen,
        og fyldes telefonens lille lager til listen, gemmes færre gamle afsnit i stedet for at miste listen.
@@ -163,7 +165,7 @@
 <meta name="apple-mobile-web-app-title" content="Musik">
 <meta name="theme-color" content="#121214">
 <link rel="manifest" id="mfLink" href="manifest.webmanifest">
-<link rel="apple-touch-icon" id="iconLink" href="apple-touch-icon.png?v=83">
+<link rel="apple-touch-icon" id="iconLink" href="apple-touch-icon.png?v=84">
 <script>/* v60: chosen app icon (dark/light) – used when the app is added to the home screen */
 try { let n = localStorage.getItem('mmIcon'); if (n === 'lys') n = '5'; if (n) { document.getElementById('iconLink').href = 'icons/ikon-' + n + '-180.png'; document.getElementById('mfLink').href = 'icons/m-' + n + '.webmanifest'; } } catch {}</script>
 <style>
@@ -667,6 +669,7 @@ try { let n = localStorage.getItem('mmIcon'); if (n === 'lys') n = '5'; if (n) {
     background:rgba(255,255,255,.08); color:rgba(235,235,245,.5); }
   .podhead .psearch input { flex:1; min-width:0; height:100%; border:none; outline:none; background:none; color:#fff; font:inherit; font-size:16px; -webkit-appearance:none; }
   .podhead .psearch input::-webkit-search-cancel-button { -webkit-appearance:none; }
+  #list.grid { margin:10px 18px 0; }   /* v84: air to the edges of the screen, like the rest of the app */
   #list.bars { margin:10px 18px 0; overflow:hidden; }
   #list.bars .row.ep { margin:0 0 6px; padding:7px 2px 7px 18px; min-height:0; border-radius:24px; align-items:center;
     background:rgba(255,255,255,.06); border:.5px solid rgba(255,255,255,.1); box-shadow:inset 0 1px 0 rgba(255,255,255,.06); }
@@ -1545,7 +1548,7 @@ function menuIcon(label) {
     /ikke hørt/.test(l) ? 'undo' : /hørt/.test(l) ? 'check' : /afspil som næste/.test(l) ? 'next' : /^afspil/.test(l) ? 'play' :
     /kø/.test(l) ? 'queue' : /ny playliste/.test(l) ? 'plus' : /playliste/.test(l) ? 'list' : /favorit/.test(l) ? 'star' :
     /slet|fjern|ryd/.test(l) ? 'trash' : /hent ned|download/.test(l) ? 'down' : /omdøb/.test(l) ? 'edit' : /opdater/.test(l) ? 'refresh' :
-    /afmeld/.test(l) ? 'bye' : /vælg afsnit/.test(l) ? 'select' : /vis slettede/.test(l) ? 'eye' : /^søg/.test(l) ? 'search' : /mappe/.test(l) ? 'folder' : /importér/.test(l) ? 'down' : /sange/.test(l) ? 'note' : null;
+    /afmeld/.test(l) ? 'bye' : /vælg afsnit/.test(l) ? 'select' : /vis slettede/.test(l) ? 'eye' : /^søg/.test(l) ? 'search' : /mappe/.test(l) ? 'folder' : /importér/.test(l) ? 'folder' : /^hent /.test(l) ? 'down' : /sange/.test(l) ? 'note' : null;
   return k ? `<svg class="mic" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${MI[k]}</svg>` : '';
 }
 function sheet(title, opts) {
@@ -2156,7 +2159,7 @@ function renderPod() {
   document.querySelectorAll('nav button').forEach(b => b.classList.toggle('active', b.dataset.tab === 'pod'));
   const list = $('list'); list.innerHTML = '';
 
-  list.classList.toggle('grid', !show); list.classList.remove('bars', 'sbars');
+  list.classList.toggle('grid', !show); list.classList.remove('bars', 'sbars', 'home', 'agrid');   // v84: also the layout from Hjem, which pushed the covers out to the edges
   if (!show) {
     const nowGuid = nowItem?.kind === 'ep' && nowItem.guid, px = $('podx');
     let grp; const head = t => { const h = div('sechd'); h.textContent = t; px.append(h); grp = div('group'); px.append(grp); };
@@ -2312,7 +2315,7 @@ function photo(el, s) {
 }
 
 // v83: + on the Podcasts tab: search, or bring all your podcasts from Pocket Casts (or another podcast app)
-function podAddMenu() { sheet('Tilføj podcast', [['Søg efter podcast', addPodcast, 'kb'], ['Importér podcasts', importHelp]]); }
+function podAddMenu() { sheet('Tilføj podcast', [['Søg efter podcast', addPodcast, 'kb'], ['Importér podcasts', importHelp], ['Hent automatisk', pickDlAll]]); }
 async function importHelp() {
   if (await dialog({ title: 'Importér podcasts', ok: 'Vælg fil', msg: 'I Pocket Casts: Tryk Profil → Indstillinger → eksportér OPML, og gem filen i Arkiver.\n\nVælg så filen her.' })) importPods();
 }
@@ -2342,8 +2345,10 @@ async function importOpml(xml) {
   const all = parseOpml(xml), have = new Set(pods.shows.map(s => feedKey(s.url))), add = all.filter(p => !have.has(feedKey(p.url)));
   if (!all.length) return dialog({ title: 'Ingen podcasts i filen', msg: 'Vælg den fil, du har eksporteret fra din podcast-app (den ender på .opml).', ok: 'OK', alert: true });
   if (!add.length) return dialog({ title: 'Du har dem allerede', msg: `Alle ${all.length} podcasts i filen er i appen i forvejen.`, ok: 'OK', alert: true });
-  if (!await dialog({ title: `Tilføj ${add.length} podcast${add.length === 1 ? '' : 's'}?`, ok: 'Tilføj',
-    msg: (all.length > add.length ? `${all.length - add.length} har du i forvejen. ` : '') + (meta.autoDl === false ? '' : 'Det nyeste afsnit af hver hentes ned til telefonen, så brug gerne wifi.') })) return;
+  sheet(`Hent afsnit fra ${add.length} podcast${add.length === 1 ? '' : 's'}`,
+    [...DLN.map(n => [dlTxt(n), () => { setDlAll(n); addImported(add); }]), ['Annuller', () => {}, 'danger']]);
+}
+async function addImported(add) {
   const urls = new Set(add.map(p => p.url));
   add.forEach(p => pods.shows.push({ url: p.url, title: p.title, image: '' })); pods.removed = pods.removed.filter(u => !urls.has(u));
   savePods(); openPod = null; render(TOP); status(`Henter ${add.length} podcasts…`);
@@ -2406,6 +2411,7 @@ function showMenu(s, inside) {
   ]);
   sheet(s.title, [
     ['Vælg afsnit', () => startSel()],
+    ['Hent automatisk', () => pickDl(s)],
     ...((s.eps || []).some(isHidden) ? [[`Vis slettede afsnit (${s.eps.filter(isHidden).length})`, () => { const g = new Set(s.eps.map(e => e.guid)); pods.hidden = pods.hidden.filter(x => !g.has(x)); savePods(); updateBadges(); render(); }]] : []),
     ['Opdater', async () => { status('Opdaterer…'); try { await refreshShow(s); delete s.err; } catch (e) { s.err = String(e.message || e); } savePods(); status(''); render(); autoDownload(); }],
     ['Afmeld podcast', unsubscribeShow(s), 'danger'],
@@ -2438,20 +2444,38 @@ async function deleteDownload(e) { await req(tx('readwrite', 'episodes').delete(
 // ---------- v43: always keep the newest episode of each podcast downloaded (only the newest) ----------
 let autoBusy = false;
 let autoAgain = false;
+// v84: how many of the newest episodes are kept on the phone: for all podcasts (meta.dlN), or one podcast's own choice (show.dl)
+const DLN = [0, 1, 3, 5, 10], dlAll = () => meta.autoDl === false ? 0 : +meta.dlN || 1, dlFor = s => s.dl ?? dlAll();
+const dlTxt = n => n === 0 ? 'Ingen (kun stream)' : n === 1 ? 'Det seneste afsnit' : `De ${n} seneste afsnit`;
+function setDlAll(n) { meta.autoDl = n > 0; if (n) meta.dlN = n; saveMeta(); }
+function pickDlAll() {
+  sheet('Hent automatisk til telefonen', DLN.map(n => [(n === dlAll() ? '✓  ' : '') + dlTxt(n), () => { setDlAll(n); status(n ? dlTxt(n) + ' hentes af hver podcast' : 'Automatisk hentning slået fra', 2500); autoDownload(); }]));
+}
+function pickDl(show) {
+  const set = n => () => { if (n == null) delete show.dl; else show.dl = n; savePods(); status('Gemt', 1500); autoDownload(); };
+  sheet('Hent automatisk: ' + show.title, [[(show.dl == null ? '✓  ' : '') + 'Som de andre podcasts', set(null)], ...DLN.map(n => [(n === show.dl ? '✓  ' : '') + dlTxt(n), set(n)])]);
+}
 async function autoDownload() {
-  if (meta.autoDl === false || !navigator.onLine) return;
+  if (!navigator.onLine) return;
   if (autoBusy) { autoAgain = true; return; }   // v48: busy downloading? run again afterwards so a just-found episode isn't skipped
   autoBusy = true; pods.autoDl = pods.autoDl || [];
   try {
-    const newest = new Set();
+    const newest = new Set(), jobs = [];
     for (const s of pods.shows) {
-      const e = (s.eps || []).slice().sort((a, b) => b.date - a.date)[0]; if (!e) continue;
-      newest.add(e.guid);
-      if (pods.played.includes(e.guid) || isHidden(e)) { s.dlNote = 'nyeste er hørt/skjult'; continue; }
-      if (downloaded.has(e.guid)) { s.dlNote = 'nyeste er hentet'; continue; }
-      if (await download(s, e, true)) { pods.autoDl.push(e.guid); s.dlNote = 'nyeste hentet nu'; savePods(); }
-      else s.dlNote = /Load failed|Failed to fetch|NetworkError/i.test(lastDlErr) ? 'ingen forbindelse til podcastens server (kan stadig streames)' : 'kunne ikke hente nyeste: ' + lastDlErr;   // v48: shown in the error report
+      const n = dlFor(s), eps = (s.eps || []).slice().sort((a, b) => b.date - a.date);
+      if (!n) { eps.forEach(e => newest.add(e.guid)); s.dlNote = 'automatisk hentning er slået fra'; continue; }   // off = download nothing, but keep what is there
+      eps.slice(0, n).forEach((e, i) => { newest.add(e.guid); jobs.push([i, s, e]); });
     }
+    jobs.sort((a, b) => a[0] - b[0]);   // the newest of every podcast first, then the older ones
+    for (const [i, s, e] of jobs) {
+      if (autoAgain || !pods.shows.includes(s) || i >= dlFor(s)) continue;   // the choice was changed meanwhile: start over with the new one
+      const note = t => { if (!i) s.dlNote = t; };
+      if (pods.played.includes(e.guid) || isHidden(e)) { note('nyeste er hørt/skjult'); continue; }
+      if (downloaded.has(e.guid)) { note('nyeste er hentet'); continue; }
+      if (await download(s, e, true)) { pods.autoDl.push(e.guid); note('nyeste hentet nu'); savePods(); }
+      else note(/Load failed|Failed to fetch|NetworkError/i.test(lastDlErr) ? 'ingen forbindelse til podcastens server (kan stadig streames)' : 'kunne ikke hente nyeste: ' + lastDlErr);   // v48: shown in the error report
+    }
+    if (autoAgain) return;
     // remove older automatic downloads – but never one you are listening to or have started
     for (const g of pods.autoDl.slice()) {
       if (newest.has(g) && !pods.played.includes(g)) continue;
@@ -2622,7 +2646,7 @@ function pickIcon() {
   const cur = iconNo(), app = window.MinMusikApp && window.webkit?.messageHandlers?.app;
   const set = n => {
     if (n) localStorage.setItem('mmIcon', n); else localStorage.removeItem('mmIcon');
-    $('iconLink').href = n ? 'icons/ikon-' + n + '-180.png' : 'apple-touch-icon.png?v=83';
+    $('iconLink').href = n ? 'icons/ikon-' + n + '-180.png' : 'apple-touch-icon.png?v=84';
     $('mfLink').href = n ? 'icons/m-' + n + '.webmanifest' : 'manifest.webmanifest';
     if (app) { app.postMessage({ t: 'icon', n }); return; }   // iPhone viser selv en besked om det nye ikon
     dialog({ title: 'Ikon valgt', alert: true, ok: 'OK',
@@ -2630,15 +2654,14 @@ function pickIcon() {
         ? 'iPhone skifter ikke ikonet på en web-app, der allerede ligger på hjemmeskærmen. Vælg ikonet i Safari, lige før du trykker Del → Føj til hjemmeskærm.'
         : 'Tryk nu Del → Føj til hjemmeskærm, så bruges dette ikon.' });
   };
-  sheet('App-ikon', ICONS.map(([n, name]) => [name, () => set(n), '', n ? 'icons/ikon-' + n + '-180.png' : 'icon-192.png?v=83', cur === n ? '✓ Valgt' : '']));
+  sheet('App-ikon', ICONS.map(([n, name]) => [name, () => set(n), '', n ? 'icons/ikon-' + n + '-180.png' : 'icon-192.png?v=84', cur === n ? '✓ Valgt' : '']));
 }
 $('setBtn').onclick = () => sheet(`Indstillinger · version ${APP_VERSION}`, [
   ['Gem backup', saveBackup],
   ['Gendan backup', loadBackup],
   ['Lagerplads', storageInfo],
   ['App-ikon', pickIcon],
-  [(meta.autoDl === false ? 'Hent nyeste afsnit: Fra' : 'Hent nyeste afsnit: Til'), () => { meta.autoDl = meta.autoDl === false; saveMeta();
-    status(meta.autoDl ? 'Nyeste afsnit hentes automatisk' : 'Automatisk hentning slået fra', 2200); if (meta.autoDl) autoDownload(); }],
+  ['Hent podcasts automatisk', pickDlAll],
   [`Spol frem: ${skipF()} sek`, () => sheet('Spol frem i podcasts', [5, 10, 15, 30, 45, 60].map(n => [(n === skipF() ? '✓  ' : '') + n + ' sek', () => { meta.skipF = n; saveMeta(); if (nowItem?.kind === 'ep') setPodControls(true); status(`Spol frem: ${n} sek`, 1600); }]))],
   [`Spol tilbage: ${skipB()} sek`, () => sheet('Spol tilbage i podcasts', [5, 10, 15, 30, 45, 60].map(n => [(n === skipB() ? '✓  ' : '') + n + ' sek', () => { meta.skipB = n; saveMeta(); if (nowItem?.kind === 'ep') setPodControls(true); status(`Spol tilbage: ${n} sek`, 1600); }]))],
   ['Nyt i denne version', () => whatsNew(true)],
@@ -2756,8 +2779,8 @@ function b64u(s) { const p = '='.repeat((4 - s.length % 4) % 4), b = atob((s + p
 // ---------- Start ----------
 
 // ---------- v44: version, "Nyt i denne version", error log, backup reminder, car view ----------
-const APP_VERSION = 83;
-const WHATS_NEW = ['Importér alle dine podcasts fra Pocket Casts på én gang: tryk + på Podcasts-fanen', 'iPhone-appen giver besked, når der kommer nye afsnit af dine podcasts', 'I iPhone-appen spiller musikken videre efter et opkald'];
+const APP_VERSION = 84;
+const WHATS_NEW = ['Vælg selv, hvor mange afsnit der hentes ned: ingen, 1, 3, 5 eller 10 – for alle eller for hver podcast', 'Importér alle dine podcasts fra Pocket Casts på én gang: tryk + på Podcasts-fanen', 'iPhone-appen giver besked, når der kommer nye afsnit af dine podcasts', 'I iPhone-appen spiller musikken videre efter et opkald'];
 // Error log: the app keeps its last errors (never your songs or data) so they can be sent to Claude
 function logErr(msg, real) { try { const l = JSON.parse(localStorage.errLog || '[]'); l.push({ t: new Date().toISOString().slice(0, 16), v: APP_VERSION, m: String(msg).slice(0, 220) });
   localStorage.errLog = JSON.stringify(l.slice(-30));
