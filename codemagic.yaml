@@ -65,8 +65,7 @@ workflows:
     max_build_duration: 25
     environment:
       xcode: latest
-      vars:
-        SAMMENLIGN: ""     # valgfrit: en ældre udgave (commit) at sammenligne med
+      # Valgfri variabel ved start: SAMMENLIGN = en ældre udgave (commit) at sammenligne med
     scripts:
       - name: Start simuleret iPhone
         script: |
