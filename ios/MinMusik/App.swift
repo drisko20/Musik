@@ -125,13 +125,15 @@ enum PodWatch {
         let shows = list; guard !shows.isEmpty else { return }
         var ok = 0, found = 0
         // v83: 6 ad gangen – iPhone giver kun ca. 30 sek. i baggrunden, og listen kan være lang
-        await withTaskGroup(of: (Int, Newest.Ep?).self) { g in
-            var todo = shows.enumerated().map { ($0.offset, $0.element[0]) }[...]
-            for _ in 0..<6 { if let (i, u) = todo.popFirst() { g.addTask { (i, await newest(u)) } } }
-            for await (i, ep) in g {
-                if !Task.isCancelled, let (n, u) = todo.popFirst() { g.addTask { (n, await newest(u)) } }
-                guard let ep, !ep.guid.isEmpty else { continue }
-                ok += 1
+        await withTaskGroup(of: (Int, Answer).self) { g in
+            let tag = tags()   // kun når vi allerede ved, hvad der er nyest
+            var todo = shows.enumerated().map { ($0.offset, $0.element[0], $0.element[2].isEmpty ? nil : tag[$0.element[0]]) }[...]
+            for _ in 0..<6 { if let (i, u, t) = todo.popFirst() { g.addTask { (i, await newest(u, t)) } } }
+            for await (i, answer) in g {
+                if !Task.isCancelled, let (n, u, t) = todo.popFirst() { g.addTask { (n, await newest(u, t)) } }
+                if case .same = answer { ok += 1 }
+                guard case .ep(let ep, let t) = answer else { continue }
+                ok += 1; keepTag(shows[i][0], t)
                 let was = shows[i][2]
                 guard ep.guid != was, seen(shows[i][0], was, ep.guid), !was.isEmpty else { continue }   // første gang: husk bare, hvad der er nyest
                 found += 1
@@ -153,12 +155,35 @@ enum PodWatch {
         guard let i = l.firstIndex(where: { $0[0] == u && $0[2] == was }) else { return false }
         l[i][2] = guid; UserDefaults.standard.set(l, forKey: key); return true
     }
-    private static func newest(_ u: String) async -> Newest.Ep? {
-        guard let url = URL(string: u) else { return nil }
-        var rq = URLRequest(url: LocalServer.secure(url), timeoutInterval: 15)
+    // Er listen ikke ændret siden sidst (304), hentes den ikke igen: det sparer mobildata og strøm
+    private enum Answer { case none, same, ep(Newest.Ep, [String: String]) }
+    private static let tagKey = "podTag"
+    private static func tags() -> [String: [String: String]] {
+        lock.lock(); defer { lock.unlock() }
+        return UserDefaults.standard.dictionary(forKey: tagKey) as? [String: [String: String]] ?? [:]
+    }
+    private static func keepTag(_ u: String, _ t: [String: String]) {
+        lock.lock(); defer { lock.unlock() }
+        let mine = Set(list.map { $0[0] })
+        var d = (UserDefaults.standard.dictionary(forKey: tagKey) as? [String: [String: String]] ?? [:]).filter { mine.contains($0.key) }
+        d[u] = t; UserDefaults.standard.set(d, forKey: tagKey)
+    }
+    // Den korteste liste bruges som vækkeur
+    static var smallest: String? {
+        let t = tags(); return list.map { $0[0] }.min { (Int(t[$0]?["size"] ?? "") ?? .max) < (Int(t[$1]?["size"] ?? "") ?? .max) }
+    }
+    private static func newest(_ u: String, _ tag: [String: String]?) async -> Answer {
+        guard let url = URL(string: u) else { return .none }
+        var rq = URLRequest(url: LocalServer.secure(url), cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 15)
         rq.setValue("MinMusik/1.0 (podcast-afspiller)", forHTTPHeaderField: "User-Agent")
-        guard let (data, _) = try? await URLSession.shared.data(for: rq) else { return nil }
-        return Newest.find(data)
+        if let e = tag?["etag"] { rq.setValue(e, forHTTPHeaderField: "If-None-Match") }
+        if let m = tag?["mod"] { rq.setValue(m, forHTTPHeaderField: "If-Modified-Since") }
+        guard let (data, resp) = try? await URLSession.shared.data(for: rq), let h = resp as? HTTPURLResponse else { return .none }
+        if h.statusCode == 304 { return .same }
+        guard h.statusCode == 200, let ep = Newest.find(data), !ep.guid.isEmpty else { return .none }
+        var t = ["size": String(data.count)]
+        t["etag"] = h.value(forHTTPHeaderField: "ETag"); t["mod"] = h.value(forHTTPHeaderField: "Last-Modified")
+        return .ep(ep, t)
     }
 }
 
@@ -339,12 +364,15 @@ final class FeedAlarm: NSObject, URLSessionDownloadDelegate {
     }
     func set() {
         session.getAllTasks { all in
-            guard all.isEmpty, let u = PodWatch.list.randomElement().flatMap({ URL(string: $0[0]) }) else { return }
+            guard !all.contains(where: { $0.state == .running || $0.state == .suspended }), let u = PodWatch.smallest.flatMap({ URL(string: $0) }) else { return }
             var r = URLRequest(url: LocalServer.secure(u)); r.setValue("MinMusik/1.0 (podcast-afspiller)", forHTTPHeaderField: "User-Agent")
             let t = self.session.downloadTask(with: r)
             t.earliestBeginDate = Date(timeIntervalSinceNow: Self.delay); t.resume()
         }
     }
+    #if targetEnvironment(simulator)
+    func fakeSoon() { Self.delay = 2; session.getAllTasks { all in all.isEmpty ? self.set() : all.forEach { $0.cancel() } } }   // annulleret = sættes igen
+    #endif
     func urlSession(_ s: URLSession, downloadTask t: URLSessionDownloadTask, didFinishDownloadingTo tmp: URL) {}
     func urlSession(_ s: URLSession, task t: URLSessionTask, didCompleteWithError e: Error?) {
         work = Task { if e == nil { await PodWatch.check("hentning") }; PodWatch.schedule() }
@@ -690,7 +718,7 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
         if d["t"] as? String == "wake" { server.ensure(); return }
         #if targetEnvironment(simulator)
         if d["t"] as? String == "fakeSleep" { server.fakeSleep(); return }
-        if d["t"] as? String == "fakeAlarm" { UserDefaults.standard.set(0.0, forKey: "podTime"); FeedAlarm.delay = 2; FeedAlarm.shared.set(); return }
+        if d["t"] as? String == "fakeAlarm" { UserDefaults.standard.set(0.0, forKey: "podTime"); FeedAlarm.shared.fakeSoon(); return }
         #endif
         if d["t"] as? String == "pods", let shows = d["shows"] as? [[String: Any]] { PodWatch.update(shows); return }
         guard d["t"] as? String == "icon", UIApplication.shared.supportsAlternateIcons else { return }

@@ -10,7 +10,9 @@ for (let n = 1; n <= 3; n++) {
 }
 post('fakeSleep'); await wait(700); post('wake'); await wait(1500); out.push('vækket ved åbning: ' + await plain());
 // notifikationer: en podcast med et gammelt nyeste afsnit, og iPhones egen hentning skal opdage det nye
-webkit.messageHandlers.app.postMessage({ t: 'pods', shows: [{ url, title: 'Prøve', last: 'gammelt-afsnit' }] }); await wait(1500);
-post('fakeAlarm'); let log = null; for (let i = 0; i < 40; i++) { await wait(1000); log = await appDl('log', 'https://log.invalid/'); if (log.log.some(x => /hentning/.test(x))) break; }
-out.push('vækning: ' + JSON.stringify(log));
+const pods2 = last => webkit.messageHandlers.app.postMessage({ t: 'pods', shows: [{ url, title: 'Prøve', last }] });
+const vaek = async antal => { post('fakeAlarm'); let l; for (let i = 0; i < 25; i++) { await wait(1000); l = await appDl('log', 'https://log.invalid/'); if (l.log.filter(x => /hentning/.test(x)).length >= antal) break; } return JSON.stringify(l.log.filter(x => /hentning/.test(x))); };
+tellApp = () => {}; pods2('gammelt-afsnit'); await wait(1500);
+out.push('vækket 1 gang (skal finde 1 ny): ' + await vaek(1));
+out.push('vækket 2 gange (skal finde 0 nye): ' + await vaek(2));
 return out.join('\n');
