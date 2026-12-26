@@ -11,9 +11,12 @@ targets:
     platform: iOS
     sources:
       - path: MinMusik
+      - path: Delt/Delt.swift
       - path: web
         type: folder
         buildPhase: resources
+    dependencies:
+      - target: MusikWidget
     scheme: {}
     settings:
       base:
@@ -26,6 +29,7 @@ targets:
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         ASSETCATALOG_COMPILER_INCLUDE_ALL_APPICON_ASSETS: YES
         CODE_SIGNING_ALLOWED: NO
+        CODE_SIGN_ENTITLEMENTS: Delt/deling.entitlements
     info:
       path: MinMusik/Info.plist
       properties:
@@ -53,3 +57,35 @@ targets:
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
         NSAppTransportSecurity:
           NSAllowsLocalNetworking: true
+  # v94: widgets til hjemmeskærm og låseskærm
+  MusikWidget:
+    type: app-extension
+    platform: iOS
+    deploymentTarget: "17.0"
+    sources:
+      - path: Widget/Widget.swift
+      - path: Delt/Delt.swift
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: dk.drisko20.minmusik.widget
+        PRODUCT_NAME: MusikWidget
+        MARKETING_VERSION: "1.0"
+        CURRENT_PROJECT_VERSION: "1"
+        TARGETED_DEVICE_FAMILY: "1"
+        SWIFT_VERSION: "5.0"
+        APPLICATION_EXTENSION_API_ONLY: YES
+        CODE_SIGNING_ALLOWED: NO
+        CODE_SIGN_ENTITLEMENTS: Delt/deling.entitlements
+    info:
+      path: Widget/Info.plist
+      properties:
+        CFBundleDisplayName: "D's Musik"
+        CFBundleExecutable: $(EXECUTABLE_NAME)
+        CFBundleIdentifier: $(PRODUCT_BUNDLE_IDENTIFIER)
+        CFBundleName: $(PRODUCT_NAME)
+        CFBundlePackageType: XPC!
+        CFBundleInfoDictionaryVersion: "6.0"
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension

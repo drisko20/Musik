@@ -13,6 +13,8 @@ import BackgroundTasks
 import UserNotifications
 import ImageIO
 import CryptoKit
+import WidgetKit
+import SwiftUI
 
 @main
 final class AppDelegate: UIResponder, UIApplicationDelegate {
@@ -23,6 +25,7 @@ final class AppDelegate: UIResponder, UIApplicationDelegate {
         PodWatch.register()
         _ = BgLoader.shared
         _ = FeedAlarm.shared
+        Knap.run = { await WebViewController.shared.remote($0) }   // v94: tryk på en widget
         return true
     }
     // iPhone vækker appen kort, når en hentning er færdig, mens telefonen var låst
@@ -56,6 +59,8 @@ final class Awake {
             if !self.playing, UIApplication.shared.applicationState != .active { self.start() }
         }
     }
+    // v94: en widget vækker appen: hold den i gang, til musikken spiller
+    func wake() { if !playing { pausedAt = Date(); start() } }
     func leaving() { if !playing { start() } }   // appen forlades eller telefonen låses
     func back() { stop("appen er åben") }
 
@@ -110,6 +115,73 @@ final class Awake {
     }
 }
 
+// MARK: - Det, som widgets viser
+// Siden sender "spiller nu", Dagens mix og podcasts samt coverbillederne. Billederne gøres små her uden grafikkortet,
+// for det må en app ikke bruge i baggrunden, og en widget må kun fylde lidt.
+enum Billeder {
+    private static let q = DispatchQueue(label: "widgets")
+    private static var tone: [String: [Double]] = Lager.laes().tone   // kun på q
+    static private(set) var status = "ikke brugt endnu"
+    static func ventet() async { await withCheckedContinuation { c in q.async { c.resume() } } }
+
+    static func modtag(_ d: [String: Any]) {
+        guard let x = d["d"] as? [String: Any], let j = try? JSONSerialization.data(withJSONObject: x), var s = try? JSONDecoder().decode(Stand.self, from: j) else { return }
+        let img = d["img"] as? [String: Any] ?? [:], kinds = (d["kinds"] as? [String] ?? []).filter { ["nu", "mix", "pod"].contains($0) }
+        q.async {
+            guard Lager.mappe != nil else { DispatchQueue.main.async { status = "intet fælles lager (blev widgets fjernet ved installationen?)" }; return }
+            for (n, v) in img where n.range(of: "^[a-z]{2,4}[0-9]?$", options: .regularExpression) != nil {
+                if let l = v as? [String] { mosaik(l.prefix(18).compactMap { Data(base64Encoded: $0) }, n) }
+                else if let b = v as? String, let g = Data(base64Encoded: b).flatMap({ lille($0, n == "nu" ? 480 : 220) }) { gem(g, n) }
+                else { tone[n] = nil; if let u = Lager.fil(n + ".jpg") { try? FileManager.default.removeItem(at: u) } }
+            }
+            s.tone = tone; Lager.skriv(s)
+            kinds.forEach { WidgetCenter.shared.reloadTimelines(ofKind: $0) }
+            WidgetCenter.shared.getCurrentConfigurations { r in
+                let t: String; switch r { case .success(let l): t = "\(l.count) sat op"; case .failure(let e): t = "fejl \((e as NSError).code)" }
+                DispatchQueue.main.async { status = t }
+            }
+        }
+    }
+    private static func lille(_ d: Data, _ px: Int) -> CGImage? {
+        guard let s = CGImageSourceCreateWithData(d as CFData, nil) else { return nil }
+        return CGImageSourceCreateThumbnailAtIndex(s, 0, [kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceCreateThumbnailWithTransform: true, kCGImageSourceThumbnailMaxPixelSize: px] as CFDictionary)
+    }
+    private static func flade(_ b: Int, _ h: Int) -> CGContext? { CGContext(data: nil, width: b, height: h, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue) }
+    private static func gem(_ g: CGImage, _ n: String) {
+        guard let c = flade(g.width, g.height), let u = Lager.fil(n + ".jpg") else { return }
+        c.draw(g, in: CGRect(x: 0, y: 0, width: g.width, height: g.height))
+        guard let f = c.makeImage(), let j = UIImage(cgImage: f).jpegData(compressionQuality: 0.85) else { return }
+        try? j.write(to: u, options: .atomic)
+        if let e = flade(1, 1) { e.interpolationQuality = .medium; e.draw(f, in: CGRect(x: 0, y: 0, width: 1, height: 1)); if let p = e.data?.assumingMemoryBound(to: UInt8.self) { tone[n] = (0..<3).map { Double(p[$0]) / 255 } } }
+    }
+    private static func mosaik(_ l: [Data], _ n: String) {
+        let k = 160, i = l.compactMap { lille($0, k * 2) }; guard !i.isEmpty, let c = flade(k * 6, k * 3) else { return }
+        for t in 0..<18 {
+            let g = i[t % i.count], felt = CGRect(x: t % 6 * k, y: (2 - t / 6) * k, width: k, height: k), z = max(Double(k) / Double(g.width), Double(k) / Double(g.height))
+            let b = Double(g.width) * z, h = Double(g.height) * z
+            c.saveGState(); c.clip(to: felt); c.draw(g, in: CGRect(x: felt.midX - b / 2, y: felt.midY - h / 2, width: b, height: h)); c.restoreGState()
+        }
+        if let m = c.makeImage() { gem(m, n) }
+    }
+}
+
+#if targetEnvironment(simulator)
+// Kun i prøven på en simuleret iPhone: alle widgets i rigtig størrelse på ét billede
+@available(iOS 17.0, *)
+struct Proeve: View {
+    let e = Tid(date: Date(), s: Lager.laes())
+    func f<V: View>(_ b: CGFloat, _ h: CGFloat, _ t: String?, _ v: V) -> some View { v.frame(width: b, height: h).background { Vis.bund(t.flatMap { e.s.tone[$0] }) }.clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous)) }
+    var body: some View {
+        VStack(spacing: 8) {
+            HStack(spacing: 10) { f(140, 140, "nu", NuView(e: e, small: true)); f(140, 140, "mix", MixView(e: e)); }
+            f(338, 158, e.s.now?.pic, NuView(e: e, small: false)); f(338, 100, "mix", MixView(e: e))
+            f(338, 300, e.s.cont?.pic, PodView(e: e))
+            HStack(spacing: 10) { LaasMix().frame(width: 62, height: 62).clipShape(Circle()); LaasNye(e: e).frame(width: 62, height: 62).clipShape(Circle()); LaasPod(e: e).frame(width: 160, height: 62) }
+        }.foregroundStyle(.white).frame(maxWidth: .infinity, maxHeight: .infinity).background(Color(red: 0.16, green: 0.2, blue: 0.34))
+    }
+}
+#endif
+
 // v85: vinduet oprettes her. Apps bygget med iOS 27 lukkes af iPhone ved start, hvis de ikke bruger "scener"
 // (se også UIApplicationSceneManifest i project.yml).
 final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
@@ -118,10 +190,21 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         guard let ws = scene as? UIWindowScene else { return }
         let w = UIWindow(windowScene: ws)
         w.backgroundColor = .black
-        w.rootViewController = WebViewController()
+        #if targetEnvironment(simulator)
+        let env = ProcessInfo.processInfo.environment
+        if #available(iOS 17.0, *), env["MUSIK_WIDGETS"] != nil { w.rootViewController = UIHostingController(rootView: Proeve()); w.makeKeyAndVisible(); window = w; return }
+        if let k = env["MUSIK_KNAP"] {   // som når iPhone starter appen i baggrunden på grund af et tryk på en widget: intet vindue
+            Task { await Knap.run?(k); let n = Lager.laes().now; try? "\(k): \(n?.name ?? "INTET") spiller=\(n?.playing ?? false) log=\(UserDefaults.standard.stringArray(forKey: "vaagLog") ?? [])".write(toFile: "/tmp/knap.svar", atomically: true, encoding: .utf8) }
+            return
+        }
+        #endif
+        w.rootViewController = WebViewController.shared
         w.makeKeyAndVisible()
         window = w
+        if let u = options.urlContexts.first?.url { WebViewController.shared.open(u) }
     }
+    // Tryk på selve widgetten åbner appen det rigtige sted. Adressen er ikke registreret, så andre apps kan ikke bruge den
+    func scene(_ scene: UIScene, openURLContexts c: Set<UIOpenURLContext>) { if let u = c.first?.url { WebViewController.shared.open(u) } }
     func sceneDidEnterBackground(_ scene: UIScene) { PodWatch.schedule() }
 }
 
@@ -176,7 +259,7 @@ enum PodWatch {
         UNUserNotificationCenter.current().getNotificationSettings { n in
             DispatchQueue.main.async {
                 let b = UIApplication.shared.backgroundRefreshStatus
-                done(["log": UserDefaults.standard.stringArray(forKey: logKey) ?? [], "vaag": UserDefaults.standard.stringArray(forKey: "vaagLog") ?? [], "podcasts": list.count,
+                done(["log": UserDefaults.standard.stringArray(forKey: logKey) ?? [], "vaag": UserDefaults.standard.stringArray(forKey: "vaagLog") ?? [], "widgets": Billeder.status, "podcasts": list.count,
                       "besked": n.authorizationStatus == .authorized, "baggrund": b == .available,
                       "spare": ProcessInfo.processInfo.isLowPowerModeEnabled])
             }
@@ -731,6 +814,7 @@ final class LocalServer {
 
 final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDelegate,
                                WKScriptMessageHandler, WKDownloadDelegate {
+    static let shared = WebViewController()
     private var web: WKWebView!
     private let server = LocalServer(root: Bundle.main.resourceURL!.appendingPathComponent("web"))
     private var downloadURL: URL?
@@ -779,6 +863,32 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
     @objc private func foreground() { server.ensure() }
     @objc private func leaving() { Awake.shared.leaving() }
     @objc private func active() { Awake.shared.back() }
+    // MARK: Widgets (v94)
+    func open(_ u: URL) {
+        guard u.scheme == "dsmusik", let h = u.host, h.range(of: "^[a-z]{2,10}[0-9]?$", options: .regularExpression) != nil else { return }
+        Task { await remote("aabn:" + h) }
+    }
+    // Et tryk på en widget. iPhone kan have startet appen i baggrunden kun for det, så siden hentes først, hvis den ikke er klar
+    func remote(_ what: String) async {
+        let oppe = isViewLoaded; loadViewIfNeeded()
+        if UIApplication.shared.applicationState != .active { Awake.shared.wake() }
+        if oppe { server.ensure() }
+        var klar = false
+        for _ in 0..<75 { klar = await js("return typeof widReady !== 'undefined' && widReady ? 'ja' : 'nej'", [:], 3) == "ja"; if klar { break }; try? await Task.sleep(nanoseconds: 200_000_000) }
+        let svar = klar ? await js("return await widgetDo(w)", ["w": what], 12) : "siden blev ikke klar"
+        Awake.log("widget \(what): \(svar)")
+        await Billeder.ventet()
+    }
+    private func js(_ kode: String, _ a: [String: Any], _ sek: Double) async -> String {
+        await withCheckedContinuation { c in
+            var faerdig = false   // kun på hovedtråden
+            let slut: (String) -> Void = { if !faerdig { faerdig = true; c.resume(returning: $0) } }
+            web.callAsyncJavaScript(kode, arguments: a, in: nil, in: .page) { r in
+                switch r { case .success(let v): slut(v as? String ?? "\(v)"); case .failure(let e): slut("fejl \((e as NSError).code)") }
+            }
+            DispatchQueue.main.asyncAfter(deadline: .now() + sek) { slut("intet svar") }
+        }
+    }
     #if targetEnvironment(simulator)
     // Kun i prøven på en simuleret iPhone (findes ikke i den rigtige app): kør et lille testprogram og skriv svaret
     func webView(_ w: WKWebView, didFinish navigation: WKNavigation!) {
@@ -806,6 +916,7 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
               let d = m.body as? [String: Any] else { return }
         if d["t"] as? String == "wake" { server.ensure(); return }
         if d["t"] as? String == "lyd" { Awake.shared.page(playing: d["on"] as? Bool ?? false, user: d["user"] as? Bool ?? true, ready: d["ready"] as? Bool ?? false); return }
+        if d["t"] as? String == "widget" { Billeder.modtag(d); return }
         if d["t"] as? String == "vaag", let x = d["x"] as? String { Awake.log(x); return }
         #if targetEnvironment(simulator)
         if d["t"] as? String == "trin", let f = ProcessInfo.processInfo.environment["MUSIK_TEST"], let x = d["x"] as? String {   // hvert trin med det samme

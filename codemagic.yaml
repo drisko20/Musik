@@ -54,6 +54,12 @@ workflows:
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build | tail -40
           mkdir -p Payload
           cp -R build/Build/Products/Release-iphoneos/Musik.app Payload/
+          # Widgets og app deler en lille mappe. SideStore læser ønsket om det i filerne, så det skrives ind her (uden nøgler)
+          test -d Payload/Musik.app/PlugIns/MusikWidget.appex
+          codesign -f -s - --entitlements Delt/deling.entitlements Payload/Musik.app/PlugIns/MusikWidget.appex
+          codesign -f -s - --entitlements Delt/deling.entitlements Payload/Musik.app
+          codesign -d --entitlements - Payload/Musik.app/PlugIns/MusikWidget.appex 2>&1 | grep -q minmusik.deling
+          codesign -d --entitlements - Payload/Musik.app 2>&1 | grep -q minmusik.deling
           zip -qry Musik.ipa Payload
           ls -la Musik.ipa
     artifacts:

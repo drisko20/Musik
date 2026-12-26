@@ -2,6 +2,7 @@
 <!--
   Min Musik – version 86 (25.12.2026)
   Ændringslog:
+  v94: Widgets til iPhone-appen: Spiller nu, Dagens mix, Podcasts og små genveje til låseskærmen (ios/Widget og ios/Delt).
   v93: iPhone-appen holder sig vågen i op til 2 timer efter pause, så Play på AirPods, låseskærm og i bilen virker.
   v92: "344 afspillet" står i linjen under podcastens navn og folder de hørte afsnit ud. Antallet tæller også ældre afsnit og kan rettes under podcastens indstillinger.
   v91: "Afspillet" på en podcasts side var en tynd bjælke.
@@ -178,7 +179,7 @@
 <meta name="apple-mobile-web-app-title" content="Musik">
 <meta name="theme-color" content="#121214">
 <link rel="manifest" id="mfLink" href="manifest.webmanifest">
-<link rel="apple-touch-icon" id="iconLink" href="apple-touch-icon.png?v=93">
+<link rel="apple-touch-icon" id="iconLink" href="apple-touch-icon.png?v=94">
 <script>/* v60: chosen app icon (dark/light) – used when the app is added to the home screen */
 try { let n = localStorage.getItem('mmIcon'); if (n === 'lys') n = '5'; if ((+n > 5 && +n < 12) || n === '21') { localStorage.removeItem('mmIcon'); n = ''; try { webkit.messageHandlers.app.postMessage({ t: 'icon', n: '' }); } catch {} } if (n) { document.getElementById('iconLink').href = 'icons/ikon-' + n + '-180.png'; document.getElementById('mfLink').href = 'icons/m-' + n + '.webmanifest'; } } catch {}</script>
 <style>
@@ -2368,10 +2369,12 @@ async function editHeard(show) {
   if (n < heardKnown(show)) status(`Mindst ${heardKnown(show)}: så mange er markeret som hørt her`, 3000); setHeard(show, n); savePods(); render();
 }
 const isNew = (show, e) => !!show.since && e.date > show.since && !isHeard(e.guid) && !isHidden(e);
+const goingEps = () => pods.shows.flatMap(sh => (sh.eps || []).filter(e => (pods.pos[e.guid] || 0) > 30 && !isHeard(e.guid) && !isHidden(e)).map(e => [sh, e]))
+  .sort((a, b) => ((pods.lastAt || {})[b[1].guid] || 0) - ((pods.lastAt || {})[a[1].guid] || 0)).slice(0, 3);
 function newCount(show) { return (show.eps || []).filter(e => isNew(show, e)).length; }
 function updateBadges() {
   const n = pods.shows.reduce((a, s) => a + newCount(s), 0);
-  $('podBadge').textContent = n; $('podBadge').classList.toggle('hidden', !n);
+  $('podBadge').textContent = n; $('podBadge').classList.toggle('hidden', !n); widLater();
 }
 async function refreshPods(force) {
   if (!force && Date.now() - lastRefresh < 5 * 60e3) return;
@@ -2421,8 +2424,7 @@ function renderPod() {
       return setEmpty('');
     }
     // v44: "Fortsæt" – episodes you are part-way through, newest listened first
-    const going = pods.shows.flatMap(sh => (sh.eps || []).filter(e => (pods.pos[e.guid] || 0) > 30 && !isHeard(e.guid) && !isHidden(e)).map(e => [sh, e]))
-      .sort((a, b) => ((pods.lastAt || {})[b[1].guid] || 0) - ((pods.lastAt || {})[a[1].guid] || 0)).slice(0, 3);
+    const going = goingEps();
     if (going.length) { head('Fortsæt'); going.forEach(([sh, e]) => grp.append(epRow(sh, e, nowGuid, true))); const h = div('sechd'); h.textContent = 'Dine podcasts'; px.append(h); }
     pods.shows.forEach(s => {
       const tile = div('tile'); tile.dataset.url = s.url;
@@ -3027,7 +3029,7 @@ function pickIcon() {
   const cur = iconNo(), app = window.MinMusikApp && window.webkit?.messageHandlers?.app;
   const set = n => {
     if (n) localStorage.setItem('mmIcon', n); else localStorage.removeItem('mmIcon');
-    $('iconLink').href = n ? 'icons/ikon-' + n + '-180.png' : 'apple-touch-icon.png?v=93';
+    $('iconLink').href = n ? 'icons/ikon-' + n + '-180.png' : 'apple-touch-icon.png?v=94';
     $('mfLink').href = n ? 'icons/m-' + n + '.webmanifest' : 'manifest.webmanifest';
     if (app) { app.postMessage({ t: 'icon', n }); return; }   // iPhone viser selv en besked om det nye ikon
     dialog({ title: 'Ikon valgt', alert: true, ok: 'OK',
@@ -3035,7 +3037,7 @@ function pickIcon() {
         ? 'iPhone skifter ikke ikonet på en web-app, der allerede ligger på hjemmeskærmen. Vælg ikonet i Safari, lige før du trykker Del → Føj til hjemmeskærm.'
         : 'Tryk nu Del → Føj til hjemmeskærm, så bruges dette ikon.' });
   };
-  sheet('App-ikon', ICONS.map(([n, name]) => [name, () => set(n), '', n ? 'icons/ikon-' + n + '-180.png' : 'icon-192.png?v=93', cur === n ? '✓ Valgt' : '']));
+  sheet('App-ikon', ICONS.map(([n, name]) => [name, () => set(n), '', n ? 'icons/ikon-' + n + '-180.png' : 'icon-192.png?v=94', cur === n ? '✓ Valgt' : '']));
 }
 $('setBtn').onclick = () => sheet(`Indstillinger · version ${APP_VERSION}`, [
   ['Gem backup', saveBackup],
@@ -3445,8 +3447,8 @@ addEventListener('message', ev => {   // the player tells when a video is playin
 ytTabShow();
 
 // ---------- v44: version, "Nyt i denne version", error log, backup reminder, car view ----------
-const APP_VERSION = 93;
-const WHATS_NEW = ['Play på AirPods, låseskærm og i bilen virker nu også, når musikken har været på pause i op til 2 timer', 'Podcasts: tryk på "afspillet" under navnet for at se de afsnit, du har hørt', 'Podcasts: det rigtige antal afsnit, og ret selv, hvor mange du har hørt, under podcastens tandhjul'];
+const APP_VERSION = 94;
+const WHATS_NEW = [...(window.MinMusikApp ? ['Widgets: hold fingeren på hjemmeskærmen, tryk Rediger → Tilføj widget, og søg efter D\'s Musik'] : []), 'Play på AirPods, låseskærm og i bilen virker nu også, når musikken har været på pause i op til 2 timer', 'Podcasts: tryk på "afspillet" under navnet for at se de afsnit, du har hørt', 'Podcasts: det rigtige antal afsnit, og ret selv, hvor mange du har hørt, under podcastens tandhjul'];
 // Error log: the app keeps its last errors (never your songs or data) so they can be sent to Claude
 function logErr(msg, real) { try { const l = JSON.parse(localStorage.errLog || '[]'); l.push({ t: new Date().toISOString().slice(0, 16), v: APP_VERSION, m: String(msg).slice(0, 220) });
   localStorage.errLog = JSON.stringify(l.slice(-30));
@@ -3467,6 +3469,7 @@ async function copyReport() {
     `Sange: ${songs.length} · Playlister: ${meta.playlists.length} · Favoritter: ${meta.favs.length}`,
     ...pods.shows.map(x => `- ${x.title}: nyeste ${x.eps && x.eps[0] ? new Date(x.eps[0].date).toISOString().slice(0, 10) : '?'}, hentet ${x.ok ? new Date(x.ok).toISOString().slice(5, 16) : 'aldrig'}, ${x.diag || ''}${x.err ? ' FEJL: ' + x.err : ''}${x.dlNote ? ', ' + x.dlNote : ''}`),
     ...(wakeInfo?.vaag?.length ? ['', 'Vågen på pause:', ...wakeInfo.vaag] : []),
+    ...(wakeInfo?.widgets ? ['', 'Widgets: ' + wakeInfo.widgets] : []),
     ...(wakeInfo ? ['', `Notifikationer: ${wakeInfo.besked ? 'tilladt' : 'IKKE TILLADT'} · opdater i baggrunden: ${wakeInfo.baggrund ? 'til' : 'FRA'}${wakeInfo.spare ? ' · strømbesparelse er TIL' : ''} · holder øje med ${wakeInfo.podcasts}`, ...(wakeInfo.log.length ? wakeInfo.log : ['ikke vækket endnu'])] : []),
     '', 'Låseskærm-knapper: ' + lockLog + ' · bjælke meldt ' + barN + ' gange' + (posErr ? ' · plads afvist: ' + posErr : ''), '', 'Spolinger:', ...(JSON.parse(localStorage.seekLog || '[]').length ? JSON.parse(localStorage.seekLog) : ['ingen endnu']),
     '', l.length ? l.map(x => `${x.t} v${x.v}: ${x.m}`).join('\n') : 'Ingen fejl gemt.'].join('\n');
@@ -3490,10 +3493,70 @@ function backupReminder() {
 }
 setTimeout(() => { whatsNew(); backupReminder(); }, 2500);
 syncPlay();
+// ---------- v94: widgets on the home screen and lock screen (only in the iPhone app) ----------
+// The page tells the app what is playing, today's mix and the podcasts; the app keeps it in a small folder shared with the widgets. Nothing leaves the phone.
+var widReady = false, widT = 0, widBusy = null; const widSent = {}, widSig = {};
+function widLater() { if (window.MinMusikApp && widReady) { clearTimeout(widT); widT = setTimeout(widPush, 700); } }
+const b64 = buf => { const u = new Uint8Array(buf); let t = ''; for (let i = 0; i < u.length; i += 32768) t += String.fromCharCode.apply(null, u.subarray(i, i + 32768)); return btoa(t); };
+const songPic = async id => { const i = await req(tx('readonly', 'info').get(id)); return i && i.cover ? b64(i.cover) : ''; };
+async function podPic(sh) {
+  const u = pimg(covUrl(sh), 300); if (!u) return '';
+  if (u.startsWith('data:')) return u.split(',')[1] || '';
+  const r = await fetch(u, { signal: AbortSignal.timeout(6000) }); if (!r.ok) throw new Error('billede ' + r.status); return b64(await r.arrayBuffer());
+}
+function widState() {
+  const pic = {}, d = { mix: 0, news: [], newN: 0, tone: {} }, ep = nowItem?.kind === 'ep' ? nowItem : null, going = goingEps();
+  const epOf = (sh, e, slot) => { pic[slot] = ['p' + covUrl(sh), () => podPic(sh)]; const at = ep?.guid === e.guid && audio.currentTime > 5 ? audio.currentTime : pods.pos[e.guid] || 0, D = +e.dur || 0;
+    return { title: String(e.title || ''), show: String(sh.title || ''), pic: slot, left: D ? Math.max(0, D - at) : 0, frac: D && at > 30 ? Math.min(1, at / D) : 0, date: +e.date || 0 }; };
+  if (nowItem) {
+    d.now = { name: String(nowItem.name || ''), artist: String(nowItem.artist || ''), pic: 'nu', playing: !audio.paused, pos: audio.currentTime || 0, dur: isFinite(audio.duration) ? audio.duration || 0 : 0, rate: audio.playbackRate || 1, at: Date.now() };
+    pic.nu = ep ? ['p' + (nowItem.cover || ''), async () => { const sh = showByUrl(ep.url); return sh ? podPic(sh) : ''; }] : ['s' + nowItem.id, () => songPic(nowItem.id)];
+  }
+  const mix = dailyMix(), withC = mix.filter(x => x.cover).slice(0, 18); d.mix = mix.length;
+  if (withC.length) pic.mix = ['m' + withC.map(x => x.id), async () => (await Promise.all(withC.map(x => songPic(x.id)))).filter(Boolean)];
+  const news = pods.shows.flatMap(sh => (sh.eps || []).filter(e => isNew(sh, e)).map(e => [sh, e])).sort((a, b) => b[1].date - a[1].date);
+  d.newN = news.length;
+  const sh0 = ep && showByUrl(ep.url), e0 = sh0 && (sh0.eps || []).find(e => e.guid === ep.guid && !isHeard(e.guid)), first = e0 ? [sh0, e0] : going[0] || news[0];
+  if (first) d.cont = epOf(first[0], first[1], 'pod9');
+  const rest = news.filter(x => !first || x[1].guid !== first[1].guid).slice(0, 3); d.news = rest.map(([sh, e], i) => epOf(sh, e, 'pod' + i));
+  return { d, pic, first, rest };
+}
+function widPush() { clearTimeout(widT); return widBusy = (widBusy || Promise.resolve()).then(widPush1).catch(e => console.warn('widgets: ' + (e.message || e))); }
+async function widPush1() {
+  const { d, pic } = widState(), n = d.now, sig = { nu: n ? JSON.stringify([n.name, n.artist, n.playing, n.rate, Math.round(n.dur), Math.round((n.playing ? n.at / 1000 * n.rate - n.pos : n.pos) / 4)]) : '', mix: String(d.mix), pod: JSON.stringify([d.cont && { ...d.cont, left: Math.round(d.cont.left / 60), frac: Math.round(d.cont.frac * 40) }, d.news, d.newN]) };
+  const img = {}, kinds = new Set(Object.keys(sig).filter(k => widSig[k] !== sig[k]));
+  for (const slot of ['nu', 'mix', 'pod9', 'pod0', 'pod1', 'pod2']) {
+    const [key, get] = pic[slot] || ['', null]; if (widSent[slot] === key) continue;
+    try { img[slot] = get ? await get() : ''; widSent[slot] = key; } catch { img[slot] = ''; delete widSent[slot]; }   // no picture right now: try again next time
+    kinds.add(slot.replace(/\d/, ''));
+  }
+  if (!kinds.size) return;
+  Object.assign(widSig, sig); tellSound({ t: 'widget', d, img, kinds: [...kinds] });
+}
+for (const t of ['play', 'pause', 'seeked', 'loadedmetadata', 'ratechange']) audio.addEventListener(t, widLater);
+document.addEventListener('visibilitychange', () => { if (window.MinMusikApp && widReady) widPush(); });
+// A press on a widget. The app calls this, and gets a short answer for the error report
+async function widgetDo(w) {
+  const wait = ms => new Promise(r => setTimeout(r, ms)), go = t => { closeSheet(); closeNP(); document.querySelector(`nav [data-tab="${t}"]`).click(); };
+  const start = async f => { if ($('yv').classList.contains('open') || vidHeld) { closeVideo(); for (let k = 0; k < 20 && (k < 4 || vidHeld); k++) await wait(150); } await f(); for (let i = 0; i < 2; i++) { for (let k = 0; k < 20 && (audio.paused || audio.readyState < 2); k++) await wait(150); if (!audio.paused) break; await audio.play().catch(() => {}); } };
+  const playMix = () => { const ids = dailyMix().map(s => s.id); if (!ids.length) return; shuffle = false; $('shuffle').classList.remove('on'); queue = ids; qpos = 0; return playCurrent(); };
+  const playPod = x => { if (!x) return; if (nowItem?.guid === x[1].guid && audio.src) return audio.play().catch(() => {}); return playEpisode(x[0], x[1]); };
+  if (w === 'pause') audio.pause();
+  else if (w === 'play') await start(() => nowItem && audio.src ? audio.play().catch(() => {}) : playMix());
+  else if (w === 'next' || w === 'prev') { const ep = nowItem?.kind === 'ep'; if (!nowItem) await start(playMix); else { w === 'next' ? next(false) : prev(); if (!ep) await start(() => wait(300)); else await wait(400); } }
+  else if (w === 'mix' || w === 'aabn:mix') await start(playMix);
+  else if (w === 'pod' || w === 'aabn:pod') await start(() => playPod(widState().first));
+  else if (w === 'aabn:nu') { if (nowItem) openNP(); }
+  else if (w === 'aabn:podcasts') { openPod = null; go('pod'); }
+  else if (/^aabn:nyt[0-2]$/.test(w)) { const x = widState().rest[+w.slice(-1)]; openPod = null; go('pod'); if (x) { openPod = x[0].url; render(TOP); } }
+  else return 'ukendt';
+  await widPush();
+  return audio.paused ? 'på pause' : 'spiller';
+}
 (async () => {
   db = await openDB();
   if (navigator.storage?.persist) navigator.storage.persist();
-  loadSongs().then(restoreNow).catch(() => {});
+  loadSongs().then(restoreNow).catch(() => {}).then(() => { widReady = true; widLater(); });
   initPods();
   if ('serviceWorker' in navigator) navigator.serviceWorker.ready.then(r => r.pushManager && r.pushManager.getSubscription()).then(sub => sub && sub.unsubscribe()).catch(() => {});
   try { if (navigator.clearAppBadge) navigator.clearAppBadge().catch(() => {}); caches.delete('minmusik-badge').catch(() => {}); } catch {}   // no more number on the app icon

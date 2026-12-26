@@ -9,7 +9,7 @@ echo '{"info":{"author":"xcode","version":1}}' > MinMusik/Assets.xcassets/Conten
 echo '{"images":[{"filename":"icon.png","idiom":"universal","platform":"ios","size":"1024x1024"}],"info":{"author":"xcode","version":1}}' > $A/Contents.json
 xcodegen generate -q
 xcodebuild -project MinMusik.xcodeproj -scheme MinMusik -configuration Release -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
-  -derivedDataPath sim MARKETING_VERSION=1.0 CURRENT_PROJECT_VERSION=1 build 2>&1 | tail -15 || exit 1
+  -derivedDataPath sim MARKETING_VERSION=1.0 CURRENT_PROJECT_VERSION=1 CODE_SIGNING_ALLOWED=YES CODE_SIGN_IDENTITY=- build 2>&1 | tail -15 || exit 1
 APP=sim/Build/Products/Release-iphonesimulator/Musik.app; ID=dk.drisko20.minmusik
 xcrun simctl uninstall booted $ID 2>/dev/null
 xcrun simctl install booted $APP
@@ -32,19 +32,30 @@ if [ -n "$PODCAST" ] && [ -f "$HER/side.js" ]; then
     koer side3.js 300; echo "filer tilbage i mappen: $(ls "$D" | wc -l)"; } 2>&1 | tee -a "$UD/$NAVN-side.txt"
 fi
 # v89: en nat i dvale (serveren lukket, uden at appen ved det) og opdagelse af nye afsnit
-if [ -f "$HER/soevn.js" ] && [ "$KUN" != youtube ] && [ "$KUN" != pause ]; then
+if [ -f "$HER/soevn.js" ] && { [ -z "$KUN" ] || [ "$KUN" = soevn ]; }; then
   T=/tmp/soevn-$NAVN.js; cp "$HER/soevn.js" $T; rm -f $T.svar; xcrun simctl terminate booted $ID 2>/dev/null
   SIMCTL_CHILD_MUSIK_TEST=$T xcrun simctl launch booted $ID; for i in $(seq 1 160); do [ -f $T.svar ] && break; sleep 0.5; done
   { echo "== efter dvale"; cat $T.svar 2>/dev/null || echo "FEJL intet svar"; } | tee "$UD/$NAVN-soevn.txt"
 fi
 # v93: vågen på pause
-if [ -f "$HER/pause.js" ]; then
+if [ -f "$HER/pause.js" ] && { [ -z "$KUN" ] || [ "$KUN" = pause ]; }; then
   T=/tmp/pause-$NAVN.js; cp "$HER/pause.js" $T; rm -f $T.svar; xcrun simctl terminate booted $ID 2>/dev/null
   SIMCTL_CHILD_MUSIK_TEST=$T xcrun simctl launch booted $ID; for i in $(seq 1 120); do [ -f $T.svar ] && break; sleep 0.5; done
   { echo "== vågen på pause"; cat $T.svar 2>/dev/null || echo "FEJL intet svar"; } | tee "$UD/$NAVN-pause.txt"
 fi
+# v94: widgets
+if [ -f "$HER/widget.js" ] && { [ -z "$KUN" ] || [ "$KUN" = widget ]; }; then
+  T=/tmp/widget-$NAVN.js; cp "$HER/widget.js" $T; rm -f $T.svar /tmp/knap.svar; xcrun simctl terminate booted $ID 2>/dev/null
+  SIMCTL_CHILD_MUSIK_TEST=$T xcrun simctl launch booted $ID; for i in $(seq 1 100); do [ -f $T.svar ] && break; sleep 0.5; done
+  { echo "== widgets"; cat $T.svar 2>/dev/null || echo "FEJL intet svar"; echo; echo "kendt af iPhone:"; xcrun simctl spawn booted pluginkit -m -p com.apple.widgetkit-extension 2>&1 | grep -i minmusik || echo "FEJL widget ikke fundet"
+    G=$(xcrun simctl get_app_container booted $ID groups | awk '/deling/{print $2}'); echo "lager:"; ls -la "$G"; head -c 900 "$G/stand.json"; echo
+    find $APP -name "*.appintents" -o -name "extract.actionsdata" | head
+    xcrun simctl terminate booted $ID; sleep 1; SIMCTL_CHILD_MUSIK_KNAP=mix xcrun simctl launch booted $ID; for i in $(seq 1 60); do [ -f /tmp/knap.svar ] && break; sleep 0.5; done
+    echo "knap uden vindue:"; cat /tmp/knap.svar 2>/dev/null || echo "FEJL intet svar"; echo; } 2>&1 | tee "$UD/$NAVN-widget.txt"
+  xcrun simctl terminate booted $ID; sleep 1; SIMCTL_CHILD_MUSIK_WIDGETS=1 xcrun simctl launch booted $ID; sleep 4; xcrun simctl io booted screenshot "$UD/$NAVN-widgets.png"
+fi
 # v90: YouTube med rigtig forbindelse
-if [ -f "$HER/youtube.js" ] && [ "$KUN" != pause ]; then
+if [ -f "$HER/youtube.js" ] && { [ -z "$KUN" ] || [ "$KUN" = youtube ]; }; then
   for HVAD in yt stum lyd; do
     T=/tmp/youtube-$NAVN-$HVAD.js; { echo "const HVAD='$HVAD';"; cat "$HER/youtube.js"; } > $T; rm -f $T.svar $T.trin; xcrun simctl terminate booted $ID 2>/dev/null
     SIMCTL_CHILD_MUSIK_TEST=$T xcrun simctl launch booted $ID; SIDST=0; STILLE=0
