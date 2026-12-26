@@ -337,7 +337,7 @@ final class Afspiller: NSObject {
                                 MPNowPlayingInfoPropertyMediaType: MPNowPlayingInfoMediaType.audio.rawValue, MPNowPlayingInfoPropertyElapsedPlaybackTime: pos,
                                 MPNowPlayingInfoPropertyPlaybackRate: p.timeControlStatus == .playing ? Double(hast) : 0.0, MPNowPlayingInfoPropertyDefaultPlaybackRate: Double(hast)]
         if laengde > 0 { d[MPMediaItemPropertyPlaybackDuration] = laengde }
-        if let b = billede(s) { d[MPMediaItemPropertyArtwork] = let m = min(b.size.width, b.size.height); d[MPMediaItemPropertyArtwork] = MPMediaItemArtwork(boundsSize: CGSize(width: m, height: m)) { Self.kvadrat(b, $0) } }
+        if let b = billede(s) { let m = min(b.size.width, b.size.height); d[MPMediaItemPropertyArtwork] = MPMediaItemArtwork(boundsSize: CGSize(width: m, height: m)) { Self.kvadrat(b, $0) } }
         MPNowPlayingInfoCenter.default().nowPlayingInfo = d
         let c = MPRemoteCommandCenter.shared()
         c.skipForwardCommand.preferredIntervals = [NSNumber(value: s.frem)]; c.skipBackwardCommand.preferredIntervals = [NSNumber(value: s.tilbage)]
