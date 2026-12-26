@@ -2,6 +2,7 @@
 <!--
   Min Musik – version 86 (25.12.2026)
   Ændringslog:
+  v91: "Afspillet" på en podcasts side er en tynd bjælke i samme bredde som søgefeltet.
   v90: YouTube er tilbage som en skjult fane, der kun vises, når man selv har lagt kanaler ind (de ligger kun på telefonen og i backuppen,
        aldrig i koden). Videoer vises i YouTubes egen afspiller (youtube-nocookie.com er den eneste side, der må vises i en ramme).
   v89: iPhone-appen: "Load failed" efter en nat i dvale er rettet (appens egen server prøves af og startes igen). Flere veje til at opdage nye afsnit; se dem i fejlrapporten. Studiemikrofonen er standardikon (det gamle ligger som nr. 1). Backup: også kø, Fortsæt-rækkefølge og valg for hentning/spring; knapper under + i Podcasts.
@@ -175,7 +176,7 @@
 <meta name="apple-mobile-web-app-title" content="Musik">
 <meta name="theme-color" content="#121214">
 <link rel="manifest" id="mfLink" href="manifest.webmanifest">
-<link rel="apple-touch-icon" id="iconLink" href="apple-touch-icon.png?v=90">
+<link rel="apple-touch-icon" id="iconLink" href="apple-touch-icon.png?v=91">
 <script>/* v60: chosen app icon (dark/light) – used when the app is added to the home screen */
 try { let n = localStorage.getItem('mmIcon'); if (n === 'lys') n = '5'; if ((+n > 5 && +n < 12) || n === '21') { localStorage.removeItem('mmIcon'); n = ''; try { webkit.messageHandlers.app.postMessage({ t: 'icon', n: '' }); } catch {} } if (n) { document.getElementById('iconLink').href = 'icons/ikon-' + n + '-180.png'; document.getElementById('mfLink').href = 'icons/m-' + n + '.webmanifest'; } } catch {}</script>
 <style>
@@ -414,11 +415,13 @@ try { let n = localStorage.getItem('mmIcon'); if (n === 'lys') n = '5'; if ((+n 
   .strow .tr { height:4px; margin-top:6px; } .strow .tr i { display:block; height:100%; border-radius:2px; background:var(--accent); }
   .strow .v { flex:none; font-size:15px; color:var(--text); font-variant-numeric:tabular-nums; }
   /* v86: "Afspillet (n)" had lost its look */
-  .playedTgl { position:relative; display:flex; align-items:center; justify-content:center; gap:6px; margin:14px auto 6px; height:44px; padding:0 18px; border-radius:22px;
-    font-size:15px; font-weight:600; color:rgba(235,235,245,.75); background:rgba(255,255,255,.07); border:.5px solid rgba(255,255,255,.12); }
+  /* v91: a thin bar, as wide as the search field above (the finger may hit 46px) */
+  .playedTgl { position:relative; display:flex; align-items:center; justify-content:space-between; gap:8px; width:calc(100% - 4px); margin:12px 2px 8px; height:34px; padding:0 16px; border-radius:17px;
+    font-size:14px; font-weight:500; color:rgba(235,235,245,.75); background:var(--g-flat); border:.5px solid var(--g-line); }
+  .playedTgl::after { content:''; position:absolute; inset:-6px 0; }
   .playedTgl svg { transition:transform .3s cubic-bezier(.32,.72,0,1); }
   .playedTgl.open svg { transform:rotate(180deg); }
-  .playedTgl:active { transform:scale(.96); }
+  .playedTgl:active { transform:scale(.985); }
   .tile .nb { position:absolute; top:-7px; right:-7px; min-width:28px; height:28px; border-radius:14px; background:var(--badge);
     color:#000; font-size:15px; font-weight:700; display:flex; align-items:center; justify-content:center; padding:0 7px;
     border:3px solid var(--bg); }
@@ -2979,7 +2982,7 @@ function pickIcon() {
   const cur = iconNo(), app = window.MinMusikApp && window.webkit?.messageHandlers?.app;
   const set = n => {
     if (n) localStorage.setItem('mmIcon', n); else localStorage.removeItem('mmIcon');
-    $('iconLink').href = n ? 'icons/ikon-' + n + '-180.png' : 'apple-touch-icon.png?v=90';
+    $('iconLink').href = n ? 'icons/ikon-' + n + '-180.png' : 'apple-touch-icon.png?v=91';
     $('mfLink').href = n ? 'icons/m-' + n + '.webmanifest' : 'manifest.webmanifest';
     if (app) { app.postMessage({ t: 'icon', n }); return; }   // iPhone viser selv en besked om det nye ikon
     dialog({ title: 'Ikon valgt', alert: true, ok: 'OK',
@@ -2987,7 +2990,7 @@ function pickIcon() {
         ? 'iPhone skifter ikke ikonet på en web-app, der allerede ligger på hjemmeskærmen. Vælg ikonet i Safari, lige før du trykker Del → Føj til hjemmeskærm.'
         : 'Tryk nu Del → Føj til hjemmeskærm, så bruges dette ikon.' });
   };
-  sheet('App-ikon', ICONS.map(([n, name]) => [name, () => set(n), '', n ? 'icons/ikon-' + n + '-180.png' : 'icon-192.png?v=90', cur === n ? '✓ Valgt' : '']));
+  sheet('App-ikon', ICONS.map(([n, name]) => [name, () => set(n), '', n ? 'icons/ikon-' + n + '-180.png' : 'icon-192.png?v=91', cur === n ? '✓ Valgt' : '']));
 }
 $('setBtn').onclick = () => sheet(`Indstillinger · version ${APP_VERSION}`, [
   ['Gem backup', saveBackup],
@@ -3396,8 +3399,8 @@ addEventListener('message', ev => {   // the player tells when a video is playin
 ytTabShow();
 
 // ---------- v44: version, "Nyt i denne version", error log, backup reminder, car view ----------
-const APP_VERSION = 90;
-const WHATS_NEW = ['De mørke ikoner er blevet lysere', 'Ny lyttestatistik for musik under tandhjulet: sange, kunstnere og tid', 'Dagens mix skifter helt hver dag: nye sange blandet med dem, du hører mindst', 'YouTube er tilbage: de nyeste videoer fra dine kanaler. Fanen ses kun, når du selv har lagt kanaler ind', 'YouTube: søg efter nye kanaler og følg dem under +', 'Statistik viser kun det, appen selv har målt, mens du lyttede', 'Studiemikrofonen er nu appens faste ikon, også i SideStore', 'Podcasts kan opdateres igen, også når telefonen har sovet hele natten', 'Appen kigger oftere efter nye afsnit: når telefonen lader, og mens du lytter', 'Gem backup ligger nu også under + i Podcasts og har alt med: podcasts, hvor langt du er, hørte afsnit, kø og statistik'];
+const APP_VERSION = 91;
+const WHATS_NEW = ['"Afspillet" på en podcasts side er nu en tynd bjælke i samme bredde som søgefeltet'];
 // Error log: the app keeps its last errors (never your songs or data) so they can be sent to Claude
 function logErr(msg, real) { try { const l = JSON.parse(localStorage.errLog || '[]'); l.push({ t: new Date().toISOString().slice(0, 16), v: APP_VERSION, m: String(msg).slice(0, 220) });
   localStorage.errLog = JSON.stringify(l.slice(-30));
