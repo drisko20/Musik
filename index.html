@@ -2,6 +2,7 @@
 <!--
   Min Musik – version 86 (25.12.2026)
   Ændringslog:
+  v88: Bjælken på låseskærmen: iPhone låste den, når knapperne blev meldt, før lyden var i gang. Den meldes nu igen, når lyden kører.
   v87: Swipe tilbage følger fingeren hele vejen og fortsætter, når man slipper (før sprang siden tilbage og begyndte forfra);
        den forrige side ses bagved. Beskeder svæver i stedet for at skubbe siden. Mindre arbejde under afspilning af podcasts.
        Skift mellem sider: den nye glider hen over den gamle, uden at de ses oven i hinanden. Album blinkede (covers rykkede én plads).
@@ -171,7 +172,7 @@
 <meta name="apple-mobile-web-app-title" content="Musik">
 <meta name="theme-color" content="#121214">
 <link rel="manifest" id="mfLink" href="manifest.webmanifest">
-<link rel="apple-touch-icon" id="iconLink" href="apple-touch-icon.png?v=87">
+<link rel="apple-touch-icon" id="iconLink" href="apple-touch-icon.png?v=88">
 <script>/* v60: chosen app icon (dark/light) – used when the app is added to the home screen */
 try { let n = localStorage.getItem('mmIcon'); if (n === 'lys') n = '5'; if (+n > 5 && +n < 12) { localStorage.removeItem('mmIcon'); n = ''; try { webkit.messageHandlers.app.postMessage({ t: 'icon', n: '' }); } catch {} } if (n) { document.getElementById('iconLink').href = 'icons/ikon-' + n + '-180.png'; document.getElementById('mfLink').href = 'icons/m-' + n + '.webmanifest'; } } catch {}</script>
 <style>
@@ -2053,6 +2054,21 @@ function regMedia() {
   lockLog = (nowItem?.kind === 'ep' ? 'podcast: pilene spoler ' + skipB() + '/' + skipF() + ' sek' : 'sang: forrige/næste') + ' · ' + new Date().toLocaleTimeString('da-DK');
 }
 var lockLog = 'ikke sat endnu';
+// v88: THE BAR ON THE LOCK SCREEN. iPhone's browser engine (RemoteCommandListenerCocoa in WebKit, up to and including the 7626 branch) only
+// works out which controls are allowed when the LIST of controls changes. If the list was sent before the sound was running, "seek" is
+// left out, and it is never looked at again, because the list stays the same (fixed later in WebKit). Musik always sends it early (the last
+// song is made ready at start). So: once the sound is running, take the bar away for a moment and put it back = the list changes = seek is allowed.
+let barT = [], barN = 0;
+function wakeBar() {
+  if (!('mediaSession' in navigator) || audio.paused) return;
+  const set = f => { try { navigator.mediaSession.setActionHandler('seekto', f); } catch {} };
+  set(null); barN++;
+  setTimeout(() => { set(d => { if (d && d.seekTime != null) seekTo(d.seekTime, 'låseskærm'); }); posState(); }, 300);
+}
+// only when playback starts or the phone is locked – never after a jump, so it can't get in the way of a finger on the bar
+const wakeSoon = () => { barT.forEach(clearTimeout); barT = [900, 3500].map(ms => setTimeout(wakeBar, ms)); };
+audio.addEventListener('play', wakeSoon); audio.addEventListener('loadeddata', () => { if (!audio.paused) wakeSoon(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden && !audio.paused) wakeSoon(); });
 
 // v77: LÅSESKÆRMEN ÅBNEDE EN ANDEN APP (Plantegning / Football Manager). Det skete ikke før v63, og v63's opkalds-kode
 // var det eneste, der stadig var anderledes end v62 i afspilleren: den kiggede på iPhones lyd-session (navigator.audioSession),
@@ -2892,7 +2908,7 @@ function pickIcon() {
   const cur = iconNo(), app = window.MinMusikApp && window.webkit?.messageHandlers?.app;
   const set = n => {
     if (n) localStorage.setItem('mmIcon', n); else localStorage.removeItem('mmIcon');
-    $('iconLink').href = n ? 'icons/ikon-' + n + '-180.png' : 'apple-touch-icon.png?v=87';
+    $('iconLink').href = n ? 'icons/ikon-' + n + '-180.png' : 'apple-touch-icon.png?v=88';
     $('mfLink').href = n ? 'icons/m-' + n + '.webmanifest' : 'manifest.webmanifest';
     if (app) { app.postMessage({ t: 'icon', n }); return; }   // iPhone viser selv en besked om det nye ikon
     dialog({ title: 'Ikon valgt', alert: true, ok: 'OK',
@@ -2900,7 +2916,7 @@ function pickIcon() {
         ? 'iPhone skifter ikke ikonet på en web-app, der allerede ligger på hjemmeskærmen. Vælg ikonet i Safari, lige før du trykker Del → Føj til hjemmeskærm.'
         : 'Tryk nu Del → Føj til hjemmeskærm, så bruges dette ikon.' });
   };
-  sheet('App-ikon', ICONS.map(([n, name]) => [name, () => set(n), '', n ? 'icons/ikon-' + n + '-180.png' : 'icon-192.png?v=87', cur === n ? '✓ Valgt' : '']));
+  sheet('App-ikon', ICONS.map(([n, name]) => [name, () => set(n), '', n ? 'icons/ikon-' + n + '-180.png' : 'icon-192.png?v=88', cur === n ? '✓ Valgt' : '']));
 }
 $('setBtn').onclick = () => sheet(`Indstillinger · version ${APP_VERSION}`, [
   ['Gem backup', saveBackup],
@@ -3163,8 +3179,8 @@ function b64u(s) { const p = '='.repeat((4 - s.length % 4) % 4), b = atob((s + p
 // ---------- Start ----------
 
 // ---------- v44: version, "Nyt i denne version", error log, backup reminder, car view ----------
-const APP_VERSION = 87;
-const WHATS_NEW = ['Swipe tilbage glider nu uden hak, og den forrige side ligger bagved', 'Beskeder skubber ikke længere siden op og ned', 'Kø-knappen fra Podcasts ligger ikke længere oven i de andre faner', 'Album-siden blinker ikke længere, når du skifter til Sange eller Kunstnere', 'Spoling på låseskærmen virker nu også, når der er pause', 'Nyt udseende til Vælg afsnit, og Afspil og Bland fylder hele bredden', 'Samme gennemsigtighed på alle knapper, felter, menuer og bjælker'];
+const APP_VERSION = 88;
+const WHATS_NEW = ['Du kan nu trække i bjælken på låseskærmen, både med musik og podcasts'];
 // Error log: the app keeps its last errors (never your songs or data) so they can be sent to Claude
 function logErr(msg, real) { try { const l = JSON.parse(localStorage.errLog || '[]'); l.push({ t: new Date().toISOString().slice(0, 16), v: APP_VERSION, m: String(msg).slice(0, 220) });
   localStorage.errLog = JSON.stringify(l.slice(-30));
@@ -3184,7 +3200,7 @@ async function copyReport() {
   const txt = [`Min Musik v${APP_VERSION}`, `Hjemmeskærm: ${navigator.standalone ? 'ja' : 'nej'}`, `Enhed: ${navigator.userAgent.replace(/\) .*/, ')')}`,
     `Sange: ${songs.length} · Playlister: ${meta.playlists.length} · Favoritter: ${meta.favs.length}`,
     ...pods.shows.map(x => `- ${x.title}: nyeste ${x.eps && x.eps[0] ? new Date(x.eps[0].date).toISOString().slice(0, 10) : '?'}, hentet ${x.ok ? new Date(x.ok).toISOString().slice(5, 16) : 'aldrig'}, ${x.diag || ''}${x.err ? ' FEJL: ' + x.err : ''}${x.dlNote ? ', ' + x.dlNote : ''}`),
-    '', 'Låseskærm-knapper: ' + lockLog + (posErr ? ' · plads afvist: ' + posErr : ''), '', 'Spolinger:', ...(JSON.parse(localStorage.seekLog || '[]').length ? JSON.parse(localStorage.seekLog) : ['ingen endnu']),
+    '', 'Låseskærm-knapper: ' + lockLog + ' · bjælke meldt ' + barN + ' gange' + (posErr ? ' · plads afvist: ' + posErr : ''), '', 'Spolinger:', ...(JSON.parse(localStorage.seekLog || '[]').length ? JSON.parse(localStorage.seekLog) : ['ingen endnu']),
     '', l.length ? l.map(x => `${x.t} v${x.v}: ${x.m}`).join('\n') : 'Ingen fejl gemt.'].join('\n');
   localStorage.errNew = ''; errDot();
   try { await navigator.clipboard.writeText(txt); await dialog({ title: 'Fejlrapport kopieret', msg: 'Sæt den ind i beskeden til Claude. Den indeholder kun fejlbeskeder – ingen sange eller personlige data.', ok: 'OK', alert: true }); }
