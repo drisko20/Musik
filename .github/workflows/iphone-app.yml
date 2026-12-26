@@ -14,7 +14,7 @@ on:
       mac:
         description: Hvilken Mac (hvis der ikke er en ledig)
         type: choice
-        options: [macos-latest, macos-26, macos-15, macos-14]
+        options: [macos-latest, macos-26, macos-15, macos-14, macos-26-intel, macos-15-intel]
         default: macos-latest
       kun:
         description: Kun denne del af prøven (widget, spiller, soevn, youtube, start). Tom = alt
