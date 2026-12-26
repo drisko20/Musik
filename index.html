@@ -3275,7 +3275,10 @@ function ytRestore(y) {   // from your own backup file. Everything is checked be
   for (const [set, l] of [[ytSeen, y.seen], [ytHidden, y.hidden]]) if (Array.isArray(l)) l.filter(x => VID.test(x)).forEach(x => set.add(x));
   ytSave(); ytTabShow(); loadYT(true); return ytCh.length > 0;
 }
-async function ytFeed(c) {
+async function ytFeed(c, page) {   // the channel's small list; if YouTube doesn't answer, its page with videos (page = may we do that? It is bigger)
+  try { return await ytList(c); } catch (e) { if (!page) throw e; return ytPage(c); }
+}
+async function ytList(c) {
   const r = await fetch(PX('feed', 'https://www.youtube.com/feeds/videos.xml?channel_id=' + c.id), { cache: 'no-store', signal: AbortSignal.timeout(20000) }); if (!r.ok) throw new Error('HTTP ' + r.status);
   const doc = new DOMParser().parseFromString(await r.text(), 'text/xml'), feed = doc.documentElement; if (feed?.localName !== 'feed') throw new Error('Ikke en kanal');
   const kid = (el, n) => [...el.children].find(x => x.localName === n)?.textContent.trim() || '';
@@ -3286,8 +3289,8 @@ async function ytFeed(c) {
 function loadYT(force) {
   if (ytBusy) return ytBusy; if (!ytCh.length || (!force && Date.now() - ytAt < 30 * 60e3)) return Promise.resolve(0);
   return ytBusy = (async () => { const had = new Set(Object.values(ytVids).flat().map(v => v.id)), first = !had.size, todo = ytCh.slice(); let ok = 0, n = 0;
-    await Promise.all(Array.from({ length: 5 }, async () => { let c; while ((c = todo.shift())) for (let i = 0; i < 2; i++) try { const l = await ytFeed(c); ytVids[c.id] = l; ok++; n += l.filter(v => !had.has(v.id)).length;
-      if (first && tab === 'yt' && ok % 12 === 0) render(); break; } catch { if (!i) await new Promise(q => setTimeout(q, 800)); } }));
+    await Promise.all(Array.from({ length: 5 }, async () => { let c; while ((c = todo.shift())) for (let i = 0; i < 2; i++) try { const l = await ytFeed(c, i === 1 && (force || !ytVids[c.id]?.length)); ytVids[c.id] = l; ok++; n += l.filter(v => !had.has(v.id)).length;
+      if (first && tab === 'yt' && ok % 12 === 0) render(); break; } catch { if (!i) await new Promise(q => setTimeout(q, 700)); } }));
     for (const k of Object.keys(ytVids)) if (!ytCh.some(c => c.id === k)) delete ytVids[k];
     if (ok) { ytAt = Date.now(); ytSave(); ytSaveVids(); } ytBusy = null; if (tab === 'yt' && (n || !ok)) render(); return ok ? (first ? 0 : n) : -1; })();
 }
@@ -3322,14 +3325,32 @@ const ytMine = () => sheet(`${ytCh.length} kanaler · tryk for at fjerne`, ytCh.
 async function ytSub(id, name) {
   if (ytCh.some(c => c.id === id)) return status('Du følger allerede kanalen', 2000);
   const c = { id, name: name || 'Kanal' }; status('Henter videoer…', 8000);
-  try { ytVids[id] = await ytFeed(c); } catch (e) { if (!name) throw e; ytVids[id] = []; }
+  try { ytVids[id] = await ytFeed(c, true); } catch (e) { if (!name) throw e; ytVids[id] = []; }
   ytCh.push(c); ytSave(); ytSaveVids(); ytTabShow(); status(`Du følger nu ${c.name}`, 2200); render();
+}
+async function ytData(url) {   // the data inside one of YouTube's own pages
+  const r = await fetch(PX('feed', url), { cache: 'no-store', signal: AbortSignal.timeout(20000) }); if (!r.ok) throw new Error('HTTP ' + r.status);
+  const x = await r.text(), i = x.search(/ytInitialData"?\]?\s*=\s*\{/); if (i < 0) throw new Error('ukendt side');
+  const from = x.indexOf('{', i); return JSON.parse(x.slice(from, x.indexOf(';<' + '/script>', from)));
+}
+const ytTxt = t => t?.simpleText || t?.content || t?.runs?.map(y => y.text).join('') || '';
+function ytWhen(t) {   // "for 3 dage siden", "3 days ago"
+  const m = String(t).toLowerCase().match(/(\d+)\s*(sek|sec|min|tim|hou|dag|day|uge|wee|mån|mon|år|yea)/); if (!m) return 0;
+  return Date.now() - m[1] * { sek: 1, sec: 1, min: 60, tim: 3600, hou: 3600, dag: 86400, day: 86400, uge: 604800, wee: 604800, mån: 2629800, mon: 2629800, år: 31557600, yea: 31557600 }[m[2]] * 1000;
+}
+async function ytPage(c) {
+  const d = await ytData('https://www.youtube.com/channel/' + c.id + '/videos'), out = [], old = new Map((ytVids[c.id] || []).map(v => [v.id, v.d]));
+  const add = (id, t, when) => { if (VID.test(id) && t && !out.some(v => v.id === id)) out.push({ id, t: t.slice(0, 200), d: old.get(id) || when || 0 }); };
+  (function walk(o) { if (!o || typeof o !== 'object') return; const v = o.videoRenderer || o.gridVideoRenderer, l = o.lockupViewModel;
+    if (v) add(v.videoId, ytTxt(v.title), ytWhen(ytTxt(v.publishedTimeText)));
+    else if (l) { const m = l.metadata?.lockupMetadataViewModel, parts = (m?.metadata?.contentMetadataViewModel?.metadataRows || []).flatMap(y => y.metadataParts || []).map(y => ytTxt(y.text)); if (!/PLAYLIST|CHANNEL/.test(l.contentType || '')) add(l.contentId, ytTxt(m?.title), Math.max(0, ...parts.map(ytWhen))); }
+    else for (const y of Object.values(o)) walk(y); })(d.contents || d);
+  const name = d.metadata?.channelMetadataRenderer?.title; if (name) c.name = String(name).slice(0, 100);
+  if (!out.length) throw new Error('ingen videoer'); return out.slice(0, 15);
 }
 // Reads YouTube's own search page once, when you search. Only the words you search for are sent
 async function ytSearch(q) {
-  const r = await fetch(PX('feed', 'https://www.youtube.com/results?sp=EgIQAg%3D%3D&search_query=' + encodeURIComponent(q.slice(0, 100))), { signal: AbortSignal.timeout(20000) }); if (!r.ok) throw new Error('HTTP ' + r.status);
-  const x = await r.text(), i = x.search(/ytInitialData"?\]?\s*=\s*\{/); if (i < 0) throw new Error('ukendt side');
-  const from = x.indexOf('{', i), data = JSON.parse(x.slice(from, x.indexOf(';<' + '/script>', from))), out = [], txt = t => t?.simpleText || t?.runs?.map(y => y.text).join('') || '';
+  const data = await ytData('https://www.youtube.com/results?sp=EgIQAg%3D%3D&search_query=' + encodeURIComponent(q.slice(0, 100))), out = [], txt = ytTxt;
   (function walk(o) { if (!o || typeof o !== 'object') return; const c = o.channelRenderer; if (c && YTID.test(c.channelId) && !out.some(y => y.id === c.channelId)) {
       const pic = c.thumbnail?.thumbnails?.slice(-1)[0]?.url || ''; out.push({ id: c.channelId, name: txt(c.title).slice(0, 100), sub: [txt(c.subscriberCountText), txt(c.videoCountText)].filter(Boolean).join(' · ').slice(0, 80), pic: pic.replace(/^\/\//, 'https://') }); }
     else for (const v of Object.values(o)) walk(v); })(data);

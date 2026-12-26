@@ -32,7 +32,7 @@ if [ -n "$PODCAST" ] && [ -f "$HER/side.js" ]; then
     koer side3.js 300; echo "filer tilbage i mappen: $(ls "$D" | wc -l)"; } 2>&1 | tee -a "$UD/$NAVN-side.txt"
 fi
 # v89: en nat i dvale (serveren lukket, uden at appen ved det) og opdagelse af nye afsnit
-if [ -f "$HER/soevn.js" ]; then
+if [ -f "$HER/soevn.js" ] && [ "$KUN" != youtube ]; then
   T=/tmp/soevn-$NAVN.js; cp "$HER/soevn.js" $T; rm -f $T.svar; xcrun simctl terminate booted $ID 2>/dev/null
   SIMCTL_CHILD_MUSIK_TEST=$T xcrun simctl launch booted $ID; for i in $(seq 1 160); do [ -f $T.svar ] && break; sleep 0.5; done
   { echo "== efter dvale"; cat $T.svar 2>/dev/null || echo "FEJL intet svar"; } | tee "$UD/$NAVN-soevn.txt"
