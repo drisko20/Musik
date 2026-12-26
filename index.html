@@ -2,6 +2,7 @@
 <!--
   Min Musik – version 86 (25.12.2026)
   Ændringslog:
+  v97: Når appen lige var åbnet, kunne det første tryk på Play være uden lyd. Filen hentes nu igen med det samme.
   v96: Stod en sang stille uden lyd, selvom den så ud til at spille, løsner appen den nu selv.
        Musik på pause slipper lyden, når en anden app bruger mikrofonen (opkald, samtale med Claude).
   v95: Første tryk på Play på låseskærmen og AirPods efter en pause blev opfattet som Pause. Rettet.
@@ -184,7 +185,7 @@
 <meta name="apple-mobile-web-app-title" content="Musik">
 <meta name="theme-color" content="#121214">
 <link rel="manifest" id="mfLink" href="manifest.webmanifest">
-<link rel="apple-touch-icon" id="iconLink" href="apple-touch-icon.png?v=96">
+<link rel="apple-touch-icon" id="iconLink" href="apple-touch-icon.png?v=97">
 <script>/* v60: chosen app icon (dark/light) – used when the app is added to the home screen */
 try { let n = localStorage.getItem('mmIcon'); if (n === 'lys') n = '5'; if ((+n > 5 && +n < 12) || n === '21') { localStorage.removeItem('mmIcon'); n = ''; try { webkit.messageHandlers.app.postMessage({ t: 'icon', n: '' }); } catch {} } if (n) { document.getElementById('iconLink').href = 'icons/ikon-' + n + '-180.png'; document.getElementById('mfLink').href = 'icons/m-' + n + '.webmanifest'; } } catch {}</script>
 <style>
@@ -2073,22 +2074,28 @@ const remotePause = () => {
 };
 // v96: a song that stands still although it "plays" (iPhone hangs in finding the place in the file, so no sound). The guard looks 2 seconds after every play:
 // first stop and start, then load the file again and find the place once it is running
-let guardT = 0, guardTry = 0, guardOwn = false;
+// v97: it happens when the app has just been opened and the song waits at its old place. Then the file is loaded again at once, at your first press
+let guardT = 0, guardTry = 0, guardOwn = false, seekAt = 0;
+audio.addEventListener('seeking', () => { seekAt = Date.now(); });
+const localSrc = u => /^blob:|localhost/.test(u);
+function freshFile(at) {   // load the same file, play, and jump once it is really running
+  const src = audio.src, rate = audio.playbackRate; pendingStart = 0; audio.src = src;
+  const back = () => { if (audio.src !== src) return audio.removeEventListener('timeupdate', back); if (audio.currentTime < .05) return; audio.removeEventListener('timeupdate', back); audio.playbackRate = rate; if (at > 2) audio.currentTime = at; };
+  audio.addEventListener('timeupdate', back); guardOwn = true; audio.play().catch(e => vlog('løsner: ' + (e && e.name)));
+}
 function playGuard() {
   clearTimeout(guardT); if (!guardOwn) guardTry = 0; guardOwn = false;
   const t = audio.currentTime, src = audio.src;
+  if (!guardTry && audio.seeking && Date.now() - seekAt > 800 && localSrc(src) && !vidHeld) { guardTry = 1; vlog('hang ved ' + Math.round(t) + ': henter filen igen'); return setTimeout(() => { if (audio.src === src && !audio.paused) freshFile(t); }, 0); }
   guardT = setTimeout(() => {
     if (audio.paused || audio.ended || audio.src !== src || vidHeld) return;
     if (Math.abs(audio.currentTime - t) > .05 && !audio.seeking) return;
-    if (audio.readyState < 3 && !/^blob:|localhost/.test(src)) { guardOwn = true; return playGuard(); }   // streaming: it is only waiting for data
-    const at = audio.currentTime, rate = audio.playbackRate; guardTry++;
+    if (audio.readyState < 3 && !localSrc(src)) { guardOwn = true; return playGuard(); }   // streaming: it is only waiting for data
+    const at = audio.currentTime; guardTry++;
     vlog('står stille ' + guardTry + ': sted ' + Math.round(at) + ', klar ' + audio.readyState + (audio.seeking ? ', leder' : ''));
     if (guardTry > 2) { vlog('stopper: en anden app bruger nok lyden'); HTMLMediaElement.prototype.pause.call(audio); return; }   // do not look as if it plays
-    const go = () => { guardOwn = true; audio.play().catch(e => vlog('løsner: ' + (e && e.name))); };
-    if (guardTry === 1) { HTMLMediaElement.prototype.pause.call(audio); return setTimeout(() => { if (audio.src === src) go(); }, 200); }
-    pendingStart = 0; audio.src = src;
-    const back = () => { if (audio.src !== src) return audio.removeEventListener('timeupdate', back); if (audio.currentTime < .1) return; audio.removeEventListener('timeupdate', back); audio.playbackRate = rate; if (at > 2) audio.currentTime = at; };
-    audio.addEventListener('timeupdate', back); go();
+    if (guardTry === 1 && !audio.seeking) { HTMLMediaElement.prototype.pause.call(audio); return setTimeout(() => { if (audio.src === src) { guardOwn = true; audio.play().catch(e => vlog('løsner: ' + (e && e.name))); } }, 200); }
+    freshFile(at);
   }, 2000);
 }
 audio.addEventListener('play', playGuard);
@@ -3119,7 +3126,7 @@ function pickIcon() {
   const cur = iconNo(), app = window.MinMusikApp && window.webkit?.messageHandlers?.app;
   const set = n => {
     if (n) localStorage.setItem('mmIcon', n); else localStorage.removeItem('mmIcon');
-    $('iconLink').href = n ? 'icons/ikon-' + n + '-180.png' : 'apple-touch-icon.png?v=96';
+    $('iconLink').href = n ? 'icons/ikon-' + n + '-180.png' : 'apple-touch-icon.png?v=97';
     $('mfLink').href = n ? 'icons/m-' + n + '.webmanifest' : 'manifest.webmanifest';
     if (app) { app.postMessage({ t: 'icon', n }); return; }   // iPhone viser selv en besked om det nye ikon
     dialog({ title: 'Ikon valgt', alert: true, ok: 'OK',
@@ -3127,7 +3134,7 @@ function pickIcon() {
         ? 'iPhone skifter ikke ikonet på en web-app, der allerede ligger på hjemmeskærmen. Vælg ikonet i Safari, lige før du trykker Del → Føj til hjemmeskærm.'
         : 'Tryk nu Del → Føj til hjemmeskærm, så bruges dette ikon.' });
   };
-  sheet('App-ikon', ICONS.map(([n, name]) => [name, () => set(n), '', n ? 'icons/ikon-' + n + '-180.png' : 'icon-192.png?v=96', cur === n ? '✓ Valgt' : '']));
+  sheet('App-ikon', ICONS.map(([n, name]) => [name, () => set(n), '', n ? 'icons/ikon-' + n + '-180.png' : 'icon-192.png?v=97', cur === n ? '✓ Valgt' : '']));
 }
 $('setBtn').onclick = () => sheet(`Indstillinger · version ${APP_VERSION}`, [
   ['Gem backup', saveBackup],
@@ -3537,8 +3544,8 @@ addEventListener('message', ev => {   // the player tells when a video is playin
 ytTabShow();
 
 // ---------- v44: version, "Nyt i denne version", error log, backup reminder, car view ----------
-const APP_VERSION = 96;
-const WHATS_NEW = [...(window.MinMusikApp ? ['Rettet: appen forstyrrer ikke længere opkald og samtaler, når musikken er på pause'] : []), 'Rettet: en sang, der så ud til at spille uden lyd, starter nu af sig selv', ...(window.MinMusikApp ? ['Widgets: hold fingeren på hjemmeskærmen, tryk Rediger → Tilføj widget, og søg efter D\'s Musik'] : []), 'Rettet: Play på låseskærm og AirPods virker nu ved første tryk efter en pause, og musikken fortsætter, når du sætter en AirPod i igen', ...(window.MinMusikApp ? ['Rettet: besked om nye podcast-afsnit, mens appen er lukket'] : []), 'Dagens mix: samme sange hele dagen, men ny rækkefølge hver gang du starter det', 'Play på AirPods, låseskærm og i bilen virker nu også, når musikken har været på pause i op til 2 timer', 'Podcasts: tryk på "afspillet" under navnet for at se de afsnit, du har hørt', 'Podcasts: det rigtige antal afsnit, og ret selv, hvor mange du har hørt, under podcastens tandhjul'];
+const APP_VERSION = 97;
+const WHATS_NEW = [...(window.MinMusikApp ? ['Rettet: appen forstyrrer ikke længere opkald og samtaler, når musikken er på pause'] : []), 'Rettet: der er nu lyd ved første tryk på Play, når appen lige er åbnet', ...(window.MinMusikApp ? ['Widgets: hold fingeren på hjemmeskærmen, tryk Rediger → Tilføj widget, og søg efter D\'s Musik'] : []), 'Rettet: Play på låseskærm og AirPods virker nu ved første tryk efter en pause, og musikken fortsætter, når du sætter en AirPod i igen', ...(window.MinMusikApp ? ['Rettet: besked om nye podcast-afsnit, mens appen er lukket'] : []), 'Dagens mix: samme sange hele dagen, men ny rækkefølge hver gang du starter det', 'Play på AirPods, låseskærm og i bilen virker nu også, når musikken har været på pause i op til 2 timer', 'Podcasts: tryk på "afspillet" under navnet for at se de afsnit, du har hørt', 'Podcasts: det rigtige antal afsnit, og ret selv, hvor mange du har hørt, under podcastens tandhjul'];
 // Error log: the app keeps its last errors (never your songs or data) so they can be sent to Claude
 function logErr(msg, real) { try { const l = JSON.parse(localStorage.errLog || '[]'); l.push({ t: new Date().toISOString().slice(0, 16), v: APP_VERSION, m: String(msg).slice(0, 220) });
   localStorage.errLog = JSON.stringify(l.slice(-30));
