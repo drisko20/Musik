@@ -290,12 +290,12 @@ enum PodWatch {
         let t = tags(); return list.map { $0[0] }.min { (Int(t[$0]?["size"] ?? "") ?? .max) < (Int(t[$1]?["size"] ?? "") ?? .max) }
     }
     private static func newest(_ u: String, _ tag: [String: String]?) async -> Answer {
-        guard let url = URL(string: u) else { return .none }
+        guard let url = URL(string: u), LocalServer.ude(url) else { return .none }
         var rq = URLRequest(url: LocalServer.secure(url), cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 15)
         rq.setValue("MinMusik/1.0 (podcast-afspiller)", forHTTPHeaderField: "User-Agent")
         if let e = tag?["etag"] { rq.setValue(e, forHTTPHeaderField: "If-None-Match") }
         if let m = tag?["mod"] { rq.setValue(m, forHTTPHeaderField: "If-Modified-Since") }
-        guard let (data, resp) = try? await URLSession.shared.data(for: rq), let h = resp as? HTTPURLResponse else { return .none }
+        guard let (data, resp) = try? await Nettet.session.data(for: rq), let h = resp as? HTTPURLResponse else { return .none }
         if h.statusCode == 304 { return .same }
         guard h.statusCode == 200, let ep = Newest.find(data), !ep.guid.isEmpty else { return .none }
         var t = ["size": String(data.count)]
@@ -324,7 +324,7 @@ final class BgLoader: NSObject, URLSessionDownloadDelegate {
         for f in (try? fm.contentsOfDirectory(at: dir, includingPropertiesForKeys: [.contentModificationDateKey])) ?? [] {
             if let m = try? f.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate, m < Date(timeIntervalSinceNow: -3 * 86400) { try? fm.removeItem(at: f) }
         }
-        let c = URLSessionConfiguration.background(withIdentifier: "dk.drisko20.minmusik.hent")
+        let c = Nettet.ren(.background(withIdentifier: "dk.drisko20.minmusik.hent"))
         c.isDiscretionary = false; c.sessionSendsLaunchEvents = true; c.timeoutIntervalForResource = 86400
         c.httpAdditionalHeaders = ["User-Agent": "MinMusik/1.0 (podcast-afspiller)", "Accept-Encoding": "identity"]
         session = URLSession(configuration: c, delegate: self, delegateQueue: nil)
@@ -373,6 +373,8 @@ final class BgLoader: NSObject, URLSessionDownloadDelegate {
         guard let u = t.taskDescription else { return }
         let code = (t.response as? HTTPURLResponse)?.statusCode ?? 0
         guard (200..<300).contains(code) else { set(u) { $0.err = "HTTP \(code)" }; return }
+        // v100: iPhone følger selv omveje i baggrunden, så det kontrolleres her, at filen kom fra nettet og ikke hjemmefra
+        guard let fra = t.response?.url, LocalServer.ude(fra) else { set(u) { $0.err = "ugyldig adresse" }; return }
         let f = file(u); try? FileManager.default.removeItem(at: f)
         do { try FileManager.default.moveItem(at: tmp, to: f) } catch { set(u) { $0.err = "kunne ikke gemme" } }
     }
@@ -388,6 +390,18 @@ final class BgLoader: NSObject, URLSessionDownloadDelegate {
 }
 
 // v86: en hentet fil gives til siden bid for bid, så selv meget store afsnit aldrig ligger i hukommelsen
+// v100: al trafik ud af appen: ingen cookies gemmes eller sendes, og en omvej må aldrig føre til telefonen selv eller hjemmenettet
+final class Nettet: NSObject, URLSessionTaskDelegate {
+    static func ren(_ c: URLSessionConfiguration) -> URLSessionConfiguration {
+        c.httpCookieStorage = nil; c.httpShouldSetCookies = false; c.httpCookieAcceptPolicy = .never; c.urlCredentialStorage = nil; return c
+    }
+    static let session = URLSession(configuration: ren(.ephemeral), delegate: Nettet(), delegateQueue: nil)
+    func urlSession(_ s: URLSession, task: URLSessionTask, willPerformHTTPRedirection r: HTTPURLResponse, newRequest: URLRequest,
+                    completionHandler: @escaping (URLRequest?) -> Void) {
+        guard let til = newRequest.url, LocalServer.ude(til) else { completionHandler(nil); return }
+        var n = newRequest; n.url = LocalServer.secure(til); completionHandler(n)
+    }
+}
 final class FilePipe {
     static func send(_ c: NWConnection, _ f: URL, _ range: String?) {
         guard let h = try? FileHandle(forReadingFrom: f), let end = try? h.seekToEnd() else {
@@ -415,7 +429,7 @@ final class AudioPipe: NSObject, URLSessionDataDelegate {
     init(_ c: NWConnection, _ queue: DispatchQueue) { self.c = c; self.queue = queue }
     func start(_ r: URLRequest) {
         let q = OperationQueue(); q.maxConcurrentOperationCount = 1; q.underlyingQueue = queue
-        let s = URLSession(configuration: .ephemeral, delegate: self, delegateQueue: q)   // holder selv fast i dette objekt, til den er færdig
+        let s = URLSession(configuration: Nettet.ren(.ephemeral), delegate: self, delegateQueue: q)   // holder selv fast i dette objekt, til den er færdig
         task = s.dataTask(with: r); task?.resume(); s.finishTasksAndInvalidate()
         watch()
     }
@@ -476,13 +490,13 @@ final class FeedAlarm: NSObject, URLSessionDownloadDelegate {
     private var work: Task<Void, Never>?
     override init() {
         super.init()
-        let c = URLSessionConfiguration.background(withIdentifier: Self.id)
+        let c = Nettet.ren(.background(withIdentifier: Self.id))
         c.sessionSendsLaunchEvents = true; c.isDiscretionary = false; c.timeoutIntervalForResource = 6 * 3600
         session = URLSession(configuration: c, delegate: self, delegateQueue: nil)
     }
     func set() {
         session.getAllTasks { all in
-            guard !all.contains(where: { $0.state == .running || $0.state == .suspended }), let u = PodWatch.smallest.flatMap({ URL(string: $0) }) else { return }
+            guard !all.contains(where: { $0.state == .running || $0.state == .suspended }), let u = PodWatch.smallest.flatMap({ URL(string: $0) }), LocalServer.ude(u) else { return }
             var r = URLRequest(url: LocalServer.secure(u)); r.setValue("MinMusik/1.0 (podcast-afspiller)", forHTTPHeaderField: "User-Agent")
             let t = self.session.downloadTask(with: r)
             t.earliestBeginDate = Date(timeIntervalSinceNow: Self.delay); t.resume()
@@ -794,7 +808,7 @@ final class LocalServer {
             r.setValue("identity", forHTTPHeaderField: "Accept-Encoding")
             AudioPipe(c, queue).start(r); return
         }
-        URLSession.shared.dataTask(with: r) { [weak self] data, resp, _ in
+        Nettet.session.dataTask(with: r) { [weak self] data, resp, _ in
             guard let self else { c.cancel(); return }
             guard let h = resp as? HTTPURLResponse, let data else {
                 self.send(c, "502 Bad Gateway", "text/plain", Data("Kunne ikke hentes".utf8)); return }

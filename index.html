@@ -2,6 +2,8 @@
 <!--
   Min Musik – version 86 (25.12.2026)
   Ændringslog:
+  v100: Sikkerhed, anden runde: adresser fra podcasts kontrolleres, før de gemmes, og sættes aldrig ind som kode. Heller ingen cookies ved hentning
+       i baggrunden, og en omvej kan ikke føre til hjemmenettet.
   v99: Sikkerhed gået igennem. Appens egen server svarer kun appens egen side (ny hemmelig kode ved hver start), henter aldrig fra hjemmenettet,
        og svar udefra kan aldrig vises som en side. Ingen cookies fra podcasts. Vinduet kan kun vise appens egen forside.
   v98: iPhone-appen bruger nu iPhones egen afspiller (ios/MinMusik/Afspiller.swift). Den tavse lydfil på pause er fjernet.
@@ -190,7 +192,7 @@
 <meta name="apple-mobile-web-app-title" content="Musik">
 <meta name="theme-color" content="#121214">
 <link rel="manifest" id="mfLink" href="manifest.webmanifest">
-<link rel="apple-touch-icon" id="iconLink" href="apple-touch-icon.png?v=99">
+<link rel="apple-touch-icon" id="iconLink" href="apple-touch-icon.png?v=100">
 <script>/* v60: chosen app icon (dark/light) – used when the app is added to the home screen */
 try { let n = localStorage.getItem('mmIcon'); if (n === 'lys') n = '5'; if ((+n > 5 && +n < 12) || n === '21') { localStorage.removeItem('mmIcon'); n = ''; try { webkit.messageHandlers.app.postMessage({ t: 'icon', n: '' }); } catch {} } if (n) { document.getElementById('iconLink').href = 'icons/ikon-' + n + '-180.png'; document.getElementById('mfLink').href = 'icons/m-' + n + '.webmanifest'; } } catch {}</script>
 <style>
@@ -1230,9 +1232,13 @@ const PALETTE = [['#ff5f6d','#ffc371'],['#4facfe','#00f2fe'],['#a18cd1','#fbc2eb
   ['#667eea','#764ba2'],['#f093fb','#f5576c'],['#30cfd0','#330867'],['#5ee7df','#b490ca'],['#f6d365','#fda085']];
 function grad(name) { let h = 0; for (const c of name) h = (h * 31 + c.charCodeAt(0)) >>> 0; const [a,b] = PALETTE[h % PALETTE.length]; return `linear-gradient(135deg, ${a}, ${b})`; }
 function artHTML(name, size, icon = 'note') { return { bg: grad(name), html: I[icon](size) }; }
+// v100: an address is always put in as an address, never as code
+const cssUrl = u => `url("${String(u || '').replace(/["\\\n\r\f]/g, encodeURIComponent)}")`;
+const mosaic = (el, covers) => { el.classList.add('mosaic'); el.replaceChildren(...covers.map(c => { const i = document.createElement('i'); i.style.backgroundImage = cssUrl(c); return i; })); };
+const escHtml = t => String(t ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
 function setArt(el, name, size, icon, cover) {
   el.classList.toggle('img', !!cover);
-  if (cover) { el.style.background = `url("${String(cover).replace(/["\\\n]/g, encodeURIComponent)}")`; el.innerHTML = ''; return; }
+  if (cover) { el.style.background = cssUrl(cover); el.innerHTML = ''; return; }
   const a = artHTML(name, size, icon); el.style.background = a.bg; el.innerHTML = a.html;
 }
 
@@ -1555,7 +1561,7 @@ function render() {
       const r = row();
       const covers = [...new Set(p.songs.map(byId).filter(s => s && s.cover).map(s => s.cover))].slice(0, 4);
       const a = div('art pl big');
-      if (covers.length === 4) { a.classList.add('mosaic'); a.innerHTML = covers.map(c => `<i style="background-image:url('${c}')"></i>`).join(''); }  // v39: four covers in one box
+      if (covers.length === 4) { mosaic(a, covers); }  // v39: four covers in one box
       else setArt(a, p.name, 26, 'list', covers[0]);
       r.prepend(a);
       r.body.innerHTML = `<span class="name"></span><span class="sub">${plural(p.songs.length)}</span>`;
@@ -1765,7 +1771,7 @@ function setEmpty(e) {
   const el = $('empty');
   if (!e) { el.innerHTML = ''; el.style.display = 'none'; return; }
   const [icon, h, p, cta, fn] = e;
-  el.innerHTML = `${icon === 'dj' ? '<img src="dj.png" alt="" class="djhero">' : I[icon](56)}<b>${h}</b><div>${p.replace(/</g,'&lt;')}</div>${cta ? `<button class="cta">${cta}</button>` : ''}`;
+  el.innerHTML = `${icon === 'dj' ? '<img src="dj.png" alt="" class="djhero">' : I[icon](56)}<b>${escHtml(h)}</b><div>${escHtml(p)}</div>${cta ? `<button class="cta">${escHtml(cta)}</button>` : ''}`;
   if (cta) el.querySelector('.cta').onclick = fn;
   el.style.display = 'block';
 }
@@ -2401,14 +2407,14 @@ function setMeta(title, artist, album, img) {
   try { navigator.mediaSession.metadata = new MediaMetadata({ title, artist, album: album || 'Min Musik', artwork: art }); } catch {}
 }
 const sizedImg = (u, n) => (u || '').replace(/\/(\d{3,4})x\1(bb|cc)?\.(jpg|jpeg|png|webp)(\?.*)?$/i, `/${n}x${n}bb.jpg`);
-const pimg = (u, n = 600) => !u ? '' : /^(blob:|data:image\/(png|jpe?g|webp|gif);|p\/|icons\/|[\w-]+\.png)/.test(u) ? u : !/^https?:/i.test(u) ? '' : PX('img', sizedImg(u, n)) + '&w=' + n;   // v77: covers via the app's own address
+const pimg = (u, n = 600) => !u ? '' : /^(blob:|data:image\/(png|jpe?g|webp|gif);base64,|p\/img\?|icons\/|[\w-]+\.png)[^\s"'<>\\]*$/.test(u) ? u : !/^https?:/i.test(u) ? '' : PX('img', sizedImg(u, n)) + '&w=' + n;   // v77: covers via the app's own address
 // v86: one size everywhere, and the finished pictures are kept in memory, so they are there at once when you go back and forth
 const covUrl = s => s.cover || s.image || '', covKeep = new Map(), covBad = new Set(), covTried = new Set();
 function setCover(el, s) {
   const src = pimg(covUrl(s)), name = () => { el.style.backgroundImage = ''; el.style.background = grad(s.title || s.url); el.classList.add('noimg'); el.textContent = s.title || ''; };
   if (!src) return name();
   if (covBad.has(src)) { name(); findCover(s); return; }
-  el.style.backgroundImage = `url("${src.replace(/"/g, '%22')}")`;
+  el.style.backgroundImage = cssUrl(src);
   if (covKeep.has(src)) return;
   const im = new Image(); covKeep.set(src, im);
   im.onerror = () => { covKeep.delete(src); if (navigator.onLine === false) return; covBad.add(src); if (tab === 'pod') render(); };
@@ -2481,11 +2487,11 @@ function parseFeed(xml) {
   const img = el => kid(el, 'itunes:image')?.getAttribute('href') || kid(kid(el, 'image') || el, 'url')?.textContent || '';
   const eps = [...ch.getElementsByTagName('item')].map(it => {
     const enc = kid(it, 'enclosure'); if (!enc) return null;
-    const url = enc.getAttribute('url');
+    const url = (enc.getAttribute('url') || '').trim(); if (!/^https?:\/\//i.test(url)) return null;   // v100: only real web addresses
     return { guid: txt(it, 'guid') || url, title: txt(it, 'title'), date: Date.parse(txt(it, 'pubDate')) || 0,
       url, type: enc.getAttribute('type') || 'audio/mpeg', dur: parseDur(txt(it, 'itunes:duration')) };
   }).filter(Boolean).sort((a, b) => b.date - a.date).slice(0, 100);   // v43: newest first, whatever order the feed uses
-  return { title: txt(ch, 'title'), image: img(ch).trim().replace(/^\/\//, 'https://'), eps, total };
+  return { title: txt(ch, 'title'), image: (u => /^https?:\/\//i.test(u) ? u : '')(img(ch).trim().replace(/^\/\//, 'https://')), eps, total };
 }
 function parseDur(d) { if (!d) return 0; const p = d.split(':').map(Number); return p.reduce((a, b) => a * 60 + b, 0) || 0; }
 function fmtDur(s) { if (!s) return ''; const h = Math.floor(s / 3600), m = Math.round((s % 3600) / 60); return h ? `${h} t ${m} min` : `${m} min`; }
@@ -2644,7 +2650,7 @@ function plHeader(pl) {
   const px = $('podx'), h = div('podhead');
   const covers = [...new Set(pl.songs.map(byId).filter(s => s && s.cover).map(s => s.cover))].slice(0, 4);
   const cov = div('pcover art');
-  if (covers.length === 4) { cov.classList.add('mosaic'); cov.innerHTML = covers.map(c => `<i style="background-image:url('${c}')"></i>`).join(''); }
+  if (covers.length === 4) { mosaic(cov, covers); }
   else setArt(cov, pl.name, 56, 'list', covers[0]);
   const t = document.createElement('h2'); t.textContent = pl.name;
   const sub = div('psub'); sub.textContent = plural(pl.songs.length);
@@ -2739,7 +2745,7 @@ function epRow(show, e, nowGuid, extra) {
   return r;
 }
 function photo(el, s) {
-  if (covUrl(s)) { el.style.background = `url("${pimg(covUrl(s)).replace(/"/g, '%22')}")`; el.innerHTML = ''; }
+  if (covUrl(s)) { el.style.background = cssUrl(pimg(covUrl(s))); el.innerHTML = ''; }
   else setArt(el, s.title || s.url, 20, 'note');
 }
 
@@ -3206,7 +3212,7 @@ function pickIcon() {
   const cur = iconNo(), app = window.MinMusikApp && window.webkit?.messageHandlers?.app;
   const set = n => {
     if (n) localStorage.setItem('mmIcon', n); else localStorage.removeItem('mmIcon');
-    $('iconLink').href = n ? 'icons/ikon-' + n + '-180.png' : 'apple-touch-icon.png?v=99';
+    $('iconLink').href = n ? 'icons/ikon-' + n + '-180.png' : 'apple-touch-icon.png?v=100';
     $('mfLink').href = n ? 'icons/m-' + n + '.webmanifest' : 'manifest.webmanifest';
     if (app) { app.postMessage({ t: 'icon', n }); return; }   // iPhone viser selv en besked om det nye ikon
     dialog({ title: 'Ikon valgt', alert: true, ok: 'OK',
@@ -3214,7 +3220,7 @@ function pickIcon() {
         ? 'iPhone skifter ikke ikonet på en web-app, der allerede ligger på hjemmeskærmen. Vælg ikonet i Safari, lige før du trykker Del → Føj til hjemmeskærm.'
         : 'Tryk nu Del → Føj til hjemmeskærm, så bruges dette ikon.' });
   };
-  sheet('App-ikon', ICONS.map(([n, name]) => [name, () => set(n), '', n ? 'icons/ikon-' + n + '-180.png' : 'icon-192.png?v=99', cur === n ? '✓ Valgt' : '']));
+  sheet('App-ikon', ICONS.map(([n, name]) => [name, () => set(n), '', n ? 'icons/ikon-' + n + '-180.png' : 'icon-192.png?v=100', cur === n ? '✓ Valgt' : '']));
 }
 $('setBtn').onclick = () => sheet(`Indstillinger · version ${APP_VERSION}`, [
   ['Gem backup', saveBackup],
@@ -3671,7 +3677,7 @@ addEventListener('message', ev => {   // the player tells when a video is playin
 ytTabShow();
 
 // ---------- v44: version, "Nyt i denne version", error log, backup reminder, car view ----------
-const APP_VERSION = 99;
+const APP_VERSION = 100;
 const WHATS_NEW = ['Sikkerheden er gået igennem og strammet op', ...(NAT ? ['Nyt: musikken spilles nu af iPhones egen afspiller, ligesom i andre musikapps', 'Play på AirPods, låseskærm og i bilen virker også efter en lang pause', 'Musikken fortsætter efter en samtale'] : []), 'Kommentarer under YouTube-videoer', 'YouTube Shorts vises ikke mere', 'Samme luft i begge sider af bundlinjen', 'Fortsæt i podcasts har fået billeder og klart glas', 'Baggrunden har fået et skær af farve', 'De mørke app-ikoner er nu i rødt, blåt og guld med D20 på selve udstyret', 'Rettet: der er nu lyd ved første tryk på Play, når appen lige er åbnet', ...(window.MinMusikApp ? ['Widgets: hold fingeren på hjemmeskærmen, tryk Rediger → Tilføj widget, og søg efter D\'s Musik'] : []), 'Rettet: Play på låseskærm og AirPods virker nu ved første tryk efter en pause, og musikken fortsætter, når du sætter en AirPod i igen', ...(window.MinMusikApp ? ['Rettet: besked om nye podcast-afsnit, mens appen er lukket'] : []), 'Dagens mix: samme sange hele dagen, men ny rækkefølge hver gang du starter det', 'Play på AirPods, låseskærm og i bilen virker nu også, når musikken har været på pause i op til 2 timer', 'Podcasts: tryk på "afspillet" under navnet for at se de afsnit, du har hørt', 'Podcasts: det rigtige antal afsnit, og ret selv, hvor mange du har hørt, under podcastens tandhjul'];
 // Error log: the app keeps its last errors (never your songs or data) so they can be sent to Claude
 function logErr(msg, real) { try { const l = JSON.parse(localStorage.errLog || '[]'); l.push({ t: new Date().toISOString().slice(0, 16), v: APP_VERSION, m: String(msg).slice(0, 220) });
