@@ -193,21 +193,35 @@ final class Afspiller: NSObject {
         if klar { soeg(m) } else { maal = m }
         info(); fortael()
     }
-    private func lyd() { if #available(iOS 16, *) { p.defaultRate = hast; p.play() } else { p.rate = hast } }
+    private var aktiv = false   // har iPhone givet os lyden?
+    private func lyd() { guard aktiv else { return }; if #available(iOS 16, *) { p.defaultRate = hast; p.play() } else { p.rate = hast } }
+    // iPhone kan være et øjeblik om at give os lyden (fx mens AirPods skifter). Det sker derfor på et spor for sig, så skærmen aldrig fryser
+    private let lydKoe = DispatchQueue(label: "musik.lyd"); private var beder = 0
     func spil(_ igen: Bool = true) {
         if nu == nil { genskab() }
         guard nu != nil else { log("intet at spille"); return }
-        afbrudt = nil; vil = true
-        do { try AVAudioSession.sharedInstance().setCategory(.playback, mode: .default, options: []); try AVAudioSession.sharedInstance().setActive(true) } catch {
-            log("lyden er optaget: \((error as NSError).code)")
-            if igen { let foer = g; DispatchQueue.main.asyncAfter(deadline: .now() + 0.7) { if self.vil, self.g == foer { self.spil(false) } }; return }
-            vil = false; info(); fortael(); return
-        }
+        afbrudt = nil; vil = true; beder += 1; let nr = beder, foer = g
         if p.currentItem == nil || p.currentItem?.status == .failed { saet(pos) }
-        else if slut { soeg(0) } else if klar, maal == nil { lyd() }
-        vejFoer = vej; tik(); info(); fortael()
+        info(); fortael()
+        lydKoe.async {
+            var kode: Int?
+            #if !targetEnvironment(simulator)
+            do { try AVAudioSession.sharedInstance().setCategory(.playback, mode: .default, options: []); try AVAudioSession.sharedInstance().setActive(true) } catch { kode = (error as NSError).code }
+            #endif
+            DispatchQueue.main.async { [self] in
+                guard vil, nr == beder else { return }
+                if let kode {
+                    log("lyden er optaget: \(kode)")
+                    if igen { DispatchQueue.main.asyncAfter(deadline: .now() + 0.7) { [self] in if vil, g == foer, nr == beder { spil(false) } } } else { vil = false; info(); fortael() }
+                    return
+                }
+                aktiv = true
+                if slut { soeg(0) } else if klar, maal == nil { lyd() }
+                vejFoer = vej; tik(); info(); fortael()
+            }
+        }
     }
-    func pause() { vil = false; afbrudt = nil; p.pause(); info(); fortael(); gem(); ur?.invalidate(); ur = nil }
+    func pause() { vil = false; aktiv = false; afbrudt = nil; p.pause(); info(); fortael(); gem(); ur?.invalidate(); ur = nil }
 
     // Næste/forrige udefra. I en podcast spoles der; med sange tages den næste, der ligger klar, også når siden sover
     private func frem() {
@@ -243,10 +257,10 @@ final class Afspiller: NSObject {
     // iPhone stoppede eller startede lyden
     private func skiftet() {
         info(); fortael()
-        guard vil, klar, !slut, maal == nil, p.timeControlStatus == .paused, afbrudt == nil else { return }
+        guard vil, aktiv, klar, !slut, maal == nil, p.timeControlStatus == .paused, afbrudt == nil else { return }
         let foer = g
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) { [self] in
-            guard g == foer, vil, klar, !slut, maal == nil, afbrudt == nil, p.timeControlStatus == .paused else { return }
+            guard g == foer, vil, aktiv, klar, !slut, maal == nil, afbrudt == nil, p.timeControlStatus == .paused else { return }
             log("stoppet af iPhone"); pause()
         }
     }
@@ -254,7 +268,7 @@ final class Afspiller: NSObject {
     private func tik() {
         guard ur == nil else { return }
         let u = Timer(timeInterval: 1, repeats: true) { [weak self] _ in
-            guard let self, self.vil else { return }
+            guard let self, self.vil, self.aktiv else { return }
             self.slag += 1; let t = self.pos
             if self.slag % 10 == 0 { self.gem() }
             if UIApplication.shared.applicationState == .active || self.slag % 5 == 0 { self.fortael() }
@@ -277,7 +291,7 @@ final class Afspiller: NSObject {
             if start {
                 if #available(iOS 17, *), (i[AVAudioSessionInterruptionReasonKey] as? UInt) == AVAudioSession.InterruptionReason.routeDisconnected.rawValue { log("høretelefoner væk"); if vil { pause() }; return }
                 log("en anden app tog lyden" + (vil ? "" : " (på pause)")); guard vil else { return }
-                vejFoer = vejFoer.isEmpty ? vej : vejFoer; vil = false; p.pause(); afbrudt = Date(); info(); fortael(); gem(); ur?.invalidate(); ur = nil; return
+                vejFoer = vejFoer.isEmpty ? vej : vejFoer; vil = false; aktiv = false; p.pause(); afbrudt = Date(); info(); fortael(); gem(); ur?.invalidate(); ur = nil; return
             }
             let maa = AVAudioSession.InterruptionOptions(rawValue: i[AVAudioSessionInterruptionOptionKey] as? UInt ?? 0).contains(.shouldResume)
             log("lyden er fri igen" + (maa ? "" : " (uden besked)"))

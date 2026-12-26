@@ -44,8 +44,10 @@ fi
 # v98: iPhones egen afspiller, også i baggrunden og efter at appen har været lukket
 if [ -f "$HER/spiller.js" ] && { [ -z "$KUN" ] || [ "$KUN" = spiller ]; }; then
   T=/tmp/spiller.js; cp "$HER/spiller.js" $T; rm -f $T.svar $T.trin; xcrun simctl terminate booted $ID 2>/dev/null; sleep 1
-  SIMCTL_CHILD_MUSIK_TEST=$T xcrun simctl launch booted $ID; for i in $(seq 1 120); do grep -q "BAGGRUND" $T.trin 2>/dev/null && break; [ -f $T.svar ] && break; sleep 0.5; done
-  xcrun simctl launch booted com.apple.Preferences >/dev/null; sleep 34; xcrun simctl launch booted $ID >/dev/null; for i in $(seq 1 20); do [ -f $T.svar ] && break; sleep 0.5; done
+  SIMCTL_CHILD_MUSIK_TEST=$T xcrun simctl launch booted $ID; for i in $(seq 1 90); do grep -q "BAGGRUND" $T.trin 2>/dev/null && break; [ -f $T.svar ] && break; sleep 0.5; done
+  [ -f $T.trin ] && { xcrun simctl launch booted com.apple.Preferences >/dev/null; sleep 34; }; xcrun simctl launch booted $ID >/dev/null; for i in $(seq 1 20); do [ -f $T.svar ] && break; sleep 0.5; done
+  # svarer appen ikke: hvor står den?
+  [ -f $T.svar ] || { xcrun simctl io booted screenshot "$UD/$NAVN-spiller.png"; P=$(pgrep -f 'Musik.app/Musik' | head -1); sample $P 2 -file "$UD/$NAVN-spiller-sample.log" >/dev/null 2>&1; sed -n '/Call graph/,/Total number/p' "$UD/$NAVN-spiller-sample.log" | head -60 | cut -c1-170 > "$UD/$NAVN-hovedspor.txt"; }
   { echo "== spiller"; cat $T.trin; cat $T.svar 2>/dev/null || echo "FEJL intet svar"; echo; } | tee "$UD/$NAVN-spiller.txt"
   xcrun simctl terminate booted $ID; sleep 1; rm -f /tmp/spil.svar; SIMCTL_CHILD_MUSIK_SPIL=1 xcrun simctl launch booted $ID; for i in $(seq 1 30); do [ -f /tmp/spil.svar ] && break; sleep 0.5; done
   { echo "play udefra, lige efter at appen var lukket:"; cat /tmp/spil.svar 2>/dev/null || echo "FEJL intet svar"; echo; } | tee -a "$UD/$NAVN-spiller.txt"
