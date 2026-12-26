@@ -689,6 +689,9 @@ try { let n = localStorage.getItem('mmIcon'); if (n === 'lys') n = '5'; if ((+n 
   /* v41: Video */
     background:rgba(255,255,255,.08); border:.5px solid rgba(255,255,255,.14); color:#fff; white-space:nowrap; }
   nav button { font-size:9.5px !important; }
+  /* v98: samme luft ved YouTube som ved Hjem, også når der er seks faner */
+  nav { padding-left:12px !important; padding-right:12px !important; } nav button { flex:1 1 auto; }   /* lige meget luft mellem ordene, og det samme yderst i begge sider */
+  nav:has(#ytTab:not(.hidden)) button { font-size:9px !important; letter-spacing:-.15px; }
   .row .prog { height:4px; border-radius:2px; background:rgba(255,255,255,.14); margin-top:7px; max-width:160px; overflow:hidden; }
   .row .prog i { display:block; width:100%; height:100%; background:var(--accent); border-radius:2px; transform-origin:0 50%; transform:scaleX(0); transition:transform 1s linear; }
   #mini { position:relative; overflow:hidden; }
@@ -1103,7 +1106,11 @@ body.selmode #selbar { transform:none; visibility:visible; transition:transform 
 #yv.open { transform:none; visibility:visible; transition:transform .32s cubic-bezier(.2,.8,.2,1); }
 #yv .yvtop { padding:6px 12px; } #yvClose { width:44px; height:44px; border-radius:50%; display:flex; align-items:center; justify-content:center; color:#fff; background:var(--g-flat); border:.5px solid var(--g-line); }
 #yvFrame { width:100%; aspect-ratio:16/9; background:#000; } #yvFrame iframe { width:100%; height:100%; border:0; display:block; }
-#yv .yvinfo { padding:16px 18px; } #yv h3 { margin:0; font-size:18px; line-height:1.3; } #yv p { margin:6px 0 0; color:rgba(235,235,245,.6); font-size:14px; }
+#yv .yvinfo { padding:16px 18px calc(24px + env(safe-area-inset-bottom)); flex:1; min-height:0; overflow-y:auto; -webkit-overflow-scrolling:touch; overscroll-behavior:contain; } #yv h3 { margin:0; font-size:18px; line-height:1.3; } #yv p { margin:6px 0 0; color:rgba(235,235,245,.6); font-size:14px; }
+#yvCom { margin-top:18px; border-top:.5px solid var(--g-line); padding-top:14px; } #yvCom h4 { margin:0 0 6px; font-size:16px; }
+#yvCom .kom { display:flex; gap:11px; padding:11px 0; } #yvCom .kom.svar { padding-left:46px; } #yvCom .kpic { width:34px; height:34px; flex:none; border-radius:50%; overflow:hidden; background:var(--g-flat); } #yvCom .kom.svar .kpic { width:26px; height:26px; }
+#yvCom .kpic img { width:100%; height:100%; object-fit:cover; display:block; } #yvCom .kb { flex:1; min-width:0; } #yvCom .kn { font-size:12.5px; color:rgba(235,235,245,.6); } #yvCom .kt { margin-top:3px; font-size:15px; line-height:1.4; white-space:pre-wrap; overflow-wrap:anywhere; }
+#yvCom .kl { margin-top:5px; font-size:12.5px; color:rgba(235,235,245,.6); } #yvCom button { min-height:44px; padding:0 16px; border-radius:22px; font-size:14px; font-weight:600; color:#fff; background:var(--g-flat); border:.5px solid var(--g-line); } #yvCom .ksv { background:none; border:0; padding:0; color:var(--accent); }
 @media (orientation:landscape) { #yv .yvinfo { display:none; } #yvFrame { flex:1; aspect-ratio:auto; min-height:0; } }
 </style>
 </head>
@@ -1154,7 +1161,7 @@ body.selmode #selbar { transform:none; visibility:visible; transition:transform 
 </div>
 
 <div id="yv" role="dialog" aria-label="YouTube"><div class="yvtop"><button id="yvClose" aria-label="Luk"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></button></div>
-  <div id="yvFrame"></div><div class="yvinfo"><h3 id="yvTitle"></h3><p id="yvCh"></p></div></div>
+  <div id="yvFrame"></div><div class="yvinfo"><h3 id="yvTitle"></h3><p id="yvCh"></p><div id="yvCom" aria-live="polite"></div></div></div>
 
 <div id="np" class="paused">
   <div class="bgc" id="npBg"></div>
@@ -3582,7 +3589,47 @@ function takeBack() {
   const h = vidHeld; if (!h) return; audio.src = h.src;
   audio.addEventListener('loadedmetadata', () => { audio.currentTime = h.t; audio.playbackRate = h.rate || 1; vidHeld = null; }, { once: true }); setTimeout(() => { vidHeld = null; }, 8000);
 }
-const ytInfo = v => { $('yvTitle').textContent = v.t; $('yvCh').textContent = `${v.ch.name} · ${ago(v.d)}`; };
+const ytInfo = v => { $('yvTitle').textContent = v.t; $('yvCh').textContent = `${v.ch.name} · ${ago(v.d)}`; ytComments(v.id); };
+// v98: the comments under the video, read only. Everything is shown as plain text, never as code
+async function ytNext(token) {
+  const r = await fetch(PX('yt', token), { cache: 'no-store', signal: AbortSignal.timeout(20000) }); if (!r.ok) throw new Error('HTTP ' + r.status); return ytKom(await r.json());
+}
+const ytTok = o => { let t = ''; (function walk(x) { if (t || !x || typeof x !== 'object') return; if (x.continuationCommand?.token) { t = x.continuationCommand.token; return; } for (const y of Object.values(x)) walk(y); })(o); return t; };
+function ytKom(d) {
+  const ent = new Map(); for (const m of d.frameworkUpdates?.entityBatchUpdate?.mutations || []) { const p = m.payload?.commentEntityPayload; if (p) ent.set(m.entityKey, p); }
+  const out = { list: [], next: '', n: '' };
+  const one = (vm, svar) => { const p = ent.get(vm?.commentKey); if (!p) return; const tb = p.toolbar || {};
+    out.list.push({ who: String(p.author?.displayName || '').slice(0, 80), pic: p.author?.avatarThumbnailUrl || '', t: String(p.properties?.content?.content || '').slice(0, 5000), when: String(p.properties?.publishedTime || '').slice(0, 40), likes: String(tb.likeCountNotliked || '').trim().slice(0, 12), svar, nsvar: String(tb.replyCount || '').trim().slice(0, 8) }); };
+  for (const e of d.onResponseReceivedEndpoints || []) for (const it of (e.reloadContinuationItemsCommand || e.appendContinuationItemsAction)?.continuationItems || []) {
+    if (it.commentsHeaderRenderer) out.n = ytTxt(it.commentsHeaderRenderer.countText).slice(0, 60);
+    else if (it.commentThreadRenderer) { const c = it.commentThreadRenderer, k = out.list.length; one(c.commentViewModel?.commentViewModel || c.commentViewModel, ytTok(c.replies)); if (out.list.length === k) continue; }
+    else if (it.commentViewModel) one(it.commentViewModel.commentViewModel || it.commentViewModel, '');
+    else if (it.continuationItemRenderer) out.next = ytTok(it.continuationItemRenderer);
+  }
+  return out;
+}
+function ytRow(k, id, reply) {
+  const r = div('kom' + (reply ? ' svar' : '')), pic = div('kpic'), b = div('kb'), n = div('kn'), t = div('kt'), l = div('kl');
+  if (/^https:/.test(k.pic)) { const im = document.createElement('img'); im.alt = ''; im.loading = 'lazy'; im.onerror = () => im.remove(); im.src = PX('img', k.pic) + '&w=90'; pic.append(im); }
+  n.textContent = [k.who, k.when].filter(Boolean).join(' · '); t.textContent = k.t; b.append(n, t);
+  if (/[1-9]/.test(k.likes)) { l.textContent = k.likes + ' synes godt om'; b.append(l); }
+  r.append(pic, b); if (!k.svar) return [r];
+  const box = div('ksvar'), more = document.createElement('button'), txt = k.nsvar ? `Vis svar (${k.nsvar})` : 'Vis svar'; more.className = 'ksv'; more.textContent = txt; b.append(more); let tok = k.svar;
+  more.onclick = async () => { more.disabled = true; more.textContent = 'Henter svar…';
+    try { const d = await ytNext(tok); if (ytCur !== id) return; d.list.forEach(x => box.append(...ytRow({ ...x, svar: '' }, id, true))); tok = d.next; if (tok) { more.textContent = 'Vis flere svar'; more.disabled = false; box.append(more); } else more.remove(); }
+    catch { more.textContent = 'Prøv igen'; more.disabled = false; } };
+  return [r, box];
+}
+async function ytComments(id) {
+  const box = $('yvCom'), h = document.createElement('h4'), body = div(''), foot = div(''); h.textContent = 'Kommentarer'; box.replaceChildren(h, body, foot); box.closest('.yvinfo').scrollTop = 0;
+  const say = (t, again) => { const p = document.createElement('p'); p.textContent = t; foot.replaceChildren(p); if (again) { const b = document.createElement('button'); b.textContent = 'Prøv igen'; b.style.marginTop = '10px'; b.onclick = again; foot.append(b); } };
+  const load = async tok => { say('Henter kommentarer…');
+    try { const d = await ytNext(tok); if (ytCur !== id) return; if (d.n) h.textContent = /komment|comment/i.test(d.n) ? d.n : d.n + ' kommentarer'; d.list.forEach(k => body.append(...ytRow(k, id))); foot.replaceChildren();
+      if (d.next) { const b = document.createElement('button'); b.textContent = 'Vis flere kommentarer'; b.onclick = () => load(d.next); foot.append(b); } else if (!body.children.length) say('Ingen kommentarer.'); }
+    catch { if (ytCur === id) say('Kommentarerne kunne ikke hentes.', () => load(tok)); } };
+  // the code YouTube itself uses for "the comments of this video"; so the big video page isn't needed
+  load(encodeURIComponent(btoa(`\x12\r\x12\x0b${id}\x18\x062%"\x11"\x0b${id}0\x00x\x02B\x10comments-section`)));
+}
 function playVideo(v, next = []) {
   putAway(); ytCur = v.id; ytQueue = [v, ...next].slice(0, 25); ytInfo(v);
   const f = document.createElement('iframe'); f.allow = 'autoplay; encrypted-media; picture-in-picture; fullscreen'; f.allowFullscreen = true; f.referrerPolicy = 'strict-origin-when-cross-origin';
@@ -3604,7 +3651,7 @@ ytTabShow();
 
 // ---------- v44: version, "Nyt i denne version", error log, backup reminder, car view ----------
 const APP_VERSION = 98;
-const WHATS_NEW = [...(NAT ? ['Nyt: musikken spilles nu af iPhones egen afspiller, ligesom i andre musikapps', 'Play på AirPods, låseskærm og i bilen virker også efter en lang pause', 'Musikken fortsætter efter en samtale'] : []), 'De mørke app-ikoner er nu i rødt, sort og guld med D20 på selve udstyret', 'Rettet: der er nu lyd ved første tryk på Play, når appen lige er åbnet', ...(window.MinMusikApp ? ['Widgets: hold fingeren på hjemmeskærmen, tryk Rediger → Tilføj widget, og søg efter D\'s Musik'] : []), 'Rettet: Play på låseskærm og AirPods virker nu ved første tryk efter en pause, og musikken fortsætter, når du sætter en AirPod i igen', ...(window.MinMusikApp ? ['Rettet: besked om nye podcast-afsnit, mens appen er lukket'] : []), 'Dagens mix: samme sange hele dagen, men ny rækkefølge hver gang du starter det', 'Play på AirPods, låseskærm og i bilen virker nu også, når musikken har været på pause i op til 2 timer', 'Podcasts: tryk på "afspillet" under navnet for at se de afsnit, du har hørt', 'Podcasts: det rigtige antal afsnit, og ret selv, hvor mange du har hørt, under podcastens tandhjul'];
+const WHATS_NEW = [...(NAT ? ['Nyt: musikken spilles nu af iPhones egen afspiller, ligesom i andre musikapps', 'Play på AirPods, låseskærm og i bilen virker også efter en lang pause', 'Musikken fortsætter efter en samtale'] : []), 'Kommentarer under YouTube-videoer', 'Samme luft i begge sider af bundlinjen', 'De mørke app-ikoner er nu i rødt, sort og guld med D20 på selve udstyret', 'Rettet: der er nu lyd ved første tryk på Play, når appen lige er åbnet', ...(window.MinMusikApp ? ['Widgets: hold fingeren på hjemmeskærmen, tryk Rediger → Tilføj widget, og søg efter D\'s Musik'] : []), 'Rettet: Play på låseskærm og AirPods virker nu ved første tryk efter en pause, og musikken fortsætter, når du sætter en AirPod i igen', ...(window.MinMusikApp ? ['Rettet: besked om nye podcast-afsnit, mens appen er lukket'] : []), 'Dagens mix: samme sange hele dagen, men ny rækkefølge hver gang du starter det', 'Play på AirPods, låseskærm og i bilen virker nu også, når musikken har været på pause i op til 2 timer', 'Podcasts: tryk på "afspillet" under navnet for at se de afsnit, du har hørt', 'Podcasts: det rigtige antal afsnit, og ret selv, hvor mange du har hørt, under podcastens tandhjul'];
 // Error log: the app keeps its last errors (never your songs or data) so they can be sent to Claude
 function logErr(msg, real) { try { const l = JSON.parse(localStorage.errLog || '[]'); l.push({ t: new Date().toISOString().slice(0, 16), v: APP_VERSION, m: String(msg).slice(0, 220) });
   localStorage.errLog = JSON.stringify(l.slice(-30));

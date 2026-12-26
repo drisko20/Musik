@@ -22,6 +22,12 @@ async function pod(kind, u, req, fresh) {
     const r = await fetch('https://itunes.apple.com/search?media=podcast&limit=25&term=' + encodeURIComponent(q), { headers: { 'User-Agent': UA } });
     return new Response(r.body, { status: r.status, headers: clean(r, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }) });
   }
+  if (kind === 'yt') {   // v98: kommentarer på YouTube. Kun denne ene adresse, og kun koden fra videoens side sendes med
+    if (!/^[\w%=-]{20,4000}$/.test(u || '')) return new Response('Ugyldig', { status: 400 });
+    const r = await fetch('https://www.youtube.com/youtubei/v1/next?prettyPrint=false', { method: 'POST', headers: { 'Content-Type': 'application/json', 'User-Agent': UA },
+      body: JSON.stringify({ context: { client: { clientName: 'WEB', clientVersion: '2.20261222.00.00', hl: 'da', gl: 'DK' } }, continuation: u }) });
+    return new Response(r.body, { status: r.status, headers: clean(r, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }) });
+  }
   const t = target(u);
   if (!t) return new Response('Ugyldig adresse', { status: 400 });
   const h = { 'User-Agent': UA };
@@ -36,7 +42,7 @@ export default {
   async fetch(req) {
     if (req.method !== 'GET' && req.method !== 'HEAD') return new Response('Ikke tilladt', { status: 405 });
     const u = new URL(req.url);
-    const m = u.pathname.match(/\/p\/(feed|search|img|audio)$/);
+    const m = u.pathname.match(/\/p\/(feed|search|img|audio|yt)$/);
     if (m) { try { return await pod(m[1], u.searchParams.get('u'), req, u.searchParams.get('f') === '1'); } catch { return new Response('Kunne ikke hentes', { status: 502 }); } }
     const r = await fetch('https://drisko20.github.io/Musik' + u.pathname + u.search, { method: req.method, cf: { cacheTtl: 0 } });
     const h = new Headers(r.headers);

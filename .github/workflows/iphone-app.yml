@@ -11,6 +11,11 @@ on:
         type: choice
         options: [app, test]
         default: app
+      mac:
+        description: Hvilken Mac (hvis der ikke er en ledig)
+        type: choice
+        options: [macos-latest, macos-26, macos-15, macos-14]
+        default: macos-latest
       kun:
         description: Kun denne del af prøven (widget, spiller, soevn, youtube, start). Tom = alt
         type: string
@@ -22,7 +27,7 @@ permissions:
 jobs:
   app:
     if: inputs.hvad == 'app'
-    runs-on: macos-latest
+    runs-on: ${{ inputs.mac }}
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
@@ -67,7 +72,7 @@ jobs:
           retention-days: 7
   test:
     if: inputs.hvad == 'test'
-    runs-on: macos-latest
+    runs-on: ${{ inputs.mac }}
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4

@@ -742,6 +742,8 @@ final class LocalServer {
             q.queryItems = [URLQueryItem(name: "media", value: "podcast"), URLQueryItem(name: "limit", value: "25"),
                             URLQueryItem(name: "term", value: String(u.prefix(100)))]
             target = q.url
+        } else if kind == "yt", (20...4000).contains(u.count), u.range(of: "^[A-Za-z0-9_%=-]+$", options: .regularExpression) != nil {
+            target = URL(string: "https://www.youtube.com/youtubei/v1/next?prettyPrint=false")   // v98: kommentarer, kun denne ene adresse
         } else if ["feed", "img", "audio"].contains(kind), let t = URL(string: u),
                   let sch = t.scheme?.lowercased(), sch == "https" || sch == "http" {
             target = Self.secure(t)
@@ -754,6 +756,10 @@ final class LocalServer {
         r.setValue("MinMusik/1.0 (podcast-afspiller)", forHTTPHeaderField: "User-Agent")
         if url.host == "www.youtube.com" {   // v90: svar "afvis alle" til YouTubes cookie-spørgsmål, og gem ingen cookies
             r.httpShouldHandleCookies = false; r.setValue("SOCS=CAI", forHTTPHeaderField: "Cookie"); r.setValue("da,en;q=0.8", forHTTPHeaderField: "Accept-Language")
+        }
+        if kind == "yt" {
+            r.httpMethod = "POST"; r.setValue("application/json", forHTTPHeaderField: "Content-Type")
+            r.httpBody = try? JSONSerialization.data(withJSONObject: ["continuation": u, "context": ["client": ["clientName": "WEB", "clientVersion": "2.20261222.00.00", "hl": "da", "gl": "DK"]]])
         }
         if kind == "audio", let range = head.components(separatedBy: "\r\n")
             .first(where: { $0.lowercased().hasPrefix("range:") })?.dropFirst(6).trimmingCharacters(in: .whitespaces) {
@@ -769,7 +775,7 @@ final class LocalServer {
                 self.send(c, "502 Bad Gateway", "text/plain", Data("Kunne ikke hentes".utf8)); return }
             var type = h.value(forHTTPHeaderField: "Content-Type") ?? "application/octet-stream"
             if kind == "feed" { type = "text/xml; charset=utf-8" }
-            if kind == "search" { type = "application/json" }
+            if kind == "search" || kind == "yt" { type = "application/json" }
             if let file, h.statusCode == 200, let small = Self.shrink(data, width) {   // også når serveren kalder billedet noget forkert
                 try? small.write(to: file, options: .atomic)
                 self.send(c, "200 OK", "image/jpeg", small, cache: keep); return
