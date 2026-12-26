@@ -2,6 +2,8 @@
 <!--
   Min Musik – version 86 (25.12.2026)
   Ændringslog:
+  v90: YouTube er tilbage som en skjult fane, der kun vises, når man selv har lagt kanaler ind (de ligger kun på telefonen og i backuppen,
+       aldrig i koden). Videoer vises i YouTubes egen afspiller (youtube-nocookie.com er den eneste side, der må vises i en ramme).
   v89: iPhone-appen: "Load failed" efter en nat i dvale er rettet (appens egen server prøves af og startes igen). Flere veje til at opdage nye afsnit; se dem i fejlrapporten. Studiemikrofonen er standardikon (det gamle ligger som nr. 1). Backup: også kø, Fortsæt-rækkefølge og valg for hentning/spring; knapper under + i Podcasts.
   v88: Bjælken på låseskærmen: iPhone låste den, når knapperne blev meldt, før lyden var i gang. Den meldes nu igen, når lyden kører.
   v87: Swipe tilbage følger fingeren hele vejen og fortsætter, når man slipper (før sprang siden tilbage og begyndte forfra);
@@ -164,7 +166,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self'; frame-src 'none'; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self'; frame-src https://www.youtube-nocookie.com; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <title>Min Musik</title>
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -173,7 +175,7 @@
 <meta name="apple-mobile-web-app-title" content="Musik">
 <meta name="theme-color" content="#121214">
 <link rel="manifest" id="mfLink" href="manifest.webmanifest">
-<link rel="apple-touch-icon" id="iconLink" href="apple-touch-icon.png?v=89">
+<link rel="apple-touch-icon" id="iconLink" href="apple-touch-icon.png?v=90">
 <script>/* v60: chosen app icon (dark/light) – used when the app is added to the home screen */
 try { let n = localStorage.getItem('mmIcon'); if (n === 'lys') n = '5'; if ((+n > 5 && +n < 12) || n === '21') { localStorage.removeItem('mmIcon'); n = ''; try { webkit.messageHandlers.app.postMessage({ t: 'icon', n: '' }); } catch {} } if (n) { document.getElementById('iconLink').href = 'icons/ikon-' + n + '-180.png'; document.getElementById('mfLink').href = 'icons/m-' + n + '.webmanifest'; } } catch {}</script>
 <style>
@@ -1070,6 +1072,24 @@ body.selmode #selbar { transform:none; visibility:visible; transition:transform 
   #main .row:active { background:var(--g-on) !important; } #main .row.dragging { background:rgba(60,58,72,.92) !important; }
   #main .podhead .psearch { box-shadow:inset 0 0 0 .5px var(--g-line) !important; }
   #main .podhead .pbtn.main { border-color:transparent !important; box-shadow:none !important; }
+
+/* v90: YouTube (only shown when you have added channels yourself) */
+#list.yt { display:block; }
+.ytch { display:flex; gap:8px; overflow-x:auto; margin:0 -16px 8px; padding:4px 16px 10px; scrollbar-width:none; } .ytch::-webkit-scrollbar { display:none; }
+.ytch button { flex:none; min-height:44px; padding:0 16px; border-radius:22px; font-size:15px; font-weight:600; color:var(--text); background:var(--g-flat); border:.5px solid var(--g-line);
+  -webkit-touch-callout:none; -webkit-user-select:none; user-select:none; }
+.ytch button.on { background:var(--g-on); color:var(--accent); }
+.ytv { margin:0 0 20px; cursor:pointer; } .ytv .th { position:relative; aspect-ratio:16/9; border-radius:18px; background:#17171b center/cover no-repeat; border:.5px solid var(--g-line); }
+.ytv.seen .th { opacity:.45; } .ytv.seen .t { color:rgba(235,235,245,.6); }
+.ytv .meta { display:flex; align-items:flex-start; gap:4px; padding:8px 0 0 4px; } .ytv .tx { flex:1; min-width:0; }
+.ytv .t { font-size:16px; font-weight:600; line-height:1.3; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
+.ytv .m { font-size:13px; color:rgba(235,235,245,.6); margin-top:3px; } .ytv .ic { min-width:44px; min-height:44px; }
+#yv { position:fixed; inset:0; z-index:26; background:#050507; display:flex; flex-direction:column; padding-top:env(safe-area-inset-top); transform:translateY(100%); visibility:hidden; transition:transform .32s cubic-bezier(.2,.8,.2,1), visibility 0s .32s; }
+#yv.open { transform:none; visibility:visible; transition:transform .32s cubic-bezier(.2,.8,.2,1); }
+#yv .yvtop { padding:6px 12px; } #yvClose { width:44px; height:44px; border-radius:50%; display:flex; align-items:center; justify-content:center; color:#fff; background:var(--g-flat); border:.5px solid var(--g-line); }
+#yvFrame { width:100%; aspect-ratio:16/9; background:#000; } #yvFrame iframe { width:100%; height:100%; border:0; display:block; }
+#yv .yvinfo { padding:16px 18px; } #yv h3 { margin:0; font-size:18px; line-height:1.3; } #yv p { margin:6px 0 0; color:rgba(235,235,245,.6); font-size:14px; }
+@media (orientation:landscape) { #yv .yvinfo { display:none; } #yvFrame { flex:1; aspect-ratio:auto; min-height:0; } }
 </style>
 </head>
 <body>
@@ -1114,8 +1134,12 @@ body.selmode #selbar { transform:none; visibility:visible; transition:transform 
     <button data-tab="fav"><svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2.8l2.8 5.8 6.3.9-4.6 4.4 1.1 6.3L12 17.2l-5.6 3 1.1-6.3L2.9 9.5l6.3-.9z"/></svg>Favoritter</button>
     <button data-tab="pl"><svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor"><rect x="3" y="5" width="12" height="2.2" rx="1.1"/><rect x="3" y="10" width="12" height="2.2" rx="1.1"/><rect x="3" y="15" width="8" height="2.2" rx="1.1"/><path d="M17 8.5l5-1.3v8.3a2.6 2.6 0 1 1-1.8-2.5V9.6l-1.4.4v7.3a2.6 2.6 0 1 1-1.8-2.5z"/></svg>Playlister</button>
     <button data-tab="pod"><svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2.5a8 8 0 0 0-5.3 14l1.4-1.5a6 6 0 1 1 7.8 0l1.4 1.5a8 8 0 0 0-5.3-14zm0 4a4 4 0 0 0-2.7 7l1.4-1.5a2 2 0 1 1 2.6 0l1.4 1.5a4 4 0 0 0-2.7-7zM10.8 15h2.4l-.4 7h-1.6z"/></svg>Podcasts<span class="badge hidden" id="podBadge"></span></button>
+    <button data-tab="yt" class="hidden" id="ytTab"><svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor"><path fill-rule="evenodd" d="M6 4.5h12a4 4 0 0 1 4 4v7a4 4 0 0 1-4 4H6a4 4 0 0 1-4-4v-7a4 4 0 0 1 4-4zm4 4v7l6-3.5z"/></svg>YouTube</button>
   </nav>
 </div>
+
+<div id="yv" role="dialog" aria-label="YouTube"><div class="yvtop"><button id="yvClose" aria-label="Luk"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></button></div>
+  <div id="yvFrame"></div><div class="yvinfo"><h3 id="yvTitle"></h3><p id="yvCh"></p></div></div>
 
 <div id="np" class="paused">
   <div class="bgc" id="npBg"></div>
@@ -1311,7 +1335,7 @@ const audio = $('audio');
 let songs = [], tab = 'all', openPl = null, openGrp = null;   // v61: openGrp = an open album or artist
 // v42: open where you left off (tab, playlist and scroll position)
 const lastPlace = (() => { try { return JSON.parse(localStorage.view || '{}'); } catch { return {}; } })();
-if (['home', 'all', 'fav', 'pl', 'pod'].includes(lastPlace.tab)) { tab = lastPlace.tab; openPl = lastPlace.openPl || null; } else tab = 'home';   // v62: new phones start on Hjem
+if (['home', 'all', 'fav', 'pl', 'pod', ...((localStorage.ytCh || '[]') !== '[]' ? ['yt'] : [])].includes(lastPlace.tab)) { tab = lastPlace.tab; openPl = lastPlace.openPl || null; } else tab = 'home';   // v62: new phones start on Hjem
 let nowItem = null, openPod = (tab === 'pod' && lastPlace.openPod !== '__stats' && lastPlace.openPod) || null;
 let queue = [], qpos = -1, shuffle = false, repeat = false, currentUrl = null, currentId = null;
 const byId = id => songs.find(s => s.id === id);
@@ -1367,8 +1391,9 @@ function viewSongs() {
 // ---------- Render ----------
 var rowsToken = 0;
 function render() {
-  rowsToken++; $('podx').textContent = ''; $('statBtn').classList.add('hidden'); $('list').classList.remove('sbars', 'bars');
+  rowsToken++; $('podx').textContent = ''; $('statBtn').classList.add('hidden'); $('list').classList.remove('sbars', 'bars', 'yt');
   if (tab === 'pod') return renderPod();
+  if (tab === 'yt') return renderYT();
   $('queueBtn').classList.add('hidden'); $('search').placeholder = 'Søg';   // v87: these two belong to Podcasts and stayed behind in the other tabs
   $('bellBtn').classList.add('hidden'); $('syncBtn').classList.toggle('hidden', tab !== 'all'); $('setBtn').classList.toggle('hidden', tab !== 'all' && tab !== 'home'); $('syncBtn').classList.add('hidden'); $('sortBtn').classList.toggle('hidden', !(tab === 'all' || tab === 'fav')); $('backLabel').textContent = 'Playlister'; $('title').classList.remove('long');
   const pl = openPl && meta.playlists.find(p => p.id === openPl);
@@ -1639,7 +1664,7 @@ function menuIcon(label) {
     /gem backup/.test(l) ? 'save' : /gendan backup/.test(l) ? 'undo' : /ikke hørt/.test(l) ? 'undo' : /hørt/.test(l) ? 'check' : /afspil som næste/.test(l) ? 'next' : /^afspil/.test(l) ? 'play' :
     /kø/.test(l) ? 'queue' : /ny playliste/.test(l) ? 'plus' : /playliste/.test(l) ? 'list' : /favorit/.test(l) ? 'star' :
     /slet|fjern|ryd/.test(l) ? 'trash' : /hent ned|download/.test(l) ? 'down' : /omdøb/.test(l) ? 'edit' : /opdater/.test(l) ? 'refresh' :
-    /afmeld/.test(l) ? 'bye' : /vælg afsnit/.test(l) ? 'select' : /vis slettede/.test(l) ? 'eye' : /^søg/.test(l) ? 'search' : /mappe/.test(l) ? 'folder' : /importér/.test(l) ? 'folder' : /^hent /.test(l) ? 'down' : /sange/.test(l) ? 'note' : null;
+    /afmeld/.test(l) ? 'bye' : /vælg afsnit/.test(l) ? 'select' : /vis slettede/.test(l) ? 'eye' : /^søg/.test(l) ? 'search' : /mine kanaler/.test(l) ? 'list' : /mappe/.test(l) ? 'folder' : /importér/.test(l) ? 'folder' : /^hent /.test(l) ? 'down' : /sange/.test(l) ? 'note' : null;
   return k ? `<svg class="mic" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${MI[k]}</svg>` : '';
 }
 function sheet(title, opts) {
@@ -1791,7 +1816,7 @@ document.querySelectorAll('nav button').forEach(b => b.onclick = () => {
   tab = b.dataset.tab; openPl = null; openGrp = null; openPod = null;
   document.querySelectorAll('nav button').forEach(x => x.classList.toggle('active', x === b)); movePill();
   cancelAnimationFrame(tabFrame);
-  tabFrame = requestAnimationFrame(() => { tabFrame = 0; if (tab === 'pod') refreshPods(false); $('search').value = ''; render(TOP); });
+  tabFrame = requestAnimationFrame(() => { tabFrame = 0; if (tab === 'pod') refreshPods(false); if (tab === 'yt') loadYT(); $('search').value = ''; render(TOP); });
 });
 var fastTabs = false;
 $('search').oninput = render;
@@ -2117,6 +2142,7 @@ function showProgress() {
 // v42: remember what is playing and where, so a phone call or iOS closing the app doesn't lose it
 let lastNowSave = 0;
 function saveNow(force) {
+  if (vidHeld) return;   // a video is open: the music is put away, its place is already saved
   if (!nowItem || (!force && Date.now() - lastNowSave < 4000)) return; lastNowSave = Date.now();
   if (nowItem.kind === 'ep' && !startApplied()) return;
   const t = Math.floor(audio.currentTime || 0);
@@ -2139,7 +2165,6 @@ let pods = Object.assign({ shows: [], removed: [], pos: {}, played: [], upnext: 
 // v46: only the owner's phone gets the podcasts and YouTube channels that GitHub fetches.
 // A phone that already uses them counts as the owner; a new phone (fx your son's) starts empty.
 // Restoring your backup on a new phone makes it yours too.
-['yt', 'ytSeen', 'ytHidden', 'ytChOff'].forEach(k => localStorage.removeItem(k));   // v47: YouTube removed
 // v83: is there no room for the whole list (many podcasts), save fewer old episodes instead of losing the list
 function savePods() {
   for (const max of [100, 40, 15, 5]) try { localStorage.setItem(POD_KEY, JSON.stringify(max === 100 ? pods : { ...pods, shows: pods.shows.map(s => ({ ...s, eps: (s.eps || []).slice(0, max) })) })); localStorage.removeItem('podPos'); break; } catch (e) { console.warn(e); }
@@ -2764,6 +2789,7 @@ function startApplied() {
   return false;
 }
 function savePos(force) {
+  if (vidHeld) return;
   if (!nowItem || nowItem.kind !== 'ep' || !startApplied()) return;
   if (!force && Date.now() - lastSave < 5000) return; lastSave = Date.now();
   if (audio.currentTime < 1 && (pods.pos[nowItem.guid] || 0) > 5) return;   // don't wipe a saved place with 0
@@ -2864,6 +2890,7 @@ function backupData() {
     playlists: meta.playlists.map(p => ({ name: p.name, songs: p.songs.map(byId).filter(Boolean).map(key) })),
     pods: { shows: pods.shows.map(s => ({ url: s.url, title: s.title, image: s.image, since: s.since, ...Object.fromEntries(['dl', 'rate', 'skip', 'skipEnd', 'quiet', 'toQ'].filter(k => s[k] != null).map(k => [k, s[k]])) })), removed: pods.removed, pos: pods.pos, played: pods.played,
       upnext: pods.upnext, hidden: pods.hidden, skip: pods.skip || {}, stats: pstat, lastAt: pods.lastAt || {}, dlAll: dlAll(), skipF: meta.skipF, skipB: meta.skipB },
+    ...(ytCh.length ? { yt: { ch: ytCh, seen: [...ytSeen], hidden: [...ytHidden] } } : {}),
  };
 }
 async function saveBackup() {
@@ -2914,7 +2941,8 @@ function loadBackup() {
     }
     savePods(); updateBadges();
     localStorage.mmOwner = '1';   // v46: your backup = your phone
-    status(`Backup gendannet: ${pods.shows.length} podcasts`, 2500); updateQueueBadge(); render(); refreshPods(true);
+    const nyt = ytRestore(b.yt);
+    status(`Backup gendannet: ${pods.shows.length} podcasts${nyt ? ` og ${ytCh.length} YouTube-kanaler` : ''}`, 2500); updateQueueBadge(); render(); refreshPods(true);
   };
   inp.click();
 }
@@ -2928,7 +2956,7 @@ function pickIcon() {
   const cur = iconNo(), app = window.MinMusikApp && window.webkit?.messageHandlers?.app;
   const set = n => {
     if (n) localStorage.setItem('mmIcon', n); else localStorage.removeItem('mmIcon');
-    $('iconLink').href = n ? 'icons/ikon-' + n + '-180.png' : 'apple-touch-icon.png?v=89';
+    $('iconLink').href = n ? 'icons/ikon-' + n + '-180.png' : 'apple-touch-icon.png?v=90';
     $('mfLink').href = n ? 'icons/m-' + n + '.webmanifest' : 'manifest.webmanifest';
     if (app) { app.postMessage({ t: 'icon', n }); return; }   // iPhone viser selv en besked om det nye ikon
     dialog({ title: 'Ikon valgt', alert: true, ok: 'OK',
@@ -2936,7 +2964,7 @@ function pickIcon() {
         ? 'iPhone skifter ikke ikonet på en web-app, der allerede ligger på hjemmeskærmen. Vælg ikonet i Safari, lige før du trykker Del → Føj til hjemmeskærm.'
         : 'Tryk nu Del → Føj til hjemmeskærm, så bruges dette ikon.' });
   };
-  sheet('App-ikon', ICONS.map(([n, name]) => [name, () => set(n), '', n ? 'icons/ikon-' + n + '-180.png' : 'icon-192.png?v=89', cur === n ? '✓ Valgt' : '']));
+  sheet('App-ikon', ICONS.map(([n, name]) => [name, () => set(n), '', n ? 'icons/ikon-' + n + '-180.png' : 'icon-192.png?v=90', cur === n ? '✓ Valgt' : '']));
 }
 $('setBtn').onclick = () => sheet(`Indstillinger · version ${APP_VERSION}`, [
   ['Gem backup', saveBackup],
@@ -3198,9 +3226,121 @@ function b64u(s) { const p = '='.repeat((4 - s.length % 4) % 4), b = atob((s + p
 
 // ---------- Start ----------
 
+// ---------- v90: YouTube. The channels are only on your phone; without channels there is no tab ----------
+const YTID = /^UC[\w-]{22}$/, VID = /^[\w-]{11}$/, ytRead = (k, d) => { try { return JSON.parse(localStorage[k] || '') || d; } catch { return d; } };
+let ytCh = ytRead('ytCh', []), ytVids = ytRead('ytVids', {}), ytAt = 0, ytBusy = null, ytFilter = null, ytCur = null, ytQueue = [], vidHeld = null;
+const ytSeen = new Set(ytRead('ytSeen', [])), ytHidden = new Set(ytRead('ytHidden', []));
+const ytSave = () => { try { localStorage.ytCh = JSON.stringify(ytCh); localStorage.ytSeen = JSON.stringify([...ytSeen].slice(-2000)); localStorage.ytHidden = JSON.stringify([...ytHidden].slice(-2000)); } catch (e) { console.warn(e); } };
+const ytSaveVids = () => { try { localStorage.ytVids = JSON.stringify(ytVids); } catch {} };
+const ytTabShow = () => { $('ytTab').classList.toggle('hidden', !ytCh.length); movePill(); };
+function ytRestore(y) {   // from your own backup file. Everything is checked before it is used
+  if (!y || !Array.isArray(y.ch)) return false;
+  for (const c of y.ch.slice(0, 300)) if (c && YTID.test(c.id) && !ytCh.some(x => x.id === c.id)) ytCh.push({ id: c.id, name: String(c.name || 'Kanal').slice(0, 100) });
+  for (const [set, l] of [[ytSeen, y.seen], [ytHidden, y.hidden]]) if (Array.isArray(l)) l.filter(x => VID.test(x)).forEach(x => set.add(x));
+  ytSave(); ytTabShow(); loadYT(true); return ytCh.length > 0;
+}
+async function ytFeed(c) {
+  const r = await fetch(PX('feed', 'https://www.youtube.com/feeds/videos.xml?channel_id=' + c.id), { cache: 'no-store', signal: AbortSignal.timeout(20000) }); if (!r.ok) throw new Error('HTTP ' + r.status);
+  const doc = new DOMParser().parseFromString(await r.text(), 'text/xml'), feed = doc.documentElement; if (feed?.localName !== 'feed') throw new Error('Ikke en kanal');
+  const kid = (el, n) => [...el.children].find(x => x.localName === n)?.textContent.trim() || '';
+  if (kid(feed, 'title')) c.name = kid(feed, 'title').slice(0, 100);
+  return [...feed.children].filter(x => x.localName === 'entry').map(e => ({ id: kid(e, 'videoId'), t: kid(e, 'title').slice(0, 200), d: Date.parse(kid(e, 'published')) || 0 })).filter(v => VID.test(v.id));
+}
+// Answers with the number of new videos, or -1 if nothing could be fetched
+function loadYT(force) {
+  if (ytBusy) return ytBusy; if (!ytCh.length || (!force && Date.now() - ytAt < 30 * 60e3)) return Promise.resolve(0);
+  return ytBusy = (async () => { const had = new Set(Object.values(ytVids).flat().map(v => v.id)), first = !had.size, todo = ytCh.slice(); let ok = 0, n = 0;
+    await Promise.all(Array.from({ length: 5 }, async () => { let c; while ((c = todo.shift())) for (let i = 0; i < 2; i++) try { const l = await ytFeed(c); ytVids[c.id] = l; ok++; n += l.filter(v => !had.has(v.id)).length;
+      if (first && tab === 'yt' && ok % 12 === 0) render(); break; } catch { if (!i) await new Promise(q => setTimeout(q, 800)); } }));
+    for (const k of Object.keys(ytVids)) if (!ytCh.some(c => c.id === k)) delete ytVids[k];
+    if (ok) { ytAt = Date.now(); ytSave(); ytSaveVids(); } ytBusy = null; if (tab === 'yt' && (n || !ok)) render(); return ok ? (first ? 0 : n) : -1; })();
+}
+function ago(t) { const m = (Date.now() - t) / 60000; if (m < 60) return Math.max(1, Math.round(m)) + ' min. siden'; const h = m / 60; if (h < 24) return Math.round(h) + ' t. siden';
+  const d = Math.round(h / 24); return d < 7 ? d + (d === 1 ? ' dag siden' : ' dage siden') : fmtDate(t); }
+function renderYT() {
+  ['back', 'plMenu', 'bellBtn', 'syncBtn', 'setBtn', 'sortBtn', 'queueBtn', 'searchWrap'].forEach(id => $(id).classList.add('hidden'));
+  $('title').textContent = 'YouTube'; $('title').classList.remove('long'); $('addBtn').classList.remove('hidden');
+  document.querySelectorAll('nav button').forEach(b => b.classList.toggle('active', b.dataset.tab === 'yt'));
+  const list = $('list'); list.innerHTML = ''; list.classList.remove('grid', 'home', 'agrid', 'bars', 'sbars'); list.classList.add('yt'); setEmpty('');
+  if (!ytCh.length) return setEmpty(['note', 'Ingen kanaler', 'Tryk + for at tilføje en YouTube-kanal.', 'Tilføj kanal', ytAdd]);
+  if (ytFilter && !ytCh.some(c => c.id === ytFilter)) ytFilter = null;
+  const top = c => ytVids[c.id]?.[0]?.d || 0, chips = div('ytch');
+  [null, ...ytCh.slice().sort((a, b) => top(b) - top(a))].forEach(c => { const b = document.createElement('button'); b.textContent = c ? c.name : 'Alle'; b.className = (c ? c.id : null) === ytFilter ? 'on' : '';
+    b.onclick = () => { const x = chips.scrollLeft; ytFilter = c && c.id !== ytFilter ? c.id : null; render(); const n = $('list').querySelector('.ytch'); if (n) n.scrollLeft = x; }; chips.append(b); });
+  list.append(chips);
+  const vids = ytCh.filter(c => !ytFilter || c.id === ytFilter).flatMap(c => (ytVids[c.id] || []).filter(v => !ytHidden.has(v.id)).map(v => ({ ...v, ch: c }))).sort((a, b) => b.d - a.d).slice(0, 60);
+  vids.forEach((v, i) => { const seen = ytSeen.has(v.id), c = div('ytv' + (seen ? ' seen' : '')), im = document.createElement('img'), th = div('th'), meta = div('meta'), tx = div('tx'), t = div('t'), m = div('m');
+    im.alt = ''; im.loading = 'lazy'; im.decoding = 'async'; im.style.cssText = 'width:100%;height:100%;object-fit:cover;border-radius:inherit;display:block'; im.onerror = () => im.remove(); im.src = pimg(`https://i.ytimg.com/vi/${v.id}/hqdefault.jpg`, 600); th.append(im);
+    t.textContent = v.t; m.textContent = `${v.ch.name} · ${ago(v.d)}${seen ? ' · Set' : ''}`; tx.append(t, m);
+    meta.append(tx, btn(I.more(20), 'ic', () => sheet(v.t, [[seen ? 'Markér som ikke set' : 'Markér som set', () => { seen ? ytSeen.delete(v.id) : ytSeen.add(v.id); ytSave(); render(); }],
+      ['Fjern fra listen', () => { ytHidden.add(v.id); ytSave(); render(); }, 'danger'], ['Fjern kanalen ' + v.ch.name, () => ytDrop(v.ch), 'danger']]), 'Flere muligheder'));
+    c.append(th, meta); c.onclick = e => { if (!e.target.closest('.ic')) playVideo(v, vids.slice(i + 1).filter(x => !ytSeen.has(x.id))); }; list.append(c); });
+  if (!vids.length) setEmpty(['note', ytBusy ? 'Henter videoer…' : 'Ingen videoer', ytBusy ? '' : 'Træk ned for at prøve igen.']);
+}
+async function ytDrop(c) {
+  if (!await dialog({ title: `Fjern ${c.name}?`, msg: 'Kanalen og dens videoer forsvinder fra appen.', ok: 'Fjern', danger: true })) return;
+  ytCh = ytCh.filter(x => x.id !== c.id); delete ytVids[c.id]; ytSave(); ytSaveVids(); ytTabShow(); if (!ytCh.length && tab === 'yt') document.querySelector('nav button[data-tab="home"]').click(); else render();
+}
+const ytMenu = () => sheet('YouTube', [['Søg efter kanal', ytAdd, 'kb'], ['Mine kanaler', ytMine], ['Gem backup', saveBackup], ['Gendan backup', loadBackup]]);
+const ytMine = () => sheet(`${ytCh.length} kanaler · tryk for at fjerne`, ytCh.slice().sort((a, b) => a.name.localeCompare(b.name, 'da')).map(c => [c.name, () => ytDrop(c)]));
+async function ytSub(id, name) {
+  if (ytCh.some(c => c.id === id)) return status('Du følger allerede kanalen', 2000);
+  const c = { id, name: name || 'Kanal' }; status('Henter videoer…', 8000);
+  try { ytVids[id] = await ytFeed(c); } catch (e) { if (!name) throw e; ytVids[id] = []; }
+  ytCh.push(c); ytSave(); ytSaveVids(); ytTabShow(); status(`Du følger nu ${c.name}`, 2200); render();
+}
+// Reads YouTube's own search page once, when you search. Only the words you search for are sent
+async function ytSearch(q) {
+  const r = await fetch(PX('feed', 'https://www.youtube.com/results?sp=EgIQAg%3D%3D&search_query=' + encodeURIComponent(q.slice(0, 100))), { signal: AbortSignal.timeout(20000) }); if (!r.ok) throw new Error('HTTP ' + r.status);
+  const x = await r.text(), i = x.search(/ytInitialData"?\]?\s*=\s*\{/); if (i < 0) throw new Error('ukendt side');
+  const from = x.indexOf('{', i), data = JSON.parse(x.slice(from, x.indexOf(';<' + '/script>', from))), out = [], txt = t => t?.simpleText || t?.runs?.map(y => y.text).join('') || '';
+  (function walk(o) { if (!o || typeof o !== 'object') return; const c = o.channelRenderer; if (c && YTID.test(c.channelId) && !out.some(y => y.id === c.channelId)) {
+      const pic = c.thumbnail?.thumbnails?.slice(-1)[0]?.url || ''; out.push({ id: c.channelId, name: txt(c.title).slice(0, 100), sub: [txt(c.subscriberCountText), txt(c.videoCountText)].filter(Boolean).join(' · ').slice(0, 80), pic: pic.replace(/^\/\//, 'https://') }); }
+    else for (const v of Object.values(o)) walk(v); })(data);
+  return out.slice(0, 15);
+}
+async function ytAdd() {
+  const q = await dialog({ title: 'Søg efter kanal', msg: 'Skriv kanalens navn, eller indsæt et link til den.', input: true, placeholder: 'Kanalens navn', ok: 'Søg' }); if (!q?.trim()) return;
+  const id = (q.match(/UC[\w-]{22}/) || [])[0]; status('Søger…', 20000);
+  try { if (id) return await ytSub(id);
+    const h = (q.match(/@[\w.\-\u00C0-\u024F]{2,60}/) || [])[0], l = await ytSearch(h || q.trim());
+    if (!l.length) return status('Ingen kanaler fundet', 2500);
+    status('', 1); menuAnchor = null; sheet(`Kanaler: ${q.trim().slice(0, 40)}`, l.map(c => { const mine = ytCh.some(x => x.id === c.id); return [c.name, () => mine ? ytDrop(ytCh.find(x => x.id === c.id)) : ytSub(c.id, c.name), '', pimg(c.pic, 120), [mine ? '✓ Følger' : '', c.sub].filter(Boolean).join(' · ')]; }));
+  } catch (e) { console.warn('YouTube-søgning', e); status('Søgningen virkede ikke. Prøv igen, eller indsæt et link til kanalen', 3500); }
+}
+$('addBtn').addEventListener('click', ev => { if (tab === 'yt') { ev.stopImmediatePropagation(); ytMenu(); } }, true);
+// While a video is open the music player lets go of the sound completely, otherwise iPhone stops the video. It is taken back when the video closes
+function putAway() {
+  if (vidHeld || !audio.getAttribute('src')) return; savePos(true); saveNow(true);
+  vidHeld = { src: audio.src, t: audio.currentTime || 0, rate: audio.playbackRate }; audio.pause(); audio.removeAttribute('src'); audio.load();
+}
+function takeBack() {
+  const h = vidHeld; if (!h) return; audio.src = h.src;
+  audio.addEventListener('loadedmetadata', () => { audio.currentTime = h.t; audio.playbackRate = h.rate || 1; vidHeld = null; }, { once: true }); setTimeout(() => { vidHeld = null; }, 8000);
+}
+const ytInfo = v => { $('yvTitle').textContent = v.t; $('yvCh').textContent = `${v.ch.name} · ${ago(v.d)}`; };
+function playVideo(v, next = []) {
+  putAway(); ytCur = v.id; ytQueue = [v, ...next].slice(0, 25); ytInfo(v);
+  const f = document.createElement('iframe'); f.allow = 'autoplay; encrypted-media; picture-in-picture; fullscreen'; f.allowFullscreen = true; f.referrerPolicy = 'strict-origin-when-cross-origin';
+  f.sandbox = 'allow-scripts allow-same-origin allow-popups allow-presentation';   // the player may never take over the app itself
+  f.src = `https://www.youtube-nocookie.com/embed/${v.id}?playsinline=1&autoplay=1&rel=0&enablejsapi=1&origin=${encodeURIComponent(location.origin)}`;
+  f.onload = () => { try { f.contentWindow.postMessage(JSON.stringify({ event: 'listening' }), 'https://www.youtube-nocookie.com'); } catch {} };
+  $('yvFrame').replaceChildren(f); $('yv').classList.add('open');
+}
+function closeVideo() { if (!$('yv').classList.contains('open')) return; $('yv').classList.remove('open'); ytCur = null; setTimeout(() => { if (ytCur) return; $('yvFrame').textContent = ''; takeBack(); if (tab === 'yt') render(); }, 340); }
+$('yvClose').onclick = closeVideo;
+addEventListener('message', ev => {   // the player tells when a video is playing or has ended
+  if (ev.origin !== 'https://www.youtube-nocookie.com' || !ytCur || ev.source !== $('yvFrame').querySelector('iframe')?.contentWindow) return;
+  let d; try { d = typeof ev.data === 'string' ? JSON.parse(ev.data) : ev.data; } catch { return; } const st = d?.info?.playerState;
+  if (st === 1 && !ytSeen.has(ytCur)) { ytSeen.add(ytCur); ytSave(); }
+  if (st === 0) { const nx = ytQueue[ytQueue.findIndex(x => x.id === ytCur) + 1]; if (!nx) return; ytCur = nx.id; ytInfo(nx);
+    ev.source.postMessage(JSON.stringify({ event: 'command', func: 'loadVideoById', args: [nx.id] }), ev.origin); }
+});
+ytTabShow();
+
 // ---------- v44: version, "Nyt i denne version", error log, backup reminder, car view ----------
-const APP_VERSION = 89;
-const WHATS_NEW = ['Studiemikrofonen er nu appens faste ikon, også i SideStore', 'Podcasts kan opdateres igen, også når telefonen har sovet hele natten', 'Appen kigger oftere efter nye afsnit: når telefonen lader, og mens du lytter', 'Gem backup ligger nu også under + i Podcasts og har alt med: podcasts, hvor langt du er, hørte afsnit, kø og statistik'];
+const APP_VERSION = 90;
+const WHATS_NEW = ['YouTube er tilbage: de nyeste videoer fra dine kanaler. Fanen ses kun, når du selv har lagt kanaler ind', 'YouTube: søg efter nye kanaler og følg dem under +', 'Studiemikrofonen er nu appens faste ikon, også i SideStore', 'Podcasts kan opdateres igen, også når telefonen har sovet hele natten', 'Appen kigger oftere efter nye afsnit: når telefonen lader, og mens du lytter', 'Gem backup ligger nu også under + i Podcasts og har alt med: podcasts, hvor langt du er, hørte afsnit, kø og statistik'];
 // Error log: the app keeps its last errors (never your songs or data) so they can be sent to Claude
 function logErr(msg, real) { try { const l = JSON.parse(localStorage.errLog || '[]'); l.push({ t: new Date().toISOString().slice(0, 16), v: APP_VERSION, m: String(msg).slice(0, 220) });
   localStorage.errLog = JSON.stringify(l.slice(-30));
@@ -3413,7 +3553,7 @@ function addReorder(tile) {
 // ---------- Smooth screen changes ----------
 let lastView = '';
 // Screen changes glide like in iOS: tabs slide sideways, opening a playlist slides in from the right
-const TABS = ['home', 'all', 'fav', 'pl', 'pod'];
+const TABS = ['home', 'all', 'fav', 'pl', 'pod', 'yt'];
 const viewKey = () => tab + '|' + (openPl || '') + '|' + (openGrp ? openGrp.kind + ':' + openGrp.key : '') + '|' + (tab === 'all' ? meta.libView || '' : '') + '|' + (openPod || '');
 const viewDepth = () => openPod?.startsWith('__set:') ? 2 : openPl || openPod || (tab === 'all' && openGrp) ? 1 : 0;
 let lastTab = tab, lastDepth = 0, vtBusy = false;
@@ -3567,6 +3707,10 @@ if (window.visualViewport) visualViewport.addEventListener('resize', () => { if 
     if (pull < LIMIT) { pull = 0; set(0, true); return; }
     busy = true; pull = 0; set(52, true); ptr.style.opacity = 1; ptr.classList.add('spin');
     if (navigator.vibrate) try { navigator.vibrate(10); } catch {}
+    if (tab === 'yt') {
+      const n = await loadYT(true); status(navigator.onLine === false ? 'Du er offline' : n < 0 ? 'Kunne ikke hente fra YouTube. Prøv igen om lidt' : n ? `${n} nye videoer` : 'Ingen nye videoer', 2200);
+      ptr.classList.remove('spin', 'ready'); set(0, true); busy = false; return;
+    }
     if (tab !== 'pod') {   // v53: music pages – read the library again (songs, covers, playlists)
       const n0 = songs.length; try { await loadSongs(); } catch (err) { console.warn(err); }
       await new Promise(r => setTimeout(r, 350));

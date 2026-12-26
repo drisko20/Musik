@@ -37,6 +37,12 @@ if [ -f "$HER/soevn.js" ]; then
   SIMCTL_CHILD_MUSIK_TEST=$T xcrun simctl launch booted $ID; for i in $(seq 1 160); do [ -f $T.svar ] && break; sleep 0.5; done
   { echo "== efter dvale"; cat $T.svar 2>/dev/null || echo "FEJL intet svar"; } | tee "$UD/$NAVN-soevn.txt"
 fi
+# v90: YouTube med rigtig forbindelse
+if [ -f "$HER/youtube.js" ]; then
+  T=/tmp/youtube-$NAVN.js; cp "$HER/youtube.js" $T; rm -f $T.svar; xcrun simctl terminate booted $ID 2>/dev/null
+  SIMCTL_CHILD_MUSIK_TEST=$T xcrun simctl launch booted $ID; for i in $(seq 1 160); do [ -f $T.svar ] && break; sleep 0.5; done
+  { echo "== youtube"; cat $T.svar 2>/dev/null || echo "FEJL intet svar"; } | tee "$UD/$NAVN-youtube.txt"; xcrun simctl io booted screenshot "$UD/$NAVN-youtube.png"
+fi
 L=$(xcrun simctl spawn booted launchctl list)   # hele listen først: grep -q + pipefail gav falsk "LUKKET"
 if [[ $L == *"$ID"* ]]; then R=ÅBEN; else R=LUKKET; fi
 xcrun simctl io booted screenshot "$UD/$NAVN.png"

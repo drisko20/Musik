@@ -599,6 +599,9 @@ final class LocalServer {
         if let file, let d = try? Data(contentsOf: file) { send(c, "200 OK", "image/jpeg", d, cache: keep); return }
         var r = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: kind == "audio" ? 120 : 30)
         r.setValue("MinMusik/1.0 (podcast-afspiller)", forHTTPHeaderField: "User-Agent")
+        if url.host == "www.youtube.com" {   // v90: svar "afvis alle" til YouTubes cookie-spørgsmål, og gem ingen cookies
+            r.httpShouldHandleCookies = false; r.setValue("SOCS=CAI", forHTTPHeaderField: "Cookie"); r.setValue("da,en;q=0.8", forHTTPHeaderField: "Accept-Language")
+        }
         if kind == "audio", let range = head.components(separatedBy: "\r\n")
             .first(where: { $0.lowercased().hasPrefix("range:") })?.dropFirst(6).trimmingCharacters(in: .whitespaces) {
             r.setValue(range, forHTTPHeaderField: "Range")
@@ -662,6 +665,7 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
         view.backgroundColor = bg
         let cfg = WKWebViewConfiguration()
         cfg.allowsInlineMediaPlayback = true
+        cfg.preferences.isElementFullscreenEnabled = true   // v90: fuld skærm på YouTube-videoer
         cfg.mediaTypesRequiringUserActionForPlayback = []   // Play fra låseskærm/bil virker
         cfg.websiteDataStore = .default()
         let uc = WKUserContentController()
@@ -714,7 +718,8 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
 
     // Beskeder fra siden: skift app-ikon, eller hvilke podcasts der skal holdes øje med
     func userContentController(_ u: WKUserContentController, didReceive m: WKScriptMessage) {
-        guard let d = m.body as? [String: Any] else { return }
+        guard m.frameInfo.isMainFrame, m.frameInfo.securityOrigin.host == "localhost",   // v90: kun appens egen side, aldrig YouTubes afspiller
+              let d = m.body as? [String: Any] else { return }
         if d["t"] as? String == "wake" { server.ensure(); return }
         #if targetEnvironment(simulator)
         if d["t"] as? String == "fakeSleep" { server.fakeSleep(); return }
@@ -729,6 +734,11 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
     // Links ud af appen åbnes i Safari. Backup-filer gemmes via Del-menuen.
     func webView(_ w: WKWebView, decidePolicyFor a: WKNavigationAction,
                  decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
+        // v90: YouTubes afspiller ligger i en ramme inde i siden. Siden selv kan aldrig føres væk fra appen
+        if let f = a.targetFrame, !f.isMainFrame {
+            let s = a.request.url?.scheme?.lowercased() ?? ""
+            decisionHandler(s == "https" || s == "about" || s == "blob" || s == "data" ? .allow : .cancel); return
+        }
         if a.shouldPerformDownload { decisionHandler(.download); return }
         if let u = a.request.url, let s = u.scheme?.lowercased(),
            ["http", "https", "mailto", "tel"].contains(s), u.host != "localhost" {
@@ -758,7 +768,7 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
     }
     func webView(_ w: WKWebView, createWebViewWith c: WKWebViewConfiguration, for a: WKNavigationAction,
                  windowFeatures: WKWindowFeatures) -> WKWebView? {
-        if let u = a.request.url, u.host != "localhost" { UIApplication.shared.open(u) }
+        if let u = a.request.url, u.scheme?.lowercased() == "https" { UIApplication.shared.open(u) }
         return nil
     }
     func webViewWebContentProcessDidTerminate(_ w: WKWebView) { server.ensure { [weak self] in self?.load() } }

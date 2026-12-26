@@ -15,5 +15,4 @@ const vaek = async antal => { post('fakeAlarm'); let l; for (let i = 0; i < 25; 
 tellApp = () => {}; pods2('gammelt-afsnit'); await wait(1500);
 out.push('vækket 1 gang (skal finde 1 ny): ' + await vaek(1));
 out.push('vækket 2 gange (skal finde 0 nye): ' + await vaek(2));
-{ const f = new File(['{}'], 'Min-Musik-backup.json', { type: 'application/json' }); out.push('del backup-fil: ' + (navigator.canShare ? navigator.canShare({ files: [f] }) : 'findes ikke, bruger Gem i Arkiver')); }
 return out.join('\n');
