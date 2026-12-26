@@ -17,7 +17,7 @@ date > /tmp/start-$NAVN; xcrun simctl launch booted $ID; sleep 15
 xcrun simctl spawn booted log show --last 40s --style compact --predicate 'process == "Musik" AND messageType >= 16' 2>/dev/null | tail -15 | cut -c1-400 | tee "$UD/$NAVN-log.txt"
 # Fem kolde starter mere, med appens egne ord, hvis den lukker sig selv
 for i in 1 2 3 4 5; do xcrun simctl terminate booted $ID 2>/dev/null; sleep 1; xcrun simctl launch --console-pty booted $ID > /tmp/kons-$i.txt 2>&1 & K=$!; sleep 6
-  { echo "start $i: $(xcrun simctl spawn booted launchctl list | grep -q "$ID" && echo åben || echo LUKKET)"; grep -iE "^BG:|terminating|reason|assert|must be|already" /tmp/kons-$i.txt | cut -c1-500; } | tee -a "$UD/$NAVN-starter.txt"; kill $K 2>/dev/null; done
+  { echo "start $i: $(L=$(xcrun simctl spawn booted launchctl list); [[ $L == *"$ID"* ]] && echo åben || echo LUKKET)"; grep -iE "^BG:|terminating|reason|assert|must be|already" /tmp/kons-$i.txt | cut -c1-500; } | tee -a "$UD/$NAVN-starter.txt"; kill $K 2>/dev/null; done
 xcrun simctl terminate booted $ID 2>/dev/null; sleep 1; xcrun simctl launch booted $ID; sleep 4
 # Valgfrit: PODCAST="navn" – hent søgning, feed og billede gennem appen, som siden gør
 if [ -n "$PODCAST" ]; then python3 "$HER/podcast.py" "$PODCAST" > "$UD/$NAVN-podcast.txt" 2>&1; cat "$UD/$NAVN-podcast.txt"; fi
