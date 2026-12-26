@@ -12,7 +12,7 @@ on:
         options: [app, test]
         default: app
       kun:
-        description: Kun denne del af prøven (widget, pause, soevn, youtube, start). Tom = alt
+        description: Kun denne del af prøven (widget, spiller, soevn, youtube, start). Tom = alt
         type: string
         default: ''
 
@@ -71,6 +71,11 @@ jobs:
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
+      - name: Kunstig højttaler   # uden en højttaler hænger al lyd på den simulerede iPhone
+        run: |
+          brew install --cask blackhole-2ch || true
+          sudo launchctl kickstart -kp system/com.apple.audio.coreaudiod || sudo killall coreaudiod || true
+          sleep 4; mkdir -p test-ud; system_profiler SPAudioDataType | tee test-ud/lydkort.txt
       - name: Start simuleret iPhone
         run: |
           brew list xcodegen >/dev/null 2>&1 || brew install xcodegen
