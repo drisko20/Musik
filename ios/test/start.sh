@@ -4,7 +4,7 @@
 set -o pipefail
 HER=$(cd "$(dirname "$0")" && pwd); REPO=$1; NAVN=$2; UD=$PWD/test-ud; mkdir -p "$UD"
 cd "$REPO/ios" && mkdir -p web && cp ../*.html ../sw.js ../*.webmanifest ../*.png web/ && cp -R ../icons web/
-A=MinMusik/Assets.xcassets/AppIcon.appiconset; mkdir -p $A; sips -s format png -z 1024 1024 ../icon-512.png --out $A/icon.png >/dev/null
+A=MinMusik/Assets.xcassets/AppIcon.appiconset; mkdir -p $A; sips -s format png -z 1024 1024 ikon-1024.png --out $A/icon.png >/dev/null
 echo '{"info":{"author":"xcode","version":1}}' > MinMusik/Assets.xcassets/Contents.json
 echo '{"images":[{"filename":"icon.png","idiom":"universal","platform":"ios","size":"1024x1024"}],"info":{"author":"xcode","version":1}}' > $A/Contents.json
 xcodegen generate -q
