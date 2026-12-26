@@ -22,6 +22,7 @@ final class AppDelegate: UIResponder, UIApplicationDelegate {
                      didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
         // Musik spiller videre med skærmen låst og i baggrunden
         try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .default, options: [])
+        Afspiller.shared.start()   // v98
         PodWatch.register()
         _ = BgLoader.shared
         _ = FeedAlarm.shared
@@ -35,71 +36,17 @@ final class AppDelegate: UIResponder, UIApplicationDelegate {
     }
 }
 
-// MARK: - Vågen på pause
-// v94: siden holder selv afspilleren vågen på pause (holdOn i index.html), i den samme lydkanal som musikken.
-// v93 brugte en lydkanal mere herfra. Den fik låseskærmen til at blive tom og Play til at starte uden lyd, så rør ikke lyden her.
+// MARK: - Et øjeblik mere i baggrunden, og dagbogen til fejlrapporten
 final class Awake {
     static let shared = Awake()
-    private(set) var systemPaused = false   // sat på pause af iPhone (opkald, en anden app), ikke af dig
     private var task = UIBackgroundTaskIdentifier.invalid
-    func page(playing p: Bool, user: Bool, ready: Bool) { if p { DispatchQueue.main.asyncAfter(deadline: .now() + 1) { self.remember() } }
-        systemPaused = !p && !user && ready
-        if systemPaused { waitForTalk() } else { talkWatch?.invalidate(); talked = nil }
-    }
-    // v97: musikken spillede, og en samtale tog lyden (høretelefonerne skiftede til samtale-lyd). Når de skifter tilbage, spiller musikken videre.
-    // Sover appen inden da, sker det, når du åbner den, men kun inden for 15 minutter og på de samme høretelefoner
-    var resume: () -> Void = {}
-    private var talkWatch: Timer?, talked: Date?
-    private func waitForTalk() {
-        wake(); talkWatch?.invalidate(); var calm = 0
-        talkWatch = Timer.scheduledTimer(withTimeInterval: 1.5, repeats: true) { [weak self] t in
-            guard let self, self.systemPaused else { return t.invalidate() }
-            if self.talking { if self.talked == nil { Awake.log("samtale tog lyden") }; self.talked = Date(); calm = 0; return }
-            guard self.talked != nil else { return }
-            calm += 1; if calm >= 2 { t.invalidate(); self.goOn("samtale slut") }
-        }
-    }
-    func opened() { if systemPaused, let t = talked, Date().timeIntervalSince(t) < 900, !talking { goOn("åbnet efter samtale") } }
-    private func goOn(_ why: String) {
-        guard systemPaused, now == out, out != .builtInSpeaker else { return }
-        talkWatch?.invalidate(); talked = nil; Awake.log(why + ": spiller videre"); resume()
-    }
-    // En widget vækker appen: bed iPhone om et øjeblik mere, til musikken spiller
+    // En widget eller en ny sang skal bruge siden: bed iPhone om et øjeblik mere
     func wake() {
         guard task == .invalid else { return }
         task = UIApplication.shared.beginBackgroundTask { [weak self] in self?.rest() }
         DispatchQueue.main.asyncAfter(deadline: .now() + 25) { [weak self] in self?.rest() }
     }
     private func rest() { if task != .invalid { UIApplication.shared.endBackgroundTask(task); task = .invalid } }
-    // v95: iPhone stoppede lyden. Var det, fordi høretelefonerne blev lagt væk? (Kun kigget på, lyden røres ikke)
-    private var out = AVAudioSession.Port.builtInSpeaker
-    private var now: AVAudioSession.Port { AVAudioSession.sharedInstance().currentRoute.outputs.first?.portType ?? .builtInSpeaker }
-    func remember() { out = now }
-    // v96: taler du i telefon eller med en anden app, skifter høretelefonerne til samtale-lyd (HFP). Så skal siden slippe lyden
-    private var watch: Timer?
-    private var talking: Bool { [.bluetoothHFP, .builtInReceiver].contains(now) }
-    func holds(_ taken: @escaping () -> Void) {
-        watch?.invalidate()
-        if talking { Awake.log("samtale i gang: " + now.rawValue); taken(); return }
-        Awake.log("lyd ud: \(now.rawValue)\(AVAudioSession.sharedInstance().isOtherAudioPlaying ? ", andet spiller" : "")")
-        // En anden app begynder at spille: også slip. Kun et skift fra stille til lyd tæller, for iPhone regner nogle gange musikkens egen lyd med (fejlen i v93)
-        var quiet = false, heard = 0
-        watch = Timer.scheduledTimer(withTimeInterval: 3, repeats: true) { [weak self] t in
-            guard let self else { return t.invalidate() }
-            if self.talking { t.invalidate(); Awake.log("samtale begyndt: " + self.now.rawValue); taken(); return }
-            if AVAudioSession.sharedInstance().isOtherAudioPlaying { heard += quiet ? 1 : 0 } else { quiet = true; heard = 0 }
-            if heard >= 2 { t.invalidate(); Awake.log("en anden app begyndte at spille"); taken() }
-        }
-        watch?.tolerance = 1
-    }
-    func holdsNoMore() { watch?.invalidate(); watch = nil }
-    func lost(_ away: @escaping () -> Void) {
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) { [self] in
-            let n = now, s = AVAudioSession.sharedInstance().isOtherAudioPlaying
-            Awake.log("lyd ud: \(out.rawValue) → \(n.rawValue)\(s ? ", en anden app spiller" : "")")
-            if out != .builtInSpeaker, n == .builtInSpeaker, !s { systemPaused = false; away() }
-        }
-    }
     // De sidste 60 hændelser, kun til fejlrapporten
     static func log(_ x: String) {
         let f = DateFormatter(); f.dateFormat = "HH:mm:ss"
@@ -675,6 +622,8 @@ final class LocalServer {
             var b = buf
             if let data { b.append(data) }
             if let r = b.range(of: Data("\r\n\r\n".utf8)) {
+                let h = String(decoding: b[..<r.lowerBound], as: UTF8.self)
+                if h.hasPrefix("POST /p/lyd?") { self.modtagLyd(c, h, Data(b[r.upperBound...])); return }
                 self.respond(c, String(decoding: b[..<r.lowerBound], as: UTF8.self))
             } else if done || err != nil || b.count > 65536 {
                 c.cancel()
@@ -682,6 +631,33 @@ final class LocalServer {
                 self.receive(c, b)
             }
         }
+    }
+    // v98: siden lægger en sang klar til afspilleren. Kræver samme header som hentninger, så kun appens egen side kan
+    private func modtagLyd(_ c: NWConnection, _ head: String, _ foerste: Data) {
+        let l = head.components(separatedBy: "\r\n")
+        func hd(_ n: String) -> String { l.first(where: { $0.lowercased().hasPrefix(n + ":") }).map { String($0.dropFirst(n.count + 1)).trimmingCharacters(in: .whitespaces) } ?? "" }
+        let q = URLComponents(string: "http://localhost" + (l[0].split(separator: " ").dropFirst().first.map(String.init) ?? ""))?.queryItems
+        let key = q?.first(where: { $0.name == "u" })?.value ?? ""
+        guard hd("x-musik") == "1", !key.isEmpty, key.count < 200, let ialt = Int(hd("content-length")), ialt > 0, ialt < 3_000_000_000 else { send(c, "403 Forbidden", "text/plain", Data()); return }
+        let tmp = LydLager.mappe.appendingPathComponent(UUID().uuidString + ".tmp")
+        guard FileManager.default.createFile(atPath: tmp.path, contents: nil), let f = try? FileHandle(forWritingTo: tmp) else { send(c, "507 Insufficient Storage", "text/plain", Data()); return }
+        var faaet = 0
+        func stop(_ status: String) { try? f.close(); try? FileManager.default.removeItem(at: tmp); send(c, status, "text/plain", Data()) }
+        func tag(_ d: Data) {
+            do { try f.write(contentsOf: d) } catch { stop("507 Insufficient Storage"); return }
+            faaet += d.count
+            if faaet < ialt {
+                c.receive(minimumIncompleteLength: 1, maximumLength: 1 << 20) { d, _, done, err in
+                    if let d, !d.isEmpty { tag(d) } else if done || err != nil { stop("400 Bad Request") } else { tag(Data()) } }
+                return
+            }
+            try? f.close()
+            let til = LydLager.mappe.appendingPathComponent(LydLager.navn(key)).appendingPathExtension(LydLager.endelse(tmp, hd("content-type")))
+            try? FileManager.default.removeItem(at: til)
+            do { try FileManager.default.moveItem(at: tmp, to: til) } catch { stop("507 Insufficient Storage"); return }
+            send(c, "200 OK", "application/json", Data("{\"har\":true}".utf8))
+        }
+        tag(foerste)
     }
     private func respond(_ c: NWConnection, _ head: String) {
         let first = head.components(separatedBy: "\r\n").first ?? ""
@@ -723,7 +699,7 @@ final class LocalServer {
         let h = SHA256.hash(data: Data("\(w)|\(u.absoluteString)".utf8)).map { String(format: "%02x", $0) }.joined()
         return coverDir.appendingPathComponent(h + ".jpg")
     }
-    private static func shrink(_ d: Data, _ w: Int) -> Data? {
+    static func shrink(_ d: Data, _ w: Int) -> Data? {
         guard let src = CGImageSourceCreateWithData(d as CFData, [kCGImageSourceShouldCache: false] as CFDictionary),
               let img = CGImageSourceCreateThumbnailAtIndex(src, 0, [
                 kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceCreateThumbnailWithTransform: true,
@@ -748,6 +724,13 @@ final class LocalServer {
             case "fil": FilePipe.send(c, b.file(u), hd("range"))
             default: b.status(u, json)
             }
+            return
+        }
+        if kind == "lyd" {   // v98: har afspilleren filen, og hvad spiller den?
+            guard head.lowercased().contains("\r\nx-musik: 1") else { send(c, "403 Forbidden", "text/plain", Data()); return }
+            if comps?.queryItems?.first(where: { $0.name == "a" })?.value == "stand" {
+                DispatchQueue.main.async { let d = (try? JSONSerialization.data(withJSONObject: Afspiller.shared.stand())) ?? Data("{}".utf8); self.queue.async { self.send(c, "200 OK", "application/json", d) } }
+            } else { let f = LydLager.fil(u); if let f { LydLager.brugt(f) }; send(c, "200 OK", "application/json", Data("{\"har\":\(f != nil)}".utf8)) }
             return
         }
         var target: URL?
@@ -837,7 +820,7 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
         cfg.mediaTypesRequiringUserActionForPlayback = []   // Play fra låseskærm/bil virker
         cfg.websiteDataStore = .default()
         let uc = WKUserContentController()
-        uc.addUserScript(WKUserScript(source: "window.MinMusikApp = true;",
+        uc.addUserScript(WKUserScript(source: "window.MinMusikApp = true; window.MusikSpiller = 1;",
                                       injectionTime: .atDocumentStart, forMainFrameOnly: true))
         uc.add(self, name: "app")
         cfg.userContentController = uc
@@ -855,23 +838,16 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
         view.addSubview(web)
         server.onReady = { [weak self] in self?.load() }
         server.start()
-        Awake.shared.resume = { [weak self] in self?.web.evaluateJavaScript("typeof remotePlay === 'function' && audio.paused && audio.getAttribute('src') && remotePlay(); 0", completionHandler: nil) }
+        Afspiller.shared.tilSiden = { [weak self] d in
+            self?.web.callAsyncJavaScript("return typeof nativSt === 'function' ? await nativSt(s) : 0", arguments: ["s": d], in: nil, in: .page, completionHandler: nil)
+        }
         NotificationCenter.default.addObserver(self, selector: #selector(foreground),
                                                name: UIApplication.willEnterForegroundNotification, object: nil)
-        NotificationCenter.default.addObserver(self, selector: #selector(route(_:)), name: AVAudioSession.routeChangeNotification, object: nil)
-        NotificationCenter.default.addObserver(self, selector: #selector(interrupted(_:)),
-                                               name: AVAudioSession.interruptionNotification, object: nil)
     }
     private func load() {
         web.load(URLRequest(url: URL(string: "http://localhost:\(LocalServer.port)/")!))
     }
-    @objc private func foreground() { server.ensure(); Awake.shared.opened() }
-    // AirPods lagt væk eller Bluetooth slukket: siden må gerne holde sig vågen, så Play virker, når de er på igen
-    @objc private func route(_ n: Notification) {
-        guard (n.userInfo?[AVAudioSessionRouteChangeReasonKey] as? UInt) == AVAudioSession.RouteChangeReason.oldDeviceUnavailable.rawValue else { return }
-        DispatchQueue.main.async { self.away() }
-    }
-    private func away() { web.evaluateJavaScript("typeof routeLost === 'function' && routeLost(); 0", completionHandler: nil) }
+    @objc private func foreground() { server.ensure() }
     // MARK: Widgets (v94)
     func open(_ u: URL) {
         guard u.scheme == "dsmusik", let h = u.host, h.range(of: "^[a-z]{2,10}[0-9]?$", options: .regularExpression) != nil else { return }
@@ -909,30 +885,12 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
         }
     }
     #endif
-    // Efter et opkald (eller Siri, alarm osv.) spiller musikken videre af sig selv, når iPhone siger, den må
-    @objc private func interrupted(_ n: Notification) {
-        Awake.log("afbrydelse: \(n.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt ?? 9) \(n.userInfo?[AVAudioSessionInterruptionOptionKey] as? UInt ?? 9)")
-        guard let i = n.userInfo, (i[AVAudioSessionInterruptionTypeKey] as? UInt) == AVAudioSession.InterruptionType.ended.rawValue,
-              let o = i[AVAudioSessionInterruptionOptionKey] as? UInt,
-              AVAudioSession.InterruptionOptions(rawValue: o).contains(.shouldResume),
-              Awake.shared.systemPaused else { return }   // v93: har du selv sat på pause, bliver den på pause
-        try? AVAudioSession.sharedInstance().setActive(true)
-        web.evaluateJavaScript("typeof audio !== 'undefined' && audio.src && audio.play().catch(() => {})", completionHandler: nil)
-    }
-
     // Beskeder fra siden: skift app-ikon, eller hvilke podcasts der skal holdes øje med
     func userContentController(_ u: WKUserContentController, didReceive m: WKScriptMessage) {
         guard m.frameInfo.isMainFrame, m.frameInfo.securityOrigin.host == "localhost",   // v90: kun appens egen side, aldrig YouTubes afspiller
               let d = m.body as? [String: Any] else { return }
         if d["t"] as? String == "wake" { server.ensure(); return }
-        if d["t"] as? String == "lyd" { Awake.shared.page(playing: d["on"] as? Bool ?? false, user: d["user"] as? Bool ?? true, ready: d["ready"] as? Bool ?? false); return }
-        if d["t"] as? String == "vejnu" {
-            Awake.shared.remember()
-            Awake.shared.holds { [weak self] in self?.web.evaluateJavaScript("typeof soundTaken === 'function' && soundTaken('samtale i gang'); 0", completionHandler: nil) }
-            return
-        }
-        if d["t"] as? String == "slip" { Awake.shared.holdsNoMore(); return }
-        if d["t"] as? String == "vej" { Awake.shared.lost { [weak self] in self?.away() }; return }
+        if d["t"] as? String == "sp" { Afspiller.shared.besked(d); return }
         if d["t"] as? String == "widget" { Billeder.modtag(d); return }
         if d["t"] as? String == "vaag", let x = d["x"] as? String { Awake.log(x); return }
         #if targetEnvironment(simulator)

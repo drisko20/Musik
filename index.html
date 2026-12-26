@@ -2,6 +2,7 @@
 <!--
   Min Musik – version 86 (25.12.2026)
   Ændringslog:
+  v98: iPhone-appen bruger nu iPhones egen afspiller (ios/MinMusik/Afspiller.swift). Den tavse lydfil på pause er fjernet.
   v97: Når appen lige var åbnet, kunne det første tryk på Play være uden lyd. Filen hentes nu igen med det samme.
        Musik, der spillede, da en samtale begyndte, fortsætter bagefter på de samme høretelefoner.
   v96: Stod en sang stille uden lyd, selvom den så ud til at spille, løsner appen den nu selv.
@@ -186,7 +187,7 @@
 <meta name="apple-mobile-web-app-title" content="Musik">
 <meta name="theme-color" content="#121214">
 <link rel="manifest" id="mfLink" href="manifest.webmanifest">
-<link rel="apple-touch-icon" id="iconLink" href="apple-touch-icon.png?v=97">
+<link rel="apple-touch-icon" id="iconLink" href="apple-touch-icon.png?v=98">
 <script>/* v60: chosen app icon (dark/light) – used when the app is added to the home screen */
 try { let n = localStorage.getItem('mmIcon'); if (n === 'lys') n = '5'; if ((+n > 5 && +n < 12) || n === '21') { localStorage.removeItem('mmIcon'); n = ''; try { webkit.messageHandlers.app.postMessage({ t: 'icon', n: '' }); } catch {} } if (n) { document.getElementById('iconLink').href = 'icons/ikon-' + n + '-180.png'; document.getElementById('mfLink').href = 'icons/m-' + n + '.webmanifest'; } } catch {}</script>
 <style>
@@ -1344,7 +1345,109 @@ function saveMeta() { try { localStorage.setItem('minmusik-meta', JSON.stringify
 
 // ---------- State ----------
 const $ = id => document.getElementById(id);
-const audio = $('audio');
+// v98: in the iPhone app the sound is played by the phone's own player (Afspiller.swift), like other music apps, and not by this page.
+// NatAudio looks like an <audio> element, so the rest of the page is the same as on the web. NAT is only true in the app.
+const NAT = !!window.MusikSpiller, natBlob = new Map();
+if (NAT) try { delete Navigator.prototype.mediaSession; } catch {}   // the app looks after the lock screen itself
+const NX = { headers: { 'X-Musik': '1' } }, natAsk = (a, u) => fetch('p/lyd?a=' + a + '&u=' + encodeURIComponent(u), NX).then(q => q.json());
+async function natPut(b, key) {   // the song lives in the page's database: lay a copy where the player can read it
+  if ((await natAsk('har', key)).har) return;
+  const q = await fetch('p/lyd?u=' + encodeURIComponent(key), { method: 'POST', headers: { ...NX.headers, 'Content-Type': b.type || 'audio/mpeg' }, body: b }); if (!q.ok) throw new Error(q.status === 507 ? 'ingen plads på telefonen' : 'svar ' + q.status);
+}
+function soundUrl(rec, key) {
+  const b = new Blob([rec.data], { type: rec.type }), u = URL.createObjectURL(b);
+  if (NAT) { natBlob.set(u, { b, key: key + '-' + b.size }); if (natBlob.size > 4) natBlob.delete(natBlob.keys().next().value); }
+  return u;
+}
+class NatAudio extends EventTarget {
+  constructor() { super(); this.g = Date.now() % 1e9; this.n = 0; this.clear(); this.rate = 1; this.preservesPitch = true; this.adopt = null; this.chain = Promise.resolve();
+    setInterval(() => { if (!document.hidden && this.run && !this.paused) this.fire('timeupdate'); }, 250); }
+  clear() { this.url = ''; this.key = ''; this.sent = false; this.paused = true; this.ended = false; this.seeking = false; this.readyState = 0; this.duration = NaN; this.error = null; this.pos = 0; this.at = 0; this.run = false; }
+  fire(t) { const e = new Event(t); try { this['on' + t]?.call(this, e); } catch (x) { console.error(x); } this.dispatchEvent(e); }
+  post(c, m) { tellSound({ t: 'sp', c, g: this.g, n: this.n, ...m }); }
+  cmd(c, v) { this.n++; if (this.sent) this.post(c, { v }); }
+  get src() { return this.url; }
+  set src(v) {
+    const u = new URL(v, location.href).href, [base, frag] = u.split('#t='), f = natBlob.get(base), key = f ? f.key : 'n:' + base, a = this.adopt; this.adopt = null;
+    this.clear(); this.url = u; this.key = key;
+    if (a && a.key === key) {   // the player is already playing exactly this (it went on by itself, or the page was loaded again)
+      this.g = a.g; this.n = a.n; this.sent = true; this.paused = !a.vil; setTimeout(() => { if (this.g !== a.g) return; this.taking = true; this.state(a, true); this.taking = false; pendingStart = 0; if (!this.paused) this.fire('play'); if (this.run) this.fire('playing'); }, 0); return;
+    }
+    this.g++; const g = this.g; if (frag) this.pos = +frag || 0; this.post('vent');
+    this.ready = (async () => {
+      if (f) await natPut(f.b, key);
+      if (this.g !== g) return; this.sent = true;
+      this.post('hent', { key, url: f ? '' : new URL(base).searchParams.get('u') || base, at: this.pos, play: !this.paused, hast: this.rate });
+    })().catch(x => { if (this.g !== g) return; vlog('sangen kunne ikke lægges klar: ' + (x.message || x)); this.error = { code: 3 }; if (!this.paused) { this.paused = true; this.fire('pause'); } this.fire('error'); });
+  }
+  getAttribute(k) { return k === 'src' ? this.url || null : null; }
+  removeAttribute(k) { if (k !== 'src' || !this.url) return; this.clear(); this.g++; this.post('stop'); this.fire('emptied'); }
+  load() {}
+  get currentTime() { const t = this.pos + (this.run && !this.paused && !this.seeking ? (Date.now() - this.at) / 1000 * this.rate : 0); return this.duration ? Math.min(t, this.duration) : t; }
+  set currentTime(t) { t = +t; if (!isFinite(t) || !this.url || this.taking) return; this.pos = Math.max(0, t); this.at = Date.now(); this.ended = false; if (this.sent) this.seeking = true; this.cmd('hop', this.pos); this.fire('seeking'); }
+  get playbackRate() { return this.rate; }
+  set playbackRate(r) { if (r === this.rate) return; this.pos = this.currentTime; this.at = Date.now(); this.rate = r; this.cmd('hast', r); this.fire('ratechange'); }
+  get seekable() { const d = this.duration || 0; return { length: d ? 1 : 0, start: () => 0, end: () => d }; }
+  play() {
+    if (!this.url) return Promise.reject(new DOMException('no source', 'NotSupportedError'));
+    if (this.ended) { this.ended = false; this.pos = 0; }
+    const was = this.paused; this.paused = false; this.cmd('play'); if (was) this.fire('play'); return Promise.resolve(this.ready).then(() => {});
+  }
+  pause() { if (this.paused) return; this.pos = this.currentTime; this.run = false; this.paused = true; this.cmd('pause'); this.fire('pause'); }
+  state(s, taken) {   // how the player is doing right now. s.n = the last thing we asked for that it has heard
+    const old = { run: this.run, ready: this.readyState, dur: this.duration, paused: this.paused, seeking: this.seeking };
+    if (s.klar) { this.readyState = s.vil && !s.koerer ? 2 : 4; if (s.dur > 0) this.duration = s.dur; } 
+    if (s.n >= this.n) {
+      this.pos = s.pos; this.at = Date.now(); this.run = !!s.koerer; this.seeking = !!s.soeger; this.paused = !s.vil;
+      if (Math.abs(s.hast - this.rate) > .01 && !taken) this.post('hast', { v: this.rate }); else if (taken) this.rate = s.hast;
+    }
+    if (this.duration !== old.dur && this.duration) this.fire('durationchange');
+    if (!old.ready && s.klar) for (const t of ['loadedmetadata', 'loadeddata', 'canplay']) this.fire(t);
+    if (taken) return;
+    if (old.paused !== this.paused) this.fire(this.paused ? 'pause' : 'play');
+    if (!old.run && this.run) this.fire('playing'); else if (old.run && !this.run && !this.paused) this.fire('waiting');
+    if (old.seeking && !this.seeking) this.fire('seeked');
+    if (!this.paused || old.seeking) this.fire('timeupdate');
+  }
+  async event(s) {
+    const settle = async () => { await new Promise(q => setTimeout(q, 60)); await this.ready; await new Promise(q => setTimeout(q, 400)); };
+    if (s.e === 'ryk') return this.chain = this.chain.then(async () => {   // the next song has started by itself: let the page follow
+      this.adopt = s;
+      if (s.selv) next(false); else { this.pos = this.duration || this.pos; this.run = false; this.ended = this.paused = true; this.fire('pause'); this.fire('ended'); }
+      for (let i = 0; i < 40 && this.adopt === s; i++) await new Promise(q => setTimeout(q, 50));
+      if (this.adopt === s) this.adopt = null; await settle(); await natNext();
+    }).catch(console.error);
+    if (s.g !== this.g) return;
+    if (s.e === 'slut') { this.pos = this.duration || s.pos; this.run = false; this.ended = true; const p = this.paused; this.paused = true; this.n = Math.max(this.n, s.n); if (!p) this.fire('pause'); this.fire('ended'); return settle(); }
+    if (s.e === 'frem') { next(false); return settle(); }
+    if (s.e === 'tilbage') { prev(); return settle(); }
+    if (s.e === 'fejl') { this.error = { code: s.kode }; this.state(s); this.fire('error'); return; }
+    if (s.e === 'spolet') { pendingStart = 0; if (nowItem?.kind === 'ep') saved('skip', s.d); }
+    this.state(s);
+  }
+}
+const nativSt = s => audio.event(s);
+// the next songs are laid ready in the app, so the music goes on by itself while the page sleeps
+let natSig = '', natBusy = false;
+function natUpcoming() {
+  if (nowItem?.kind !== 'song' || sleepAtEnd || qpos < 0) return [];
+  const a = queue.slice(qpos + 1, qpos + 4); if (!a.length && repeat && !shuffle) a.push(...queue.slice(0, 2)); return a;
+}
+async function natNext() {
+  if (!NAT || !db || natBusy || !audio.sent || audio.adopt) return; const ids = natUpcoming(), sig = audio.g + ':' + ids; if (sig === natSig) return;
+  natBusy = true; const g = audio.g, l = [];
+  try { for (const id of ids) { const rec = await req(tx('readonly').get(id)), s = byId(id); if (!rec || !s) break; const b = new Blob([rec.data], { type: rec.type }), key = 's' + id + '-' + b.size; await natPut(b, key);
+      l.push({ key, navn: s.name, kunstner: s.artist || 'Min Musik', album: 'Min Musik', ep: false, billede: await songPic(id).catch(() => ''), ikon: natIcon() }); if (audio.g !== g) return; }
+    natSig = sig; audio.post('naeste', { l }); } catch (x) { natSig = sig; vlog('næste sang: ' + (x.message || x)); } finally { natBusy = false; }
+}
+const natIcon = () => iconNo() ? 'icons/ikon-' + iconNo() + '.png' : 'icon-512.png';
+async function natMeta(title, artist, album, img) {   // the text and picture on the lock screen
+  const g = audio.g, ep = nowItem?.kind === 'ep', m = { navn: String(title || ''), kunstner: String(artist || ''), album: album || 'Min Musik', ep, frem: skipF(), tilbage: skipB(), ikon: natIcon() }, id = nowItem?.id;
+  await audio.ready; if (audio.g !== g) return; audio.post('tekst', m);
+  try { const b = ep ? await podPic({ image: img }) : await songPic(id); if (b && audio.g === g) audio.post('tekst', { ...m, billede: b }); } catch {}
+}
+if (NAT) setInterval(() => { if (!document.hidden) natNext(); }, 1000);
+const audio = NAT ? new NatAudio() : $('audio');
 let songs = [], tab = 'all', openPl = null, openGrp = null, musStat = false;   // v61: openGrp = an open album or artist · v90: musStat = the music statistics are open
 // v42: open where you left off (tab, playlist and scroll position)
 const lastPlace = (() => { try { return JSON.parse(localStorage.view || '{}'); } catch { return {}; } })();
@@ -1943,7 +2046,7 @@ async function playCurrent(noplay, startAt) {
   const id = queue[qpos]; if (id == null) return;
   const rec = await req(tx('readonly').get(id)); if (!rec) return;
   if (currentUrl) URL.revokeObjectURL(currentUrl);
-  currentUrl = URL.createObjectURL(new Blob([rec.data], { type: rec.type }));
+  currentUrl = soundUrl(rec, 's' + id);
   audio.src = currentUrl; currentId = id; audio.playbackRate = 1;
   if (startAt > 2) audio.addEventListener('loadedmetadata', () => { audio.currentTime = startAt; }, { once: true });
   if (!noplay) try { await audio.play(); } catch (e) { console.warn(e); }
@@ -2016,63 +2119,10 @@ $('shuffle').onclick = () => {
 };
 $('repeat').onclick = () => { repeat = !repeat; $('repeat').classList.toggle('on', repeat); };
 
-audio.addEventListener('play', () => { if (metaNow) setMeta(...metaNow); });
-// v93: the iPhone app puts itself to sleep about 10 seconds after a pause, and then Play on AirPods, the lock screen or in the car did nothing.
-// The app is told when the sound starts and stops, so it can stay awake while paused (Awake in App.swift). user = you paused it yourself, not a phone call
-const tellSound = m => { try { if (window.MinMusikApp) webkit.messageHandlers.app.postMessage(m); } catch {} };
-let askedPause = false; { const p = audio.pause.bind(audio); audio.pause = () => { if (!audio.paused) askedPause = true; p(); }; }
-// v94: while paused the page plays a silent file (up to 2 hours), so the iPhone keeps the app awake and the song stays on the lock screen.
-// (Web Audio is stopped by iPhone in the background, and a sound of the app's own disturbed the music in v93.)
-// It starts only when you paused, never when a call or another app did. Start it only from the ticker below: started by a tap, iPhone would take
-// the silent file for the song, and the lock screen would show it as playing.
-let holdWant = '', holdEl = null, holdUrl = '', holdFrom = 0, holdAt = 0, pausedAt = 0, knapAt = 0, tapAt = 0, beat = Date.now(); const HOLD_MAX = 2 * 3600e3;
-const vlog = x => tellSound({ t: 'vaag', x }), holding = () => !!holdEl && !holdEl.paused;
-function holdFile() {   // one minute of silence
-  if (holdUrl) return holdUrl;
-  const n = 8000 * 60, b = new ArrayBuffer(44 + n), v = new DataView(b), w = (o, t) => [...t].forEach((c, i) => v.setUint8(o + i, c.charCodeAt(0)));
-  w(0, 'RIFF'); v.setUint32(4, 36 + n, true); w(8, 'WAVEfmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true); v.setUint32(24, 8000, true); v.setUint32(28, 8000, true); v.setUint16(32, 1, true); v.setUint16(34, 8, true); w(36, 'data'); v.setUint32(40, n, true);
-  new Uint8Array(b, 44).fill(128); return holdUrl = URL.createObjectURL(new Blob([b], { type: 'audio/wav' }));
-}
-function holdOn(why) {
-  if (!window.MinMusikApp || holding() || !audio.paused || !audio.getAttribute('src') || vidHeld || !holdFrom || Date.now() - holdFrom > HOLD_MAX) return;
-  if (holdEl) holdOff('var stoppet');
-  const h = holdEl = new Audio(holdFile()); h.loop = true;
-  h.onpause = () => { if (holdEl === h) { holdAt = Date.now(); vlog('vågen: stoppet af iPhone'); setTimeout(() => { if (holdEl === h && h.paused) holdOff('en anden bruger lyden'); }, 0);   // let go completely, or iPhone starts it again in the middle of your call
-    if (holdAt - knapAt < 2500) routeLost(); else tellSound({ t: 'vej' }); } };
-  h.play().then(() => { vlog('på pause, holdes vågen' + (why !== 'pause' ? ' (' + why + ')' : '')); tellSound({ t: 'vejnu' }); }, e => { if (holdEl === h) vlog('vågen: ' + (e && e.name)); });
-}
-function holdOff(why) { const h = holdEl; if (!h) return; if (!h.paused) holdAt = Date.now(); holdEl = null; h.pause(); h.removeAttribute('src'); h.load(); tellSound({ t: 'slip' }); vlog('slippes: ' + why); }
-// v96: another app has the sound or the microphone (a call, talking to Claude): never disturb it. Starts again next time you pause the music
-function soundTaken(why) { holdWant = ''; holdFrom = 0; if (holdEl) holdOff(why || 'en anden bruger lyden'); }
-let holdPos = -1, holdStill = 0;
-function holdCheck() {   // the silent file stands still: somebody else has the sound
-  if (!holding()) { holdPos = -1; holdStill = 0; return; }
-  holdStill = holdEl.currentTime === holdPos ? holdStill + 1 : 0; holdPos = holdEl.currentTime; if (holdStill >= 3) soundTaken('står stille, en anden bruger lyden');
-}
-function routeLost() {   // headphones put away: iPhone stops all sound. Only if it was ours, stay awake for the next Play
-  if (!audio.paused && Date.now() - tapAt < 4000) { vlog('høretelefoner væk: stopper'); audio.pause(); }   // never out of the loudspeaker
-  tapAt = 0;
-  const was = !audio.paused || holding(), t = Date.now() - 3000;
-  setTimeout(() => { if (!audio.paused || holding() || !(was || holdAt > t || pausedAt > t)) return; holdFrom = holdFrom || Date.now(); holdWant = 'høretelefoner væk'; }, 1200);
-}
-if (window.MinMusikApp) setInterval(() => { beat = Date.now(); if (holdEl && holdFrom && beat - holdFrom > HOLD_MAX) holdOff('2 timer på pause'); holdCheck(); if (holdWant) { const w = holdWant; holdWant = ''; holdOn(w); } }, 1000);
-audio.addEventListener('playing', () => { holdFrom = 0; holdWant = ''; setTimeout(() => { if (!audio.paused) holdOff('spiller'); }, 1500); });
-audio.addEventListener('pause', () => { pausedAt = Date.now(); if (askedPause && !audio.ended) { holdFrom = Date.now(); holdWant = 'pause'; } });
-audio.addEventListener('emptied', () => { if (!audio.getAttribute('src')) { holdFrom = 0; holdOff('intet at spille'); } });
-audio.addEventListener('play', () => { askedPause = false; tellSound({ t: 'lyd', on: true, user: true, ready: true }); });
-audio.addEventListener('pause', () => { tellSound({ t: 'lyd', on: false, user: askedPause || audio.ended, ready: !!audio.getAttribute('src') }); if (!askedPause && !audio.ended) tellSound({ t: 'vej' }); askedPause = false; });
-audio.addEventListener('emptied', () => { if (!audio.getAttribute('src')) tellSound({ t: 'lyd', on: false, user: true, ready: false }); });
-// v95: the play/pause button is one command, and iPhone reads it from the silent file: while that runs, Play arrives here as Pause.
-// When both AirPods are taken out, the same command comes, and at the same moment iPhone stops the silent file. So wait a moment and see.
-const remotePause = () => {
-  const now = Date.now(), was = audio.paused; knapAt = now;
-  if (was && holding() && now - pausedAt > 700) {
-    vlog('knap udefra på pause');
-    return setTimeout(() => { if (!audio.paused) return; if (!holding()) return vlog('høretelefoner væk: starter ikke'); tapAt = Date.now(); remotePlay(); }, 700);
-  }
-  vlog('Pause udefra' + (was ? ' (var på pause)' : '')); audio.pause();
-  if (was && now - holdAt < 2500) routeLost();
-};
+if (!NAT) audio.addEventListener('play', () => { if (metaNow) setMeta(...metaNow); });
+const tellSound = m => { try { if (window.MinMusikApp) webkit.messageHandlers.app.postMessage(m); } catch {} }, vlog = x => tellSound({ t: 'vaag', x });
+let beat = Date.now(); setInterval(() => { beat = Date.now(); }, 1000);
+const remotePause = () => audio.pause();
 // v96: a song that stands still although it "plays" (iPhone hangs in finding the place in the file, so no sound). The guard looks 2 seconds after every play:
 // first stop and start, then load the file again and find the place once it is running
 // v97: it happens when the app has just been opened and the song waits at its old place. Then the file is loaded again at once, at your first press
@@ -2099,7 +2149,7 @@ function playGuard() {
     freshFile(at);
   }, 2000);
 }
-audio.addEventListener('play', playGuard);
+if (!NAT) audio.addEventListener('play', playGuard);
 function remotePlay() {   // Play from AirPods, lock screen or car
   vlog('Play udefra kom');
   const slept = Date.now() - beat > 9000, wait = ms => new Promise(r => setTimeout(r, ms)), t0 = audio.currentTime;
@@ -2286,7 +2336,12 @@ function saveNow(force) {
   try { localStorage.nowPlaying = JSON.stringify(v); } catch {}
 }
 async function restoreNow() {
+  let st = null; if (NAT) try { st = await natAsk('stand', 'x'); } catch {}
   if (nowItem) return; let v; try { v = JSON.parse(localStorage.nowPlaying || 'null'); } catch {} if (!v) return;
+  if (st?.key) {   // v98: the player went on without the page: follow it
+    audio.adopt = st; const id = +(st.key.match(/^s(\d+)-/) || [])[1];
+    if (id && v.kind === 'song' && v.queue?.[v.qpos] !== id) { let i = v.queue?.indexOf(id, v.qpos) ?? -1; if (i < 0) i = v.queue?.indexOf(id) ?? -1; if (i >= 0) v.qpos = i; }
+  }
   if (v.kind === 'song') { queue = (v.queue || []).filter(id => byId(id)); qpos = queue.indexOf((v.queue || [])[v.qpos]); if (qpos < 0) return; await playCurrent(true, v.t); }
   else if (v.ep && v.ep.url) { if (!pods.np87) { pods.np87 = 1; savePods(); if (isHeard(v.ep.guid)) return localStorage.removeItem('nowPlaying'); }   // v87: once: an already heard episode left behind by v85
     if (v.t) pods.pos[v.ep.guid] = v.t; await playEpisode(showByUrl(v.show.url) || v.show, v.ep, true); }
@@ -2315,6 +2370,7 @@ const showByUrl = u => pods.shows.find(s => s.url === u);
 let metaNow = null;
 function setMeta(title, artist, album, img) {
   metaNow = [title, artist, album, img];
+  if (NAT) return natMeta(...metaNow);
   if (!('mediaSession' in navigator)) return;
   const art = [];
   if (img) {
@@ -2918,7 +2974,7 @@ async function playEpisode(show, e, noplay) {
   let src = PX('audio', e.url);
   if (downloaded.has(e.guid)) {
     const rec = await req(tx('readonly', 'episodes').get(e.guid));
-    if (rec) { if (currentUrl) URL.revokeObjectURL(currentUrl); currentUrl = src = URL.createObjectURL(new Blob([rec.data], { type: rec.type })); }
+    if (rec) { if (currentUrl) URL.revokeObjectURL(currentUrl); currentUrl = src = soundUrl(rec, 'e' + e.guid.slice(0, 120)); }
   } else if (!navigator.onLine) { return status('Afsnittet er ikke hentet ned, og du er offline', 3000); }
   if (pods.upnext.some(q => q.guid === e.guid)) { pods.upnext = pods.upnext.filter(q => q.guid !== e.guid); savePods(); }
   queue = []; qpos = -1; currentId = 'ep:' + e.guid;
@@ -3014,9 +3070,9 @@ function updSleep() {
   $('sleepLeft').textContent = sleepAtEnd ? 'Slut' : sleepEnd ? Math.max(1, Math.ceil((sleepEnd - Date.now()) / 60000)) + ' min' : '';
 }
 function setSleep(min) {
-  clearTimeout(sleepT); clearInterval(sleepTick); sleepEnd = 0; sleepAtEnd = false;
+  clearTimeout(sleepT); clearInterval(sleepTick); sleepEnd = 0; sleepAtEnd = false; if (NAT) audio.post('sov', { v: +min ? Date.now() + min * 60000 : 0 });
   if (min === 'end') sleepAtEnd = true;
-  else if (min) { sleepEnd = Date.now() + min * 60000; sleepT = setTimeout(() => { pauseByUser(); sleepEnd = 0; clearInterval(sleepTick); updSleep(); status('Sove-timeren stoppede afspilningen', 3000); }, min * 60000); sleepTick = setInterval(updSleep, 20000); }
+  else if (min) { sleepEnd = Date.now() + min * 60000; sleepT = setTimeout(() => { if (!NAT || Date.now() - sleepEnd < 3000) pauseByUser(); sleepEnd = 0; clearInterval(sleepTick); updSleep(); status('Sove-timeren stoppede afspilningen', 3000); }, min * 60000); sleepTick = setInterval(updSleep, 20000); }
   updSleep(); if (min) status(min === 'end' ? 'Stopper når afsnittet/sangen er slut' : `Stopper om ${min} min`, 2000);
 }
 $('npSleep').onclick = () => sheet('Sove-timer', [
@@ -3128,7 +3184,7 @@ function pickIcon() {
   const cur = iconNo(), app = window.MinMusikApp && window.webkit?.messageHandlers?.app;
   const set = n => {
     if (n) localStorage.setItem('mmIcon', n); else localStorage.removeItem('mmIcon');
-    $('iconLink').href = n ? 'icons/ikon-' + n + '-180.png' : 'apple-touch-icon.png?v=97';
+    $('iconLink').href = n ? 'icons/ikon-' + n + '-180.png' : 'apple-touch-icon.png?v=98';
     $('mfLink').href = n ? 'icons/m-' + n + '.webmanifest' : 'manifest.webmanifest';
     if (app) { app.postMessage({ t: 'icon', n }); return; }   // iPhone viser selv en besked om det nye ikon
     dialog({ title: 'Ikon valgt', alert: true, ok: 'OK',
@@ -3136,7 +3192,7 @@ function pickIcon() {
         ? 'iPhone skifter ikke ikonet på en web-app, der allerede ligger på hjemmeskærmen. Vælg ikonet i Safari, lige før du trykker Del → Føj til hjemmeskærm.'
         : 'Tryk nu Del → Føj til hjemmeskærm, så bruges dette ikon.' });
   };
-  sheet('App-ikon', ICONS.map(([n, name]) => [name, () => set(n), '', n ? 'icons/ikon-' + n + '-180.png' : 'icon-192.png?v=97', cur === n ? '✓ Valgt' : '']));
+  sheet('App-ikon', ICONS.map(([n, name]) => [name, () => set(n), '', n ? 'icons/ikon-' + n + '-180.png' : 'icon-192.png?v=98', cur === n ? '✓ Valgt' : '']));
 }
 $('setBtn').onclick = () => sheet(`Indstillinger · version ${APP_VERSION}`, [
   ['Gem backup', saveBackup],
@@ -3546,8 +3602,8 @@ addEventListener('message', ev => {   // the player tells when a video is playin
 ytTabShow();
 
 // ---------- v44: version, "Nyt i denne version", error log, backup reminder, car view ----------
-const APP_VERSION = 97;
-const WHATS_NEW = [...(window.MinMusikApp ? ['Rettet: appen forstyrrer ikke længere opkald og samtaler, når musikken er på pause'] : []), 'Rettet: der er nu lyd ved første tryk på Play, når appen lige er åbnet', ...(window.MinMusikApp ? ['Widgets: hold fingeren på hjemmeskærmen, tryk Rediger → Tilføj widget, og søg efter D\'s Musik'] : []), 'Rettet: Play på låseskærm og AirPods virker nu ved første tryk efter en pause, og musikken fortsætter, når du sætter en AirPod i igen', ...(window.MinMusikApp ? ['Rettet: besked om nye podcast-afsnit, mens appen er lukket'] : []), 'Dagens mix: samme sange hele dagen, men ny rækkefølge hver gang du starter det', 'Play på AirPods, låseskærm og i bilen virker nu også, når musikken har været på pause i op til 2 timer', 'Podcasts: tryk på "afspillet" under navnet for at se de afsnit, du har hørt', 'Podcasts: det rigtige antal afsnit, og ret selv, hvor mange du har hørt, under podcastens tandhjul'];
+const APP_VERSION = 98;
+const WHATS_NEW = [...(NAT ? ['Nyt: musikken spilles nu af iPhones egen afspiller, ligesom i andre musikapps', 'Play på AirPods, låseskærm og i bilen virker også efter en lang pause', 'Musikken fortsætter efter en samtale'] : []), 'Rettet: der er nu lyd ved første tryk på Play, når appen lige er åbnet', ...(window.MinMusikApp ? ['Widgets: hold fingeren på hjemmeskærmen, tryk Rediger → Tilføj widget, og søg efter D\'s Musik'] : []), 'Rettet: Play på låseskærm og AirPods virker nu ved første tryk efter en pause, og musikken fortsætter, når du sætter en AirPod i igen', ...(window.MinMusikApp ? ['Rettet: besked om nye podcast-afsnit, mens appen er lukket'] : []), 'Dagens mix: samme sange hele dagen, men ny rækkefølge hver gang du starter det', 'Play på AirPods, låseskærm og i bilen virker nu også, når musikken har været på pause i op til 2 timer', 'Podcasts: tryk på "afspillet" under navnet for at se de afsnit, du har hørt', 'Podcasts: det rigtige antal afsnit, og ret selv, hvor mange du har hørt, under podcastens tandhjul'];
 // Error log: the app keeps its last errors (never your songs or data) so they can be sent to Claude
 function logErr(msg, real) { try { const l = JSON.parse(localStorage.errLog || '[]'); l.push({ t: new Date().toISOString().slice(0, 16), v: APP_VERSION, m: String(msg).slice(0, 220) });
   localStorage.errLog = JSON.stringify(l.slice(-30));
@@ -3567,7 +3623,7 @@ async function copyReport() {
   const txt = [`Min Musik v${APP_VERSION}`, `Hjemmeskærm: ${navigator.standalone ? 'ja' : 'nej'}`, `Enhed: ${navigator.userAgent.replace(/\) .*/, ')')}`,
     `Sange: ${songs.length} · Playlister: ${meta.playlists.length} · Favoritter: ${meta.favs.length}`,
     ...pods.shows.map(x => `- ${x.title}: nyeste ${x.eps && x.eps[0] ? new Date(x.eps[0].date).toISOString().slice(0, 10) : '?'}, hentet ${x.ok ? new Date(x.ok).toISOString().slice(5, 16) : 'aldrig'}, ${x.diag || ''}${x.err ? ' FEJL: ' + x.err : ''}${x.dlNote ? ', ' + x.dlNote : ''}`),
-    ...(wakeInfo?.vaag?.length ? ['', 'Vågen på pause:', ...wakeInfo.vaag] : []),
+    ...(wakeInfo?.vaag?.length ? ['', 'Afspilleren:', ...wakeInfo.vaag] : []),
     ...(wakeInfo?.widgets ? ['', 'Widgets: ' + wakeInfo.widgets] : []),
     ...(wakeInfo ? ['', `Notifikationer: ${wakeInfo.besked ? 'tilladt' : 'IKKE TILLADT'} · opdater i baggrunden: ${wakeInfo.baggrund ? 'til' : 'FRA'}${wakeInfo.spare ? ' · strømbesparelse er TIL' : ''} · holder øje med ${wakeInfo.podcasts}`, ...(wakeInfo.log.length ? wakeInfo.log : ['ikke vækket endnu'])] : []),
     '', 'Låseskærm-knapper: ' + lockLog + ' · bjælke meldt ' + barN + ' gange' + (posErr ? ' · plads afvist: ' + posErr : ''), '', 'Spolinger:', ...(JSON.parse(localStorage.seekLog || '[]').length ? JSON.parse(localStorage.seekLog) : ['ingen endnu']),
