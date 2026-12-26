@@ -2,6 +2,7 @@
 # Prøvestarter appen på en simuleret iPhone: bliver den åben, og vises siden?
 # Brug: start.sh <mappe med repoet> <navn>. Skriver billede, resultat og evt. nedbrudsrapport til test-ud/.
 set -o pipefail
+[ "$KUN" = podcast ] && PODCAST=${PODCAST:-The Daily}
 HER=$(cd "$(dirname "$0")" && pwd); REPO=$1; NAVN=$2; UD=$PWD/test-ud; mkdir -p "$UD"
 cd "$REPO/ios" && mkdir -p web && cp ../*.html ../sw.js ../*.webmanifest ../*.png web/ && cp -R ../icons web/; echo '{"prøve":1}' > web/mine-tal.json
 A=MinMusik/Assets.xcassets/AppIcon.appiconset; mkdir -p $A; sips -s format png -z 1024 1024 ikon-1024.png --out $A/icon.png >/dev/null
