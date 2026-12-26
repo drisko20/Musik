@@ -1332,7 +1332,7 @@ function saveMeta() { try { localStorage.setItem('minmusik-meta', JSON.stringify
 // ---------- State ----------
 const $ = id => document.getElementById(id);
 const audio = $('audio');
-let songs = [], tab = 'all', openPl = null, openGrp = null;   // v61: openGrp = an open album or artist
+let songs = [], tab = 'all', openPl = null, openGrp = null, musStat = false;   // v61: openGrp = an open album or artist · v90: musStat = the music statistics are open
 // v42: open where you left off (tab, playlist and scroll position)
 const lastPlace = (() => { try { return JSON.parse(localStorage.view || '{}'); } catch { return {}; } })();
 if (['home', 'all', 'fav', 'pl', 'pod', ...((localStorage.ytCh || '[]') !== '[]' ? ['yt'] : [])].includes(lastPlace.tab)) { tab = lastPlace.tab; openPl = lastPlace.openPl || null; } else tab = 'home';   // v62: new phones start on Hjem
@@ -1394,6 +1394,7 @@ function render() {
   rowsToken++; $('podx').textContent = ''; $('statBtn').classList.add('hidden'); $('list').classList.remove('sbars', 'bars', 'yt');
   if (tab === 'pod') return renderPod();
   if (tab === 'yt') return renderYT();
+  if (musStat) return renderStats(true);
   $('queueBtn').classList.add('hidden'); $('search').placeholder = 'Søg';   // v87: these two belong to Podcasts and stayed behind in the other tabs
   $('bellBtn').classList.add('hidden'); $('syncBtn').classList.toggle('hidden', tab !== 'all'); $('setBtn').classList.toggle('hidden', tab !== 'all' && tab !== 'home'); $('syncBtn').classList.add('hidden'); $('sortBtn').classList.toggle('hidden', !(tab === 'all' || tab === 'fav')); $('backLabel').textContent = 'Playlister'; $('title').classList.remove('long');
   const pl = openPl && meta.playlists.find(p => p.id === openPl);
@@ -1823,13 +1824,13 @@ $('addBtn').onclick = () => {
     ['Vælg enkelte sange', () => $('file').click()],
   ]);
 };
-$('back').onclick = () => { if (tab === 'all' && openGrp) openGrp = null; else openPl = null; render(); };
+$('back').onclick = () => { if (musStat) musStat = false; else if (tab === 'all' && openGrp) openGrp = null; else openPl = null; render(); };
 // v37: tab taps feel instant: the pill moves at once, the list is built on the next frame,
 // and quick taps in a row only build the last tab (no glide while tapping fast)
 let tabFrame = 0, lastTabTap = 0;
 document.querySelectorAll('nav button').forEach(b => b.onclick = () => {
   const now = performance.now(); fastTabs = now - lastTabTap < 450; lastTabTap = now;
-  tab = b.dataset.tab; openPl = null; openGrp = null; openPod = null;
+  tab = b.dataset.tab; openPl = null; openGrp = null; openPod = null; musStat = false;
   document.querySelectorAll('nav button').forEach(x => x.classList.toggle('active', x === b)); movePill();
   cancelAnimationFrame(tabFrame);
   tabFrame = requestAnimationFrame(() => { tabFrame = 0; if (tab === 'pod') refreshPods(false); if (tab === 'yt') loadYT(); $('search').value = ''; render(TOP); });
@@ -2906,6 +2907,7 @@ function backupData() {
     playlists: meta.playlists.map(p => ({ name: p.name, songs: p.songs.map(byId).filter(Boolean).map(key) })),
     pods: { shows: pods.shows.map(s => ({ url: s.url, title: s.title, image: s.image, since: s.since, ...Object.fromEntries(['dl', 'rate', 'skip', 'skipEnd', 'quiet', 'toQ'].filter(k => s[k] != null).map(k => [k, s[k]])) })), removed: pods.removed, pos: pods.pos, played: pods.played,
       upnext: pods.upnext, hidden: pods.hidden, skip: pods.skip || {}, stats: pstat, lastAt: pods.lastAt || {}, dlAll: dlAll(), skipF: meta.skipF, skipB: meta.skipB },
+    ...(mstat.n.length ? { music: mstat } : {}),
     ...(ytCh.length ? { yt: { ch: ytCh, seen: [...ytSeen], hidden: [...ytHidden] } } : {}),
  };
 }
@@ -2957,6 +2959,11 @@ function loadBackup() {
     }
     savePods(); updateBadges();
     localStorage.mmOwner = '1';   // v46: your backup = your phone
+    if (b.music && Array.isArray(b.music.n)) {   // v90: music statistics: the highest number wins, so nothing is counted twice
+      const no = b.music.n.slice(0, 20000).map(x => Array.isArray(x) && typeof x[0] === 'string' ? musNo(x[0].slice(0, 400), String(x[1] || '').slice(0, 200), String(x[2] || '').slice(0, 200)) : -1);
+      for (const [k, o] of Object.entries(b.music.d || {})) if (/^\d{4}-\d\d-\d\d$/.test(k) && o && typeof o === 'object') { const day = mstat.d[k] = mstat.d[k] || {}; for (const [i, v] of Object.entries(o)) if (no[i] >= 0) day[no[i]] = Math.max(day[no[i]] || 0, Math.min(86400, Math.max(0, +v || 0))); }
+      saveMus();
+    }
     const nyt = ytRestore(b.yt);
     status(`Backup gendannet: ${pods.shows.length} podcasts${nyt ? ` og ${ytCh.length} YouTube-kanaler` : ''}`, 2500); updateQueueBadge(); render(); refreshPods(true);
   };
@@ -2985,6 +2992,7 @@ function pickIcon() {
 $('setBtn').onclick = () => sheet(`Indstillinger · version ${APP_VERSION}`, [
   ['Gem backup', saveBackup],
   ['Gendan backup', loadBackup],
+  ['Lyttestatistik', () => { musStat = true; statPick = null; render(TOP); }],
   ['Lagerplads', storageInfo],
   ['App-ikon', pickIcon],
   ['Hent podcasts automatisk', pickDlAll],
@@ -3043,7 +3051,7 @@ $('npQueue').onclick = () => {
 };
 function removeFromQueue(guid) { pods.upnext = pods.upnext.filter(q => q.guid !== guid); savePods(); updateQueueBadge(); render(); }
 function updateQueueBadge() { const n = pods.upnext.length; $('queueBadge').textContent = n; $('queueBadge').classList.toggle('hidden', !n); }
-$('statBtn').onclick = () => { openPod = '__stats'; render(TOP); };
+$('statBtn').onclick = () => { statPick = null; openPod = '__stats'; render(TOP); };
 $('queueBtn').onclick = () => { openPod = '__queue'; render(TOP); };
 // ---------- v86: lyttetid (podcasts). Tælles og gemmes kun på telefonen. ----------
 // n: [adresse, titel, billede] · d: dag -> { nummer i n: sekunder } · g: hørte afsnit, der er gledet ud af feedet [antal, sekunder]
@@ -3069,6 +3077,18 @@ audio.addEventListener('timeupdate', () => {
 });
 ['pause', 'ended'].forEach(ev => audio.addEventListener(ev, saveStat)); addEventListener('pagehide', saveStat);
 document.addEventListener('visibilitychange', () => { if (document.hidden) saveStat(); });
+// v90: the same for music. n: [key, title, artist] · d: day -> { number in n: seconds }. The key is title|artist, so it also fits on a new phone
+const mstat = (() => { let o; try { o = JSON.parse(localStorage.musStats); } catch {} o = o && typeof o === 'object' ? o : {}; return { n: Array.isArray(o.n) ? o.n : [], d: o.d && typeof o.d === 'object' ? o.d : {} }; })();
+const songKey = s => (s.name + '|' + (s.artist || '')).toLowerCase(), saveMus = () => { if (mstat.n.length) try { localStorage.musStats = JSON.stringify(mstat); } catch (e) { console.warn(e); } };
+function musNo(key, name, artist) { let i = mstat.n.findIndex(x => x[0] === key); if (i < 0) i = mstat.n.push([key, name, artist]) - 1; return i; }
+let msT = null, msW = 0, msId = null, msSaved = 0;
+audio.addEventListener('timeupdate', () => {
+  const t = audio.currentTime, w = Date.now(), id = nowItem?.kind === 'ep' ? null : currentId, same = id != null && id === msId && msT != null, d = t - msT, gone = (w - msW) / 1000; msT = t; msW = w; msId = id;
+  if (!same || audio.paused || d <= 0) return; const rate = audio.playbackRate || 1; if (d > gone * rate * 1.3 + 1.5) return;   // a jump, not listening
+  const s = byId(id); if (!s) return; const no = musNo(songKey(s), s.name, s.artist || ''), k = dayKey(), day = mstat.d[k] = mstat.d[k] || {}; day[no] = Math.round(((day[no] || 0) + d / rate) * 10) / 10;
+  if (w - msSaved > 15000) { msSaved = w; saveMus(); }
+});
+['pause', 'ended'].forEach(ev => audio.addEventListener(ev, saveMus)); addEventListener('pagehide', saveMus); document.addEventListener('visibilitychange', () => { if (document.hidden) saveMus(); });
 // heard episodes that disappear (too old for the feed, or you unsubscribe) still count
 function statGone(show, eps) {
   const l = eps.filter(e => isHeard(e.guid)); if (!l.length) return;
@@ -3088,10 +3108,11 @@ async function priorTime() {
   if (!v && !/^\s*0/.test(a)) return status('Skriv for eksempel: 82 dage 15 timer', 3000);
   pstat.p = Math.min(v, 100 * 365 * 86400); saveStat(); render();
 }
-function renderStats() {
-  $('title').textContent = 'Lyttetid'; $('title').classList.remove('long'); $('back').classList.remove('hidden'); $('plMenu').classList.add('hidden');
+function renderStats(mus) {   // mus: the music statistics (from Indstillinger), otherwise podcasts
+  const st = mus ? mstat : pstat;
+  $('title').textContent = mus ? 'Lyttestatistik' : 'Lyttetid'; if (mus) $('backLabel').textContent = tab === 'home' ? 'Hjem' : 'Bibliotek'; $('title').classList.remove('long'); $('back').classList.remove('hidden'); $('plMenu').classList.add('hidden');
   ['addBtn', 'bellBtn', 'queueBtn', 'syncBtn', 'setBtn', 'sortBtn', 'searchWrap'].forEach(id => $(id).classList.add('hidden'));
-  document.querySelectorAll('nav button').forEach(b => b.classList.toggle('active', b.dataset.tab === 'pod'));
+  document.querySelectorAll('nav button').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
   const list = $('list'), px = $('podx'); list.innerHTML = ''; list.classList.remove('grid', 'bars', 'sbars', 'home', 'agrid'); setEmpty('');
   const el = (c, t, p) => { const x = div(c); if (t != null) x.textContent = t; if (p) p.append(x); return x; };
   const seg = el('lseg', null, px); [['uge', 'Uge'], ['md', 'Måned'], ['aar', 'År'], ['alt', 'Altid']].forEach(([k, l]) => {
@@ -3102,19 +3123,19 @@ function renderStats() {
   if (statSpan === 'uge') bars = Array.from({ length: 7 }, (_, i) => { const d = new Date(Y, M, now.getDate() - (now.getDay() + 6) % 7 + i), b = dayBar(d); b[0] = 'MTOTFLS'[i]; return b; });
   else if (statSpan === 'md') bars = Array.from({ length: new Date(Y, M + 1, 0).getDate() }, (_, i) => { const b = dayBar(new Date(Y, M, i + 1)); if (i % 7) b[0] = ''; return b; });
   else if (statSpan === 'aar') bars = Array.from({ length: 12 }, (_, i) => ['JFMAMJJASOND'[i], loc(new Date(Y, i, 1), { month: 'long', year: 'numeric' }), dayKey(new Date(Y, i, 1)).slice(0, 7)]);
-  else { const from = Math.min(Y, ...Object.keys(pstat.d).map(k => +k.slice(0, 4)).filter(Boolean)); for (let y = Math.max(from, Y - 11); y <= Y; y++) bars.push([y, String(y), String(y)]); }
+  else { const from = Math.min(Y, ...Object.keys(st.d).map(k => +k.slice(0, 4)).filter(Boolean)); for (let y = Math.max(from, Y - 11); y <= Y; y++) bars.push([y, String(y), String(y)]); }
   const by = {}, val = bars.map(() => 0); let days = 0;
-  for (const [k, o] of Object.entries(pstat.d)) {
+  for (const [k, o] of Object.entries(st.d)) {
     const i = bars.findIndex(b => k.startsWith(b[2])); if (i < 0) continue; let sum = 0;
     for (const [no, s] of Object.entries(o)) { const v = +s || 0; sum += v; if (statPick == null || statPick === i) by[no] = (by[no] || 0) + v; }
     val[i] += sum; if (sum >= 60) days++;
   }
-  const old = statSpan === 'alt' ? pstat.p : 0, total = val.reduce((a, b) => a + b, 0), max = Math.max(...val);
+  const old = statSpan === 'alt' && !mus ? pstat.p : 0, total = val.reduce((a, b) => a + b, 0), max = Math.max(...val);
   const card = el('stcard', null, px), names = { uge: 'Denne uge', md: loc(now, { month: 'long' }), aar: String(Y), alt: old ? 'I alt, med tiden fra før' : 'Siden du begyndte at bruge appen' };
   el('stlab', statPick == null ? names[statSpan] : bars[statPick][1], card);
   el('stbig', statPick == null ? (total + old >= 172800 && statSpan === 'alt' ? dh(total + old) : hm(total + old)) : hm(val[statPick]), card);
-  el('stlab', statPick == null ? (old && !days ? `${hm(old)} fra en anden app` : days ? `${hm(total / days)} i snit · ${days} ${days === 1 ? 'dag' : 'dage'} med podcasts` : 'Tiden tælles, når du lytter i appen') : 'Tryk igen for at se det hele', card);
-  if (statSpan === 'alt') { const b = btn(pstat.p ? 'Ret tid fra en anden app' : 'Læg tid til fra en anden app', 'stadd', priorTime); card.append(b); }
+  el('stlab', statPick == null ? (old && !days ? `${hm(old)} fra en anden app` : days ? `${hm(total / days)} i snit · ${days} ${days === 1 ? 'dag' : 'dage'} med ${mus ? 'musik' : 'podcasts'}` : 'Tiden tælles, når du lytter i appen') : 'Tryk igen for at se det hele', card);
+  if (statSpan === 'alt' && !mus) { const b = btn(pstat.p ? 'Ret tid fra en anden app' : 'Læg tid til fra en anden app', 'stadd', priorTime); card.append(b); }
   if (max >= 30 && bars.length > 1) {
     const ch = el('stbars', null, card); ch.classList.toggle('many', bars.length > 12);
     bars.forEach((b, i) => { const c = document.createElement('button'); c.setAttribute('aria-label', `${b[1]}: ${hm(val[i])}`); c.classList.toggle('off', statPick != null && statPick !== i); c.setAttribute('aria-pressed', statPick === i);
@@ -3123,24 +3144,32 @@ function renderStats() {
   }
   const table = (title, rows, fmtV) => {   // [show, value, small line]
     if (!rows.length) return; el('sechd', title, px); const box = el('stcard strows', null, px), top = rows[0][1];
-    rows.slice(0, 10).forEach(([s, v, sub]) => { const r = el('strow', null, box), a = el('art', null, r); setCover(a, s); a.textContent = '';
+    rows.slice(0, 10).forEach(([s, v, sub]) => { const r = el('strow', null, box), a = el('art', null, r); if (mus) setArt(a, s.title, 18, 'note', s.cover); else { setCover(a, s); a.textContent = ''; }
       const t = el('t', null, r); el('nm', s.title, t); const tr = el('tr', null, t), f = document.createElement('i'); f.style.width = Math.max(2, v / top * 100) + '%'; tr.append(f); if (sub) el('sub', sub, t); el('v', fmtV(v), r); });
   };
   const info = no => { const n = pstat.n[no] || ['', 'Ukendt', '']; return showByUrl(n[0]) || { url: n[0], title: n[1], image: n[2] }; };
-  table('Mest lyttet til', Object.entries(by).filter(x => x[1] >= 30).sort((a, b) => b[1] - a[1]).map(([no, v]) => [info(no), v]), hm);
+  if (mus) {
+    const mine = new Map(songs.map(s => [songKey(s), s])), art = {}, cov = {}, rows = Object.entries(by).filter(x => x[1] >= 1 && mstat.n[x[0]]).sort((a, b) => b[1] - a[1]);
+    songs.forEach(s => { const k = (s.artist || '').toLowerCase(); if (s.cover && !cov[k]) cov[k] = s.cover; });
+    rows.forEach(([no, v]) => { const n = mstat.n[no], k = (n[2] || '').toLowerCase(); if (!k) return; (art[k] = art[k] || [{ title: n[2], cover: cov[k] }, 0])[1] += v; });
+    table('Mest hørte sange', rows.filter(x => x[1] >= 30).map(([no, v]) => [{ title: mstat.n[no][1], cover: mine.get(mstat.n[no][0])?.cover }, v, mstat.n[no][2]]), hm);
+    table('Mest hørte kunstnere', Object.values(art).filter(x => x[1] >= 30).sort((a, b) => b[1] - a[1]), hm);
+    if (statSpan === 'alt') table('Flest afspilninger', songs.filter(s => (meta.plays || {})[s.id] > 0).sort((a, b) => meta.plays[b.id] - meta.plays[a.id]).map(s => [{ title: s.name, cover: s.cover }, meta.plays[s.id], s.artist]), v => v + (v === 1 ? ' gang' : ' gange'));
+  } else table('Mest lyttet til', Object.entries(by).filter(x => x[1] >= 30).sort((a, b) => b[1] - a[1]).map(([no, v]) => [info(no), v]), hm);
   // activity: the last 25 weeks, one square a day (stronger blue = more)
-  if (Object.keys(pstat.d).length) {
+  if (Object.keys(st.d).length) {
     el('sechd', 'Aktivitet', px); const c = el('stcard', null, px), g = el('heat', null, c), W = 25, start = new Date(Y, M, now.getDate() - (now.getDay() + 6) % 7 - (W - 1) * 7);
     const lvl = v => v < 60 ? 0 : v < 1200 ? 1 : v < 2700 ? 2 : v < 5400 ? 3 : 4; let last = -1, act = 0, lastCol = -9;
     ['Man', '', 'Ons', '', 'Fre', '', 'Søn'].forEach((t, i) => { const x = el('hl', t, g); x.style.gridArea = `${i + 2}/1`; });
     for (let w = 0; w < W; w++) for (let i = 0; i < 7; i++) {
       const d = new Date(start.getFullYear(), start.getMonth(), start.getDate() + w * 7 + i); if (d > now) break;
       if (!i && d.getMonth() !== last) { last = d.getMonth(); if (w - lastCol >= 3 && w < W - 2) { lastCol = w; const x = el('hm', loc(d, { month: 'short' }).replace('.', ''), g); x.style.gridArea = `1/${w + 2}/auto/span 3`; } }
-      const v = Object.values(pstat.d[dayKey(d)] || {}).reduce((a, b) => a + (+b || 0), 0), x = el('hc l' + lvl(v), null, g); x.style.gridArea = `${i + 2}/${w + 2}`; if (v >= 60) act++;
+      const v = Object.values(st.d[dayKey(d)] || {}).reduce((a, b) => a + (+b || 0), 0), x = el('hc l' + lvl(v), null, g); x.style.gridArea = `${i + 2}/${w + 2}`; if (v >= 60) act++;
     }
     g.setAttribute('role', 'img'); g.setAttribute('aria-label', `Du har lyttet ${act} dage de sidste ${W} uger`);
     const k = el('hkey', null, c); k.append('Mindre'); for (let i = 0; i < 5; i++) el('hc l' + i, null, k); k.append('Mere');
   }
+  if (mus) return;
   const S = [['Spring frem', 'skip'], ['Højere hastighed', 'fast'], ['Start og slut sprunget over', 'auto']].map(([t, k]) => [t, +pstat.s[k] || 0]).filter(x => x[1] >= 30);
   if (S.length) {
     el('sechd', 'Sparet tid', px); const c = el('stcard strows', null, px);
@@ -3347,7 +3376,7 @@ ytTabShow();
 
 // ---------- v44: version, "Nyt i denne version", error log, backup reminder, car view ----------
 const APP_VERSION = 90;
-const WHATS_NEW = ['Dagens mix skifter helt hver dag: nye sange blandet med dem, du hører mindst', 'YouTube er tilbage: de nyeste videoer fra dine kanaler. Fanen ses kun, når du selv har lagt kanaler ind', 'YouTube: søg efter nye kanaler og følg dem under +', 'Statistik viser kun det, appen selv har målt, mens du lyttede', 'Studiemikrofonen er nu appens faste ikon, også i SideStore', 'Podcasts kan opdateres igen, også når telefonen har sovet hele natten', 'Appen kigger oftere efter nye afsnit: når telefonen lader, og mens du lytter', 'Gem backup ligger nu også under + i Podcasts og har alt med: podcasts, hvor langt du er, hørte afsnit, kø og statistik'];
+const WHATS_NEW = ['Ny lyttestatistik for musik under tandhjulet: sange, kunstnere og tid', 'Dagens mix skifter helt hver dag: nye sange blandet med dem, du hører mindst', 'YouTube er tilbage: de nyeste videoer fra dine kanaler. Fanen ses kun, når du selv har lagt kanaler ind', 'YouTube: søg efter nye kanaler og følg dem under +', 'Statistik viser kun det, appen selv har målt, mens du lyttede', 'Studiemikrofonen er nu appens faste ikon, også i SideStore', 'Podcasts kan opdateres igen, også når telefonen har sovet hele natten', 'Appen kigger oftere efter nye afsnit: når telefonen lader, og mens du lytter', 'Gem backup ligger nu også under + i Podcasts og har alt med: podcasts, hvor langt du er, hørte afsnit, kø og statistik'];
 // Error log: the app keeps its last errors (never your songs or data) so they can be sent to Claude
 function logErr(msg, real) { try { const l = JSON.parse(localStorage.errLog || '[]'); l.push({ t: new Date().toISOString().slice(0, 16), v: APP_VERSION, m: String(msg).slice(0, 220) });
   localStorage.errLog = JSON.stringify(l.slice(-30));
@@ -3561,8 +3590,8 @@ function addReorder(tile) {
 let lastView = '';
 // Screen changes glide like in iOS: tabs slide sideways, opening a playlist slides in from the right
 const TABS = ['home', 'all', 'fav', 'pl', 'pod', 'yt'];
-const viewKey = () => tab + '|' + (openPl || '') + '|' + (openGrp ? openGrp.kind + ':' + openGrp.key : '') + '|' + (tab === 'all' ? meta.libView || '' : '') + '|' + (openPod || '');
-const viewDepth = () => openPod?.startsWith('__set:') ? 2 : openPl || openPod || (tab === 'all' && openGrp) ? 1 : 0;
+const viewKey = () => tab + '|' + (openPl || '') + '|' + (openGrp ? openGrp.kind + ':' + openGrp.key : '') + '|' + (tab === 'all' ? meta.libView || '' : '') + '|' + (openPod || '') + (musStat ? '|stat' : '');
+const viewDepth = () => openPod?.startsWith('__set:') ? 2 : musStat || openPl || openPod || (tab === 'all' && openGrp) ? 1 : 0;
 let lastTab = tab, lastDepth = 0, vtBusy = false;
 function movePill() {
   const b = document.querySelector('nav button.active'), p = document.querySelector('nav .pill'); if (!b || !p) return;
