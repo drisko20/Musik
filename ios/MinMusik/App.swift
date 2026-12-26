@@ -131,7 +131,7 @@ enum Billeder {
             guard Lager.mappe != nil else { DispatchQueue.main.async { status = "intet fælles lager (blev widgets fjernet ved installationen?)" }; return }
             for (n, v) in img where n.range(of: "^[a-z]{2,4}[0-9]?$", options: .regularExpression) != nil {
                 if let l = v as? [String] { mosaik(l.prefix(18).compactMap { Data(base64Encoded: $0) }, n) }
-                else if let b = v as? String, let g = Data(base64Encoded: b).flatMap({ lille($0, n == "nu" ? 480 : 220) }) { gem(g, n) }
+                else if let b = v as? String, !b.isEmpty, let g = Data(base64Encoded: b).flatMap({ lille($0, n == "nu" ? 480 : 220) }) { gem(g, n) }
                 else { tone[n] = nil; if let u = Lager.fil(n + ".jpg") { try? FileManager.default.removeItem(at: u) } }
             }
             s.tone = tone; Lager.skriv(s)
@@ -173,7 +173,7 @@ struct Proeve: View {
     func f<V: View>(_ b: CGFloat, _ h: CGFloat, _ t: String?, _ v: V) -> some View { v.frame(width: b, height: h).background { Vis.bund(t.flatMap { e.s.tone[$0] }) }.clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous)) }
     var body: some View {
         VStack(spacing: 8) {
-            HStack(spacing: 10) { f(140, 140, "nu", NuView(e: e, small: true)); f(140, 140, "mix", MixView(e: e)); }
+            HStack(spacing: 10) { f(140, 140, "nu", NuView(e: e, small: true)); f(140, 140, "mix", MixView(e: e, small: true)) }
             f(338, 158, e.s.now?.pic, NuView(e: e, small: false)); f(338, 100, "mix", MixView(e: e))
             f(338, 300, e.s.cont?.pic, PodView(e: e))
             HStack(spacing: 10) { LaasMix().frame(width: 62, height: 62).clipShape(Circle()); LaasNye(e: e).frame(width: 62, height: 62).clipShape(Circle()); LaasPod(e: e).frame(width: 160, height: 62) }

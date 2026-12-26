@@ -3546,7 +3546,7 @@ document.addEventListener('visibilitychange', () => { if (window.MinMusikApp && 
 // A press on a widget. The app calls this, and gets a short answer for the error report
 async function widgetDo(w) {
   const wait = ms => new Promise(r => setTimeout(r, ms)), go = t => { closeSheet(); closeNP(); document.querySelector(`nav [data-tab="${t}"]`).click(); };
-  const start = async f => { if ($('yv').classList.contains('open') || vidHeld) { closeVideo(); for (let k = 0; k < 20 && (k < 4 || vidHeld); k++) await wait(150); } await f(); for (let i = 0; i < 2; i++) { for (let k = 0; k < 20 && (audio.paused || audio.readyState < 2); k++) await wait(150); if (!audio.paused) break; await audio.play().catch(() => {}); } };
+  const start = async f => { if ($('yv').classList.contains('open') || vidHeld) { closeVideo(); for (let k = 0; k < 20 && (k < 4 || vidHeld); k++) await wait(150); } await Promise.race([f(), wait(2500)]); for (let i = 0; i < 2; i++) { for (let k = 0; k < 20 && (audio.paused || audio.readyState < 2); k++) await wait(150); if (!audio.paused) break; await Promise.race([audio.play().catch(() => {}), wait(1500)]); } };
   const playPod = x => { if (!x) return; if (nowItem?.guid === x[1].guid && audio.src) return audio.play().catch(() => {}); return playEpisode(x[0], x[1]); };
   if (w === 'pause') audio.pause();
   else if (w === 'play') await start(() => nowItem && audio.src ? audio.play().catch(() => {}) : startMix());

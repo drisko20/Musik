@@ -32,7 +32,7 @@ struct MixWidget: Widget {
 struct MixFlade: View {
     @Environment(\.widgetFamily) var f; let e: Tid
     var body: some View {
-        Group { if f == .accessoryCircular { LaasMix() } else { MixView(e: e) } }
+        Group { if f == .accessoryCircular { LaasMix() } else { MixView(e: e, small: f == .systemSmall) } }
             .widgetURL(URL(string: "dsmusik://mix")).containerBackground(for: .widget) { Vis.bund(e.s.tone["mix"]) }
     }
 }

@@ -77,7 +77,8 @@ enum Vis {
         let f = DateFormatter(); f.locale = Locale(identifier: "da_DK"); f.dateFormat = "d. MMM"; return f.string(from: d)
     }
     static func bund(_ t: [Double]?) -> some View {
-        let c = t?.count == 3 ? t! : [0.20, 0.22, 0.28]
+        var c = t?.count == 3 ? t! : [0.20, 0.22, 0.28]
+        let m = (c[0] + c[1] + c[2]) / 3; c = c.map { Swift.min(1, Swift.max(0, m + ($0 - m) * 2.4)) }   // mere af coverets farve
         func f(_ k: Double, _ plus: Double) -> Color { Color(red: Swift.min(1, c[0] * k + plus), green: Swift.min(1, c[1] * k + plus), blue: Swift.min(1, c[2] * k + plus)) }
         return LinearGradient(colors: [f(0.62, 0.10), f(0.30, 0.03)], startPoint: .topLeading, endPoint: .bottomTrailing)
     }
@@ -164,18 +165,19 @@ struct NuView: View {
 // B: Dagens mix
 @available(iOS 17.0, *)
 struct MixView: View {
-    let e: Tid
+    let e: Tid; var small = false
     var body: some View {
         ZStack(alignment: .bottomLeading) {
             Cover(pic: "mix")
             LinearGradient(colors: [.black.opacity(0.10), .black.opacity(0.84)], startPoint: .top, endPoint: .bottom)
-            HStack(spacing: 12) {
-                Rund(what: "mix", icon: "play.fill", size: 48, name: "Afspil Dagens mix")
+            let l = small ? AnyLayout(VStackLayout(alignment: .leading, spacing: 9)) : AnyLayout(HStackLayout(spacing: 12))
+            l {
+                Rund(what: "mix", icon: "play.fill", size: small ? 42 : 48, name: "Afspil Dagens mix")
                 VStack(alignment: .leading, spacing: 1) {
-                    Text("Dagens mix").font(.system(size: 19, weight: .semibold)).foregroundStyle(.white)
-                    Text(e.s.mix == 1 ? "1 sang" : "\(e.s.mix) sange").font(.system(size: 14)).foregroundStyle(.white.opacity(0.78))
+                    Text("Dagens mix").font(.system(size: small ? 16 : 19, weight: .semibold)).foregroundStyle(.white)
+                    Text(e.s.mix == 1 ? "1 sang" : "\(e.s.mix) sange").font(.system(size: small ? 12.5 : 14)).foregroundStyle(.white.opacity(0.78))
                 }.lineLimit(1)
-            }.padding(15)
+            }.padding(small ? 13 : 15)
         }
     }
 }
