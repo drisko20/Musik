@@ -2,6 +2,8 @@
 <!--
   Min Musik – version 86 (25.12.2026)
   Ændringslog:
+  v95: Første tryk på Play på låseskærmen og AirPods efter en pause blev opfattet som Pause. Rettet.
+       Besked om nye podcast-afsnit: iPhone afviste at vække appen, fordi SideStore giver den et nyt navn. Rettet.
   v94: Låseskærmen blev tom, og Play startede uden lyd (fejl i v93): afspilleren holder sig nu selv vågen på pause i samme lydkanal.
        Widgets til iPhone-appen: Spiller nu, Dagens mix, Podcasts og små genveje til låseskærmen (ios/Widget og ios/Delt). Dagens mix: ny rækkefølge, hver gang det startes.
   v93: iPhone-appen holder sig vågen i op til 2 timer efter pause, så Play på AirPods, låseskærm og i bilen virker.
@@ -180,7 +182,7 @@
 <meta name="apple-mobile-web-app-title" content="Musik">
 <meta name="theme-color" content="#121214">
 <link rel="manifest" id="mfLink" href="manifest.webmanifest">
-<link rel="apple-touch-icon" id="iconLink" href="apple-touch-icon.png?v=94">
+<link rel="apple-touch-icon" id="iconLink" href="apple-touch-icon.png?v=95">
 <script>/* v60: chosen app icon (dark/light) – used when the app is added to the home screen */
 try { let n = localStorage.getItem('mmIcon'); if (n === 'lys') n = '5'; if ((+n > 5 && +n < 12) || n === '21') { localStorage.removeItem('mmIcon'); n = ''; try { webkit.messageHandlers.app.postMessage({ t: 'icon', n: '' }); } catch {} } if (n) { document.getElementById('iconLink').href = 'icons/ikon-' + n + '-180.png'; document.getElementById('mfLink').href = 'icons/m-' + n + '.webmanifest'; } } catch {}</script>
 <style>
@@ -2039,14 +2041,18 @@ function routeLost() {   // headphones put away: iPhone stops all sound. Only if
   const was = !audio.paused || holding(), t = Date.now() - 3000;
   setTimeout(() => { if (!audio.paused || holding() || !(was || holdAt > t || pausedAt > t)) return; holdFrom = holdFrom || Date.now(); holdWant = 'høretelefoner væk'; }, 1200);
 }
-if (window.MinMusikApp) setInterval(() => { beat = Date.now(); if (holdEl && beat - holdFrom > HOLD_MAX) holdOff('2 timer på pause'); if (holdWant) { const w = holdWant; holdWant = ''; holdOn(w); } }, 1000);
+if (window.MinMusikApp) setInterval(() => { beat = Date.now(); if (holdEl && holdFrom && beat - holdFrom > HOLD_MAX) holdOff('2 timer på pause'); if (holdWant) { const w = holdWant; holdWant = ''; holdOn(w); } }, 1000);
 audio.addEventListener('playing', () => { holdFrom = 0; holdWant = ''; setTimeout(() => { if (!audio.paused) holdOff('spiller'); }, 1500); });
 audio.addEventListener('pause', () => { pausedAt = Date.now(); if (askedPause && !audio.ended) { holdFrom = Date.now(); holdWant = 'pause'; } });
 audio.addEventListener('emptied', () => { if (!audio.getAttribute('src')) { holdFrom = 0; holdOff('intet at spille'); } });
 audio.addEventListener('play', () => { askedPause = false; tellSound({ t: 'lyd', on: true, user: true, ready: true }); });
 audio.addEventListener('pause', () => { tellSound({ t: 'lyd', on: false, user: askedPause || audio.ended, ready: !!audio.getAttribute('src') }); askedPause = false; });
 audio.addEventListener('emptied', () => { if (!audio.getAttribute('src')) tellSound({ t: 'lyd', on: false, user: true, ready: false }); });
-const remotePause = () => { vlog('Pause udefra' + (audio.paused ? ' (var på pause)' : '')); audio.pause(); };
+// v95: the play/pause button is one command, and iPhone reads it from the silent file: while that runs, Play arrives here as Pause
+const remotePause = () => {
+  if (audio.paused && holding() && Date.now() - pausedAt > 700) { vlog('knap udefra på pause: starter'); return remotePlay(); }
+  vlog('Pause udefra' + (audio.paused ? ' (var på pause)' : '')); audio.pause();
+};
 function remotePlay() {   // Play from AirPods, lock screen or car
   const slept = Date.now() - beat > 9000, wait = ms => new Promise(r => setTimeout(r, ms)), t0 = audio.currentTime;
   const go = async again => {
@@ -3074,7 +3080,7 @@ function pickIcon() {
   const cur = iconNo(), app = window.MinMusikApp && window.webkit?.messageHandlers?.app;
   const set = n => {
     if (n) localStorage.setItem('mmIcon', n); else localStorage.removeItem('mmIcon');
-    $('iconLink').href = n ? 'icons/ikon-' + n + '-180.png' : 'apple-touch-icon.png?v=94';
+    $('iconLink').href = n ? 'icons/ikon-' + n + '-180.png' : 'apple-touch-icon.png?v=95';
     $('mfLink').href = n ? 'icons/m-' + n + '.webmanifest' : 'manifest.webmanifest';
     if (app) { app.postMessage({ t: 'icon', n }); return; }   // iPhone viser selv en besked om det nye ikon
     dialog({ title: 'Ikon valgt', alert: true, ok: 'OK',
@@ -3082,7 +3088,7 @@ function pickIcon() {
         ? 'iPhone skifter ikke ikonet på en web-app, der allerede ligger på hjemmeskærmen. Vælg ikonet i Safari, lige før du trykker Del → Føj til hjemmeskærm.'
         : 'Tryk nu Del → Føj til hjemmeskærm, så bruges dette ikon.' });
   };
-  sheet('App-ikon', ICONS.map(([n, name]) => [name, () => set(n), '', n ? 'icons/ikon-' + n + '-180.png' : 'icon-192.png?v=94', cur === n ? '✓ Valgt' : '']));
+  sheet('App-ikon', ICONS.map(([n, name]) => [name, () => set(n), '', n ? 'icons/ikon-' + n + '-180.png' : 'icon-192.png?v=95', cur === n ? '✓ Valgt' : '']));
 }
 $('setBtn').onclick = () => sheet(`Indstillinger · version ${APP_VERSION}`, [
   ['Gem backup', saveBackup],
@@ -3492,8 +3498,8 @@ addEventListener('message', ev => {   // the player tells when a video is playin
 ytTabShow();
 
 // ---------- v44: version, "Nyt i denne version", error log, backup reminder, car view ----------
-const APP_VERSION = 94;
-const WHATS_NEW = [...(window.MinMusikApp ? ['Widgets: hold fingeren på hjemmeskærmen, tryk Rediger → Tilføj widget, og søg efter D\'s Musik'] : []), 'Rettet: låseskærmen blev tom på pause, og Play startede uden lyd', 'Dagens mix: samme sange hele dagen, men ny rækkefølge hver gang du starter det', 'Play på AirPods, låseskærm og i bilen virker nu også, når musikken har været på pause i op til 2 timer', 'Podcasts: tryk på "afspillet" under navnet for at se de afsnit, du har hørt', 'Podcasts: det rigtige antal afsnit, og ret selv, hvor mange du har hørt, under podcastens tandhjul'];
+const APP_VERSION = 95;
+const WHATS_NEW = [...(window.MinMusikApp ? ['Widgets: hold fingeren på hjemmeskærmen, tryk Rediger → Tilføj widget, og søg efter D\'s Musik'] : []), 'Rettet: Play på låseskærm og AirPods virker nu ved første tryk efter en pause', ...(window.MinMusikApp ? ['Rettet: besked om nye podcast-afsnit, mens appen er lukket'] : []), 'Dagens mix: samme sange hele dagen, men ny rækkefølge hver gang du starter det', 'Play på AirPods, låseskærm og i bilen virker nu også, når musikken har været på pause i op til 2 timer', 'Podcasts: tryk på "afspillet" under navnet for at se de afsnit, du har hørt', 'Podcasts: det rigtige antal afsnit, og ret selv, hvor mange du har hørt, under podcastens tandhjul'];
 // Error log: the app keeps its last errors (never your songs or data) so they can be sent to Claude
 function logErr(msg, real) { try { const l = JSON.parse(localStorage.errLog || '[]'); l.push({ t: new Date().toISOString().slice(0, 16), v: APP_VERSION, m: String(msg).slice(0, 220) });
   localStorage.errLog = JSON.stringify(l.slice(-30));

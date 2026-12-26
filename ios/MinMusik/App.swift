@@ -157,7 +157,9 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
 // v89: iPhone vækker kun appen, når den selv vil. Derfor er der nu fire veje ind (den, der kommer først, tjekker):
 // "kort" = iPhones korte opdatering, "nat" = når telefonen lader, "hentning" = en lille hentning iPhone selv laver, "afspiller" = mens der lyttes.
 enum PodWatch {
-    static let id = "dk.drisko20.minmusik.podcasts", nightId = "dk.drisko20.minmusik.podcasts.nat"
+    // SideStore giver appen et nyt navn og retter navnene i Info.plist, så de skal læses derfra. Faste navne blev afvist (3) til og med v94
+    private static let ids = Bundle.main.object(forInfoDictionaryKey: "BGTaskSchedulerPermittedIdentifiers") as? [String] ?? []
+    static let id = ids.first { !$0.hasSuffix(".nat") } ?? "dk.drisko20.minmusik.podcasts", nightId = ids.first { $0.hasSuffix(".nat") } ?? "dk.drisko20.minmusik.podcasts.nat"
     private static let key = "podWatch", logKey = "podLog", timeKey = "podTime"   // [[url, titel, nyeste guid]]
     private static let lock = NSLock()
     private static var busy = false
