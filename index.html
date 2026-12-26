@@ -2,7 +2,8 @@
 <!--
   Min Musik – version 86 (25.12.2026)
   Ændringslog:
-  v91: "Afspillet" på en podcasts side er en tynd bjælke i samme bredde som søgefeltet.
+  v92: "344 afspillet" står i linjen under podcastens navn og folder de hørte afsnit ud. Antallet tæller også ældre afsnit og kan rettes under podcastens indstillinger.
+  v91: "Afspillet" på en podcasts side var en tynd bjælke.
   v90: YouTube er tilbage som en skjult fane, der kun vises, når man selv har lagt kanaler ind (de ligger kun på telefonen og i backuppen,
        aldrig i koden). Videoer vises i YouTubes egen afspiller (youtube-nocookie.com er den eneste side, der må vises i en ramme).
   v89: iPhone-appen: "Load failed" efter en nat i dvale er rettet (appens egen server prøves af og startes igen). Flere veje til at opdage nye afsnit; se dem i fejlrapporten. Studiemikrofonen er standardikon (det gamle ligger som nr. 1). Backup: også kø, Fortsæt-rækkefølge og valg for hentning/spring; knapper under + i Podcasts.
@@ -176,7 +177,7 @@
 <meta name="apple-mobile-web-app-title" content="Musik">
 <meta name="theme-color" content="#121214">
 <link rel="manifest" id="mfLink" href="manifest.webmanifest">
-<link rel="apple-touch-icon" id="iconLink" href="apple-touch-icon.png?v=91">
+<link rel="apple-touch-icon" id="iconLink" href="apple-touch-icon.png?v=92">
 <script>/* v60: chosen app icon (dark/light) – used when the app is added to the home screen */
 try { let n = localStorage.getItem('mmIcon'); if (n === 'lys') n = '5'; if ((+n > 5 && +n < 12) || n === '21') { localStorage.removeItem('mmIcon'); n = ''; try { webkit.messageHandlers.app.postMessage({ t: 'icon', n: '' }); } catch {} } if (n) { document.getElementById('iconLink').href = 'icons/ikon-' + n + '-180.png'; document.getElementById('mfLink').href = 'icons/m-' + n + '.webmanifest'; } } catch {}</script>
 <style>
@@ -415,13 +416,13 @@ try { let n = localStorage.getItem('mmIcon'); if (n === 'lys') n = '5'; if ((+n 
   .strow .tr { height:4px; margin-top:6px; } .strow .tr i { display:block; height:100%; border-radius:2px; background:var(--accent); }
   .strow .v { flex:none; font-size:15px; color:var(--text); font-variant-numeric:tabular-nums; }
   /* v86: "Afspillet (n)" had lost its look */
-  /* v91: a thin bar, as wide as the search field above (the finger may hit 46px) */
-  .playedTgl { position:relative; display:flex; align-items:center; justify-content:space-between; gap:8px; width:calc(100% - 4px); margin:12px 2px 8px; height:34px; padding:0 16px; border-radius:17px;
-    font-size:14px; font-weight:500; color:rgba(235,235,245,.75); background:var(--g-flat); border:.5px solid var(--g-line); }
-  .playedTgl::after { content:''; position:absolute; inset:-6px 0; }
-  .playedTgl svg { transition:transform .3s cubic-bezier(.32,.72,0,1); }
+  /* v92: "344 afspillet" stands in the line under the podcast's name and unfolds the played episodes (the finger may hit 44px) */
+  .playedTgl { position:relative; display:inline-flex; align-items:center; gap:4px; font:inherit; color:var(--accent); background:none; border:0; padding:0; margin:0; vertical-align:baseline; }
+  .playedTgl::after { content:''; position:absolute; inset:-13px -12px; }
+  .playedTgl svg { width:11px; height:11px; transition:transform .3s cubic-bezier(.32,.72,0,1); }
   .playedTgl.open svg { transform:rotate(180deg); }
-  .playedTgl:active { transform:scale(.985); }
+  .playedTgl:active { opacity:.6; }
+  .playedBox { scroll-margin-top:90px; } .playedBox .psnote { text-align:center; }
   .tile .nb { position:absolute; top:-7px; right:-7px; min-width:28px; height:28px; border-radius:14px; background:var(--badge);
     color:#000; font-size:15px; font-weight:700; display:flex; align-items:center; justify-content:center; padding:0 7px;
     border:3px solid var(--bg); }
@@ -2275,6 +2276,7 @@ function trimFeed(xml) {
 function parseFeed(xml) {
   // v43: a single bad character in a new episode's text used to break the whole feed (so new episodes never showed).
   // If the strict reading fails, clean the text and try again.
+  const total = (xml.match(/<item[\s>]/g) || []).length;   // v92: all episodes, also those older than the 100 newest
   xml = trimFeed(xml);
   let doc = new DOMParser().parseFromString(xml, 'text/xml');
   if (doc.querySelector('parsererror') || !doc.querySelector('channel')) {
@@ -2294,7 +2296,7 @@ function parseFeed(xml) {
     return { guid: txt(it, 'guid') || url, title: txt(it, 'title'), date: Date.parse(txt(it, 'pubDate')) || 0,
       url, type: enc.getAttribute('type') || 'audio/mpeg', dur: parseDur(txt(it, 'itunes:duration')) };
   }).filter(Boolean).sort((a, b) => b.date - a.date).slice(0, 100);   // v43: newest first, whatever order the feed uses
-  return { title: txt(ch, 'title'), image: img(ch).trim().replace(/^\/\//, 'https://'), eps };
+  return { title: txt(ch, 'title'), image: img(ch).trim().replace(/^\/\//, 'https://'), eps, total };
 }
 function parseDur(d) { if (!d) return 0; const p = d.split(':').map(Number); return p.reduce((a, b) => a * 60 + b, 0) || 0; }
 function fmtDur(s) { if (!s) return ''; const h = Math.floor(s / 3600), m = Math.round((s % 3600) / 60); return h ? `${h} t ${m} min` : `${m} min`; }
@@ -2313,14 +2315,15 @@ async function fetchFeedText(url, fresh, show) {
 }
 async function refreshShow(show, fresh) {
   const f = parseFeed(await fetchFeedText(show.url, fresh, show)); delete show.err;
-  { const keep = new Set(f.eps.map(e => e.guid)), last = f.eps.length ? f.eps[f.eps.length - 1].date : 0; statGone(show, (show.eps || []).filter(e => !keep.has(e.guid) && e.date <= last)); }
+  { const keep = new Set(f.eps.map(e => e.guid)), last = f.eps.length ? f.eps[f.eps.length - 1].date : 0; statGone(show, (show.eps || []).filter(e => !keep.has(e.guid) && e.date <= last));
+    const n = (show.eps || []).filter(e => !keep.has(e.guid) && e.date <= last && isHeard(e.guid) && !isHidden(e)).length; if (n) show.heardAdd = (show.heardAdd || 0) + n; }   // v92: heard, but now older than the 100 newest
   if (show.toQ && show.ok && show.eps?.length) {   // v86: new episodes go to the end of the queue (max 100 there)
     const had = new Set(show.eps.map(e => e.guid)), top = show.eps[0].date;
     f.eps.filter(e => !had.has(e.guid) && e.date > top && !isHeard(e.guid) && !pods.upnext.some(q => q.guid === e.guid)).reverse()
       .forEach(e => { if (pods.upnext.length < 100) pods.upnext.push({ ...e, showUrl: show.url, showTitle: f.title || show.title, image: show.image }); });
   }
   if (f.image && f.image !== show.image) delete show.cover;
-  show.title = f.title || show.title; show.image = f.image || show.image; show.eps = f.eps; show.ok = Date.now();
+  show.title = f.title || show.title; show.image = f.image || show.image; show.eps = f.eps; show.total = f.total; show.ok = Date.now(); if (show.heardWant) setHeard(show, show.heardWant);
   if (!show.since) show.since = Date.now() - 14 * 864e5; // episodes from the last 14 days count as new the first time
 }
 // New = released after we started following (or the last 14 days) and not played to the end yet
@@ -2328,6 +2331,30 @@ async function refreshShow(show, fresh) {
 let heardFor = null, heardN = 0, heardSet = new Set();
 const isHeard = g => { if (heardFor !== pods.played || heardN !== pods.played.length) { heardFor = pods.played; heardN = heardFor.length; heardSet = new Set(heardFor); } return heardSet.has(g); };
 const isHidden = e => pods.hidden.includes(e.guid);
+// v92: all the episodes you have heard. The app only knows the 100 newest; heardAdd = heard ones that are older, also from another app
+const heardKnown = show => (show.eps || []).filter(e => isHeard(e.guid) && !isHidden(e)).length;
+const heardTotal = show => heardKnown(show) + (show.heardAdd || 0);
+function setHeard(show, n) { if (!show.eps?.length) { show.heardWant = n; return; } delete show.heardWant; show.heardAdd = Math.max(0, n - heardKnown(show)); if (!show.heardAdd) delete show.heardAdd; }
+// list = [name or [several spellings], number]. Whole words, and an exact name wins
+function applyHeard(list) {
+  const low = t => ' ' + String(t).toLowerCase().replace(/[^a-z0-9æøå]+/g, ' ').trim() + ' '; let k = 0;
+  for (const x of Array.isArray(list) ? list.slice(0, 500) : []) { if (!Array.isArray(x)) continue; const n = Math.min(99999, Math.max(0, Math.round(+x[1] || 0))), names = [].concat(x[0]).map(low).filter(t => t.length > 4); let m;
+    for (const t of names) if ((m = pods.shows.find(s => low(s.title) === t) || pods.shows.find(s => low(s.title).includes(t)))) break;
+    if (m && n) { setHeard(m, n); k++; } }
+  return k;
+}
+// The app file sent to its owner may hold such a list (mine-tal.json, never in the public code). It is used once
+async function ownHeard() {
+  if (!window.MinMusikApp || !pods.shows.length) return;
+  try { const r = await fetch('mine-tal.json', { cache: 'no-store' }); if (!r.ok) return; const d = await r.json(); if (!d.id || localStorage.ownHeard === d.id) return;
+    if (applyHeard(d.heard)) { savePods(); if (tab === 'pod') render(); } localStorage.ownHeard = String(d.id).slice(0, 40); } catch {}
+}
+async function editHeard(show) {
+  const a = await dialog({ title: 'Afspillet i alt', msg: 'Hvor mange afsnit har du hørt, også i en anden app? Nye afsnit, du hører, lægges selv til.', input: true, value: String(heardTotal(show)), placeholder: '344', ok: 'Gem' });
+  if (a == null || a === false || !String(a).trim()) return; const n = +String(a).replace(/[.\s]/g, '');
+  if (!Number.isInteger(n) || n < 0 || n > 99999) return status('Skriv et helt tal, for eksempel 344', 3000);
+  if (n < heardKnown(show)) status(`Mindst ${heardKnown(show)}: så mange er markeret som hørt her`, 3000); setHeard(show, n); savePods(); render();
+}
 const isNew = (show, e) => !!show.since && e.date > show.since && !isHeard(e.guid) && !isHidden(e);
 function newCount(show) { return (show.eps || []).filter(e => isNew(show, e)).length; }
 function updateBadges() {
@@ -2347,7 +2374,7 @@ async function initPods() {
   dropBits();   // left over if the app was closed in the middle of a download
   const keys = await req(tx('readonly', 'episodes').getAllKeys()); keys.forEach(k => downloaded.add(k));
   { const l = pods.freed ? pods.free || [] : keys; pods.freed = 1; pods.free = []; freeHeard(l.filter(isHeard)); }   // v86: first time: clean up everything already heard
-  updateBadges(); resumeDl(); refreshPods(true);
+  updateBadges(); resumeDl(); refreshPods(true).then(ownHeard);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) refreshPods(false); });
 }
 
@@ -2404,19 +2431,20 @@ function renderPod() {
   eps.filter(e => !isPlayed(e)).forEach(e => list.append(epRow(show, e, nowGuid)));
   const done = eps.filter(isPlayed);
   if (done.length) {
-    const open = playedOpen.has(show.url), box = div('playedBox');
-    const t = document.createElement('button'); t.className = 'playedTgl' + (open ? ' open' : ''); t.setAttribute('aria-expanded', open);
-    t.innerHTML = `<span>Afspillet (${done.length})</span><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>`;
-    const fill = () => { const f = document.createDocumentFragment(); done.forEach(e => f.append(epRow(show, e, nowGuid))); box.append(f); };
-    if (open) fill();
+    const box = div('playedBox'), t = $('podx').querySelector('.playedTgl');
+    const fill = () => { const f = document.createDocumentFragment(), h = div('sechd'); h.textContent = 'Afspillet'; f.append(h); done.forEach(e => f.append(epRow(show, e, nowGuid)));
+      if (heardTotal(show) > done.length) { const x = div('psnote'); x.textContent = `Her ses de ${done.length} nyeste`; f.append(x); } box.append(f); };
+    if (playedOpen.has(show.url)) fill();
     t.onclick = () => {
       const o = !playedOpen.has(show.url); o ? playedOpen.add(show.url) : playedOpen.delete(show.url);
-      t.classList.toggle('open', o); t.setAttribute('aria-expanded', o);
-      if (o) { fill(); box.animate([{ opacity: 0, transform: 'translate3d(0,-8px,0)' }, { opacity: 1, transform: 'none' }], { duration: 260, easing: 'cubic-bezier(.32,.72,0,1)' }); }
+      t.classList.toggle('open', o); t.setAttribute('aria-expanded', o); $('empty').classList.toggle('hidden', o || done.length < eps.length);
+      if (o) { fill(); box.animate([{ opacity: 0, transform: 'translate3d(0,-8px,0)' }, { opacity: 1, transform: 'none' }], { duration: 260, easing: 'cubic-bezier(.32,.72,0,1)' });
+        if (box.getBoundingClientRect().top > innerHeight * .6) box.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'start' }); }   // many unplayed above: go down to them
       else box.textContent = '';
     };
-    list.append(t, box);
+    list.append(box);
   }
+  if (done.length && done.length === eps.length && !playedOpen.has(show.url)) return setEmpty(['note', 'Alle afsnit er hørt', '']);
   setEmpty(show.eps ? (show.eps.length ? '' : ['note', 'Ingen afsnit', '']) : ['note', show.err ? 'Kunne ikke hente podcasten' : 'Henter…',
     show.err ? 'Feedet tillader ikke, at appen henter det direkte. Tilføj adressen til podcasts.txt på GitHub, så henter GitHub det for dig.' : '']);
 }
@@ -2459,7 +2487,9 @@ function podHeader(show, n) {
   const cov = div('pcover'); setCover(cov, show); cov.style.backgroundSize = 'cover'; cov.style.backgroundPosition = 'center';
   const t = document.createElement('h2'); t.textContent = show.title;
   const eps = (show.eps || []).filter(e => !isHidden(e)), dl = eps.filter(e => downloaded.has(e.guid)).length;
-  const sub = div('psub'); sub.textContent = [eps.length + ' afsnit', n ? n + ' nye' : '', dl ? dl + ' hentet' : ''].filter(Boolean).join(' · ');
+  const heard = heardTotal(show), sub = div('psub'); sub.textContent = [Math.max(show.total || 0, eps.length, heard) + ' afsnit', n ? n + ' nye' : '', dl ? dl + ' hentet' : ''].filter(Boolean).join(' · ');
+  if (eps.some(e => isHeard(e.guid))) { const o = playedOpen.has(show.url), t = document.createElement('button'); t.className = 'playedTgl' + (o ? ' open' : ''); t.setAttribute('aria-expanded', o);
+    t.innerHTML = `<span>${heard} afspillet</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>`; sub.append(' · ', t); }
   const acts = div('pacts');
   const newest = eps.slice().sort((a, b) => b.date - a.date)[0];
   const ICO = {
@@ -2908,7 +2938,7 @@ function backupData() {
   return { app: 'Min Musik', version: 1, saved: new Date().toISOString(),
     favs: meta.favs.map(byId).filter(Boolean).map(key), sort: meta.sort, favSort: meta.favSort, rate: meta.rate,
     playlists: meta.playlists.map(p => ({ name: p.name, songs: p.songs.map(byId).filter(Boolean).map(key) })),
-    pods: { shows: pods.shows.map(s => ({ url: s.url, title: s.title, image: s.image, since: s.since, ...Object.fromEntries(['dl', 'rate', 'skip', 'skipEnd', 'quiet', 'toQ'].filter(k => s[k] != null).map(k => [k, s[k]])) })), removed: pods.removed, pos: pods.pos, played: pods.played,
+    pods: { shows: pods.shows.map(s => ({ url: s.url, title: s.title, image: s.image, since: s.since, ...Object.fromEntries(['dl', 'rate', 'skip', 'skipEnd', 'quiet', 'toQ', 'heardAdd'].filter(k => s[k] != null).map(k => [k, s[k]])) })), removed: pods.removed, pos: pods.pos, played: pods.played,
       upnext: pods.upnext, hidden: pods.hidden, skip: pods.skip || {}, stats: pstat, lastAt: pods.lastAt || {}, dlAll: dlAll(), skipF: meta.skipF, skipB: meta.skipB },
     ...(mstat.n.length ? { music: mstat } : {}),
     ...(ytCh.length ? { yt: { ch: ytCh, seen: [...ytSeen], hidden: [...ytHidden] } } : {}),
@@ -2939,6 +2969,8 @@ function loadBackup() {
     if (['recent', 'az', 'artist'].includes(b.sort)) meta.sort = b.sort; if (['own', 'recent', 'az', 'artist'].includes(b.favSort)) meta.favSort = b.favSort; if (b.rate) meta.rate = Math.min(2, Math.max(.75, +b.rate || 1)); saveMeta();
     const P = b.pods || {};
     for (const s of P.shows || []) if (s && typeof s.url === 'string' && /^https?:\/\//.test(s.url) && !showByUrl(s.url)) pods.shows.push({ url: s.url, title: String(s.title || '').slice(0, 200), image: /^https?:\/\//.test(s.image || '') ? String(s.image) : '', since: +s.since || 0, ...(DLN.includes(s.dl) ? { dl: s.dl } : {}), ...(RATES.includes(s.rate) ? { rate: s.rate } : {}), ...(+s.skip > 0 ? { skip: Math.min(300, +s.skip) } : {}), ...(+s.skipEnd > 0 ? { skipEnd: Math.min(300, +s.skipEnd) } : {}), ...(s.quiet ? { quiet: 1 } : {}), ...(s.toQ ? { toQ: 1 } : {}) });
+    const cnt = v => Math.min(99999, Math.max(0, Math.round(+v || 0)));
+    for (const s of P.shows || []) { const m = s && typeof s.url === 'string' && showByUrl(s.url); if (m && cnt(s.heardAdd) > (m.heardAdd || 0)) m.heardAdd = cnt(s.heardAdd); }   // v92: the highest number wins
     const uni = (a, b2) => [...new Set([...(a || []), ...(Array.isArray(b2) ? b2 : [])].map(String))];
     pods.played = uni(pods.played, P.played); pods.hidden = uni(pods.hidden, P.hidden); pods.removed = uni(pods.removed, P.removed);
     if (P.pos && typeof P.pos === 'object') for (const [k, v] of Object.entries(P.pos)) if (!SAFEKEY(k) && !Object.hasOwn(pods.pos, k)) pods.pos[k] = Math.max(0, +v || 0);
@@ -2960,6 +2992,7 @@ function loadBackup() {
       pstat.p = Math.max(pstat.p, Math.min(3153600000, +P.stats.p || 0)); for (const k of ['skip', 'fast', 'auto']) pstat.s[k] = Math.max(+pstat.s[k] || 0, +(P.stats.s || {})[k] || 0);
       saveStat();
     }
+    const tal = applyHeard(P.heard);   // v92: how many you have heard, from a file with only names and numbers
     savePods(); updateBadges();
     localStorage.mmOwner = '1';   // v46: your backup = your phone
     if (b.music && Array.isArray(b.music.n)) {   // v90: music statistics: the highest number wins, so nothing is counted twice
@@ -2968,7 +3001,7 @@ function loadBackup() {
       saveMus();
     }
     const nyt = ytRestore(b.yt);
-    status(`Backup gendannet: ${pods.shows.length} podcasts${nyt ? ` og ${ytCh.length} YouTube-kanaler` : ''}`, 2500); updateQueueBadge(); render(); refreshPods(true);
+    status(tal ? `Antal afspillede er rettet for ${tal} ${tal === 1 ? 'podcast' : 'podcasts'}` : `Backup gendannet: ${pods.shows.length} podcasts${nyt ? ` og ${ytCh.length} YouTube-kanaler` : ''}`, 2500); updateQueueBadge(); render(); refreshPods(true);
   };
   inp.click();
 }
@@ -2982,7 +3015,7 @@ function pickIcon() {
   const cur = iconNo(), app = window.MinMusikApp && window.webkit?.messageHandlers?.app;
   const set = n => {
     if (n) localStorage.setItem('mmIcon', n); else localStorage.removeItem('mmIcon');
-    $('iconLink').href = n ? 'icons/ikon-' + n + '-180.png' : 'apple-touch-icon.png?v=91';
+    $('iconLink').href = n ? 'icons/ikon-' + n + '-180.png' : 'apple-touch-icon.png?v=92';
     $('mfLink').href = n ? 'icons/m-' + n + '.webmanifest' : 'manifest.webmanifest';
     if (app) { app.postMessage({ t: 'icon', n }); return; }   // iPhone viser selv en besked om det nye ikon
     dialog({ title: 'Ikon valgt', alert: true, ok: 'OK',
@@ -2990,7 +3023,7 @@ function pickIcon() {
         ? 'iPhone skifter ikke ikonet på en web-app, der allerede ligger på hjemmeskærmen. Vælg ikonet i Safari, lige før du trykker Del → Føj til hjemmeskærm.'
         : 'Tryk nu Del → Føj til hjemmeskærm, så bruges dette ikon.' });
   };
-  sheet('App-ikon', ICONS.map(([n, name]) => [name, () => set(n), '', n ? 'icons/ikon-' + n + '-180.png' : 'icon-192.png?v=91', cur === n ? '✓ Valgt' : '']));
+  sheet('App-ikon', ICONS.map(([n, name]) => [name, () => set(n), '', n ? 'icons/ikon-' + n + '-180.png' : 'icon-192.png?v=92', cur === n ? '✓ Valgt' : '']));
 }
 $('setBtn').onclick = () => sheet(`Indstillinger · version ${APP_VERSION}`, [
   ['Gem backup', saveBackup],
@@ -3199,6 +3232,7 @@ function renderPodSet(s) {
   if (window.MinMusikApp) flip('Notifikationer', !s.quiet, on => { if (on) delete s.quiet; else s.quiet = 1; });
   flip('Læg nye afsnit i køen', !!s.toQ, on => { if (on) s.toQ = 1; else delete s.toQ; });
   note('Hentede afsnit slettes af sig selv, når de er hørt.');
+  group(); pick('Afspillet i alt', String(heardTotal(s)), () => editHeard(s));
   group('Afspilning');
   pick('Hastighed', s.rate ? rateTxt(s.rate) : `Som de andre (${rateTxt(meta.rate || 1)})`, () => sheet('Hastighed for denne podcast', [[(s.rate ? '' : '✓  ') + `Som de andre (${rateTxt(meta.rate || 1)})`, () => { delete s.rate; save(); applyRate(); }],
     ...RATES.map(r => [(r === s.rate ? '✓  ' : '') + rateTxt(r), () => { s.rate = r; save(); applyRate(); }])]));
@@ -3399,8 +3433,8 @@ addEventListener('message', ev => {   // the player tells when a video is playin
 ytTabShow();
 
 // ---------- v44: version, "Nyt i denne version", error log, backup reminder, car view ----------
-const APP_VERSION = 91;
-const WHATS_NEW = ['"Afspillet" på en podcasts side er nu en tynd bjælke i samme bredde som søgefeltet'];
+const APP_VERSION = 92;
+const WHATS_NEW = ['Podcasts: tryk på "afspillet" under navnet for at se de afsnit, du har hørt', 'Podcasts: det rigtige antal afsnit, og ret selv, hvor mange du har hørt, under podcastens tandhjul'];
 // Error log: the app keeps its last errors (never your songs or data) so they can be sent to Claude
 function logErr(msg, real) { try { const l = JSON.parse(localStorage.errLog || '[]'); l.push({ t: new Date().toISOString().slice(0, 16), v: APP_VERSION, m: String(msg).slice(0, 220) });
   localStorage.errLog = JSON.stringify(l.slice(-30));
