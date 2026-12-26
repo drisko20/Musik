@@ -921,7 +921,8 @@ try { let n = localStorage.getItem('mmIcon'); if (n === 'lys') n = '5'; if ((+n 
   .search svg { z-index:1; }
   /* v65: mørkere, neutral baggrund (D) – næsten sort, ingen farvet skær */
   :root { --bg:#050507; }
-  body::before { background:radial-gradient(90% 55% at 50% 40%, rgba(255,255,255,.035), rgba(255,255,255,0) 70%), linear-gradient(180deg, #121214 0%, #08080a 50%, #030304 100%) !important; }
+/* v98: mørk baggrund med et skær af blåt og rødt som på ikonerne (D's ønske, afløser den helt sorte) */
+  body::before { background:radial-gradient(110% 55% at 0% 5%, rgba(20,86,170,.50), transparent 68%), radial-gradient(110% 50% at 100% 95%, rgba(150,18,28,.42), transparent 68%), linear-gradient(180deg,#080d16 0%,#07070b 50%,#0a0507 100%) !important; }
   /* v65: ingen lilla/lyserøde farver (D): Dagens mix er neutralt glas, afspillerens baggrund uden cover er neutral mørk */
   .hmix { background:rgba(255,255,255,.05) !important; -webkit-backdrop-filter:blur(10px) saturate(190%) !important; backdrop-filter:blur(10px) saturate(190%) !important; position:relative; }
   .hmix::before { content:""; position:absolute; inset:0; border-radius:inherit; padding:1px; pointer-events:none; background:var(--lg-rimg);
@@ -990,6 +991,10 @@ nav .badge, .qb { background:var(--danger) !important; color:#fff !important; }
 /* Pull to refresh */
   /* Swipe right to mark as played */
   .row.ep { touch-action:pan-y; }
+  .row.ep.withpic { align-items:center; position:relative; } .row.ep.withpic .body { align-items:center; }
+  .epic { position:relative; width:52px; height:52px; margin-right:6px; flex:none; border-radius:12px; overflow:hidden; } .epim { width:100%; height:100%; background-size:cover !important; background-position:center !important; display:flex; align-items:center; justify-content:center; border-radius:inherit; }
+  .epic .eq { position:absolute; inset:0; height:auto; margin:0; padding-bottom:18px; justify-content:center; background:rgba(0,0,0,.5); }
+  .row.ep.withpic > .dot, .row.ep.withpic > .heardck { position:absolute; z-index:1; left:8px; top:8px; margin:0; }
 .row.selrow .txt { opacity:.95; }
 body.selmode #bottom { opacity:0; transform:translateY(30px); pointer-events:none; }
 body.selmode #selbar { transform:none; visibility:visible; transition:transform .38s cubic-bezier(.32,.72,0,1), visibility 0s; }
@@ -1087,6 +1092,12 @@ body.selmode #selbar { transform:none; visibility:visible; transition:transform 
   #main .hmix .pb { background:rgba(24,22,32,.45) !important; }
   #main .row, #main .stcard, #main .stp { border-color:var(--g-line) !important; }
   #main .row.playing { border-color:rgba(255,255,255,.2) !important; }
+  /* v98: rækker i en boks (Fortsæt m.fl.) er klart glas med lyskant ligesom knapperne og bundbjælken */
+  #main .group:not(.grid):not(#list) { position:relative; border:0 !important; border-radius:24px; background:linear-gradient(150deg, rgba(255,255,255,.075), rgba(255,255,255,.015) 38%, rgba(255,255,255,0) 65%, rgba(255,255,255,.04)) !important; }
+  #main .group:not(.grid):not(#list)::before { content:""; position:absolute; inset:0; border-radius:inherit; padding:1px; pointer-events:none; z-index:2; background:var(--lg-rimg);
+    -webkit-mask:linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite:xor; mask-composite:exclude; }
+  #main .group:not(.grid):not(#list) .row { background:none !important; }
+  #main .group:not(.grid):not(#list) .row.playing { background:rgba(255,255,255,.035) !important; }   /* lige så gennemsigtig som menuerne */
   #main .row:active { background:var(--g-on) !important; } #main .row.dragging { background:rgba(60,58,72,.92) !important; }
   #main .podhead .psearch { box-shadow:inset 0 0 0 .5px var(--g-line) !important; }
   #main .podhead .pbtn.main { border-color:transparent !important; box-shadow:none !important; }
@@ -2693,7 +2704,7 @@ function epRow(show, e, nowGuid, extra) {
   const heard = isHeard(e.guid); if (heard) r.classList.add('heard');
   if (selMode && !extra) { r.classList.add('selrow'); const c = div('check' + (sel.has(e.guid) ? ' on' : '')); r.prepend(c); }
   else if (heard) { const d = div('heardck'); d.innerHTML = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>'; d.setAttribute('aria-label', 'Hørt'); r.prepend(d); }
-  else { const d = div('dot'); if (!isNew(show, e)) d.style.visibility = 'hidden'; r.prepend(d); }
+  else { const d = div('dot'); if (!isNew(show, e)) d.style.visibility = 'hidden'; if (!extra || (isNew(show, e) && !pods.pos[e.guid] && e.guid !== nowGuid)) r.prepend(d); }
   const left = pods.pos[e.guid] && e.dur ? Math.max(0, e.dur - pods.pos[e.guid]) : 0;
   const info = [extra && show.title, !extra && fmtDate(e.date), heard ? 'Hørt' : left ? `${fmtDur(left)} tilbage` : fmtDur(e.dur)].filter(Boolean).join(' · ');
   const txt = div('txt'); const nm = div('name2'); nm.textContent = e.title; const ar = div('artist'); ar.textContent = info;
@@ -2706,7 +2717,8 @@ function epRow(show, e, nowGuid, extra) {
   // v42: a thin bar shows how far you have listened
   const done = e.guid === nowGuid && audio.duration ? audio.currentTime / audio.duration : (pods.pos[e.guid] && e.dur ? pods.pos[e.guid] / e.dur : 0);
   if (!heard && done > 0.005) { const pb = div('prog'); const fill = document.createElement('i'); fill.style.transform = `scaleX(${Math.min(1, done).toFixed(4)})`; pb.append(fill); txt.append(pb); }
-  if (e.guid === nowGuid) { const eq = div('eq'); eq.innerHTML = '<i></i><i></i><i></i>'; r.body.append(eq); if (audio.paused) r.classList.add('paused'); }
+  const pic = extra ? div('epic') : null; if (pic) { r.classList.add('withpic'); const im = div('epim'); photo(im, show); pic.append(im); r.body.append(pic); }   // v98: the podcast's picture, with the moving bars on top
+  if (e.guid === nowGuid) { const eq = div('eq'); eq.innerHTML = '<i></i><i></i><i></i>'; (pic || r.body).append(eq); if (audio.paused) r.classList.add('paused'); }
   r.body.append(txt);
   let b;
   if (!extra) {   // v48: bars: round play button (+ download % while downloading) and •••
@@ -3651,7 +3663,7 @@ ytTabShow();
 
 // ---------- v44: version, "Nyt i denne version", error log, backup reminder, car view ----------
 const APP_VERSION = 98;
-const WHATS_NEW = [...(NAT ? ['Nyt: musikken spilles nu af iPhones egen afspiller, ligesom i andre musikapps', 'Play på AirPods, låseskærm og i bilen virker også efter en lang pause', 'Musikken fortsætter efter en samtale'] : []), 'Kommentarer under YouTube-videoer', 'Samme luft i begge sider af bundlinjen', 'De mørke app-ikoner er nu i rødt, blåt og guld med D20 på selve udstyret', 'Rettet: der er nu lyd ved første tryk på Play, når appen lige er åbnet', ...(window.MinMusikApp ? ['Widgets: hold fingeren på hjemmeskærmen, tryk Rediger → Tilføj widget, og søg efter D\'s Musik'] : []), 'Rettet: Play på låseskærm og AirPods virker nu ved første tryk efter en pause, og musikken fortsætter, når du sætter en AirPod i igen', ...(window.MinMusikApp ? ['Rettet: besked om nye podcast-afsnit, mens appen er lukket'] : []), 'Dagens mix: samme sange hele dagen, men ny rækkefølge hver gang du starter det', 'Play på AirPods, låseskærm og i bilen virker nu også, når musikken har været på pause i op til 2 timer', 'Podcasts: tryk på "afspillet" under navnet for at se de afsnit, du har hørt', 'Podcasts: det rigtige antal afsnit, og ret selv, hvor mange du har hørt, under podcastens tandhjul'];
+const WHATS_NEW = [...(NAT ? ['Nyt: musikken spilles nu af iPhones egen afspiller, ligesom i andre musikapps', 'Play på AirPods, låseskærm og i bilen virker også efter en lang pause', 'Musikken fortsætter efter en samtale'] : []), 'Kommentarer under YouTube-videoer', 'Samme luft i begge sider af bundlinjen', 'Fortsæt i podcasts har fået billeder og klart glas', 'Baggrunden har fået et skær af farve', 'De mørke app-ikoner er nu i rødt, blåt og guld med D20 på selve udstyret', 'Rettet: der er nu lyd ved første tryk på Play, når appen lige er åbnet', ...(window.MinMusikApp ? ['Widgets: hold fingeren på hjemmeskærmen, tryk Rediger → Tilføj widget, og søg efter D\'s Musik'] : []), 'Rettet: Play på låseskærm og AirPods virker nu ved første tryk efter en pause, og musikken fortsætter, når du sætter en AirPod i igen', ...(window.MinMusikApp ? ['Rettet: besked om nye podcast-afsnit, mens appen er lukket'] : []), 'Dagens mix: samme sange hele dagen, men ny rækkefølge hver gang du starter det', 'Play på AirPods, låseskærm og i bilen virker nu også, når musikken har været på pause i op til 2 timer', 'Podcasts: tryk på "afspillet" under navnet for at se de afsnit, du har hørt', 'Podcasts: det rigtige antal afsnit, og ret selv, hvor mange du har hørt, under podcastens tandhjul'];
 // Error log: the app keeps its last errors (never your songs or data) so they can be sent to Claude
 function logErr(msg, real) { try { const l = JSON.parse(localStorage.errLog || '[]'); l.push({ t: new Date().toISOString().slice(0, 16), v: APP_VERSION, m: String(msg).slice(0, 220) });
   localStorage.errLog = JSON.stringify(l.slice(-30));
