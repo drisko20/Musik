@@ -2,6 +2,7 @@
 <!--
   Min Musik – version 86 (25.12.2026)
   Ændringslog:
+  v93: iPhone-appen holder sig vågen i op til 2 timer efter pause, så Play på AirPods, låseskærm og i bilen virker.
   v92: "344 afspillet" står i linjen under podcastens navn og folder de hørte afsnit ud. Antallet tæller også ældre afsnit og kan rettes under podcastens indstillinger.
   v91: "Afspillet" på en podcasts side var en tynd bjælke.
   v90: YouTube er tilbage som en skjult fane, der kun vises, når man selv har lagt kanaler ind (de ligger kun på telefonen og i backuppen,
@@ -177,7 +178,7 @@
 <meta name="apple-mobile-web-app-title" content="Musik">
 <meta name="theme-color" content="#121214">
 <link rel="manifest" id="mfLink" href="manifest.webmanifest">
-<link rel="apple-touch-icon" id="iconLink" href="apple-touch-icon.png?v=92">
+<link rel="apple-touch-icon" id="iconLink" href="apple-touch-icon.png?v=93">
 <script>/* v60: chosen app icon (dark/light) – used when the app is added to the home screen */
 try { let n = localStorage.getItem('mmIcon'); if (n === 'lys') n = '5'; if ((+n > 5 && +n < 12) || n === '21') { localStorage.removeItem('mmIcon'); n = ''; try { webkit.messageHandlers.app.postMessage({ t: 'icon', n: '' }); } catch {} } if (n) { document.getElementById('iconLink').href = 'icons/ikon-' + n + '-180.png'; document.getElementById('mfLink').href = 'icons/m-' + n + '.webmanifest'; } } catch {}</script>
 <style>
@@ -2000,6 +2001,17 @@ $('shuffle').onclick = () => {
 $('repeat').onclick = () => { repeat = !repeat; $('repeat').classList.toggle('on', repeat); };
 
 audio.addEventListener('play', () => { if (metaNow) setMeta(...metaNow); });
+// v93: the iPhone app puts itself to sleep about 10 seconds after a pause, and then Play on AirPods, the lock screen or in the car did nothing.
+// The app is told when the sound starts and stops, so it can stay awake while paused (Awake in App.swift). user = you paused it yourself, not a phone call
+const tellSound = m => { try { if (window.MinMusikApp) webkit.messageHandlers.app.postMessage(m); } catch {} };
+let askedPause = false; { const p = audio.pause.bind(audio); audio.pause = () => { if (!audio.paused) askedPause = true; p(); }; }
+audio.addEventListener('play', () => { askedPause = false; tellSound({ t: 'lyd', on: true, user: true, ready: true }); });
+audio.addEventListener('pause', () => { tellSound({ t: 'lyd', on: false, user: askedPause || audio.ended, ready: !!audio.getAttribute('src') }); askedPause = false; });
+audio.addEventListener('emptied', () => { if (!audio.getAttribute('src')) tellSound({ t: 'lyd', on: false, user: true, ready: false }); });
+function remotePlay() {   // Play from AirPods, lock screen or car
+  const go = again => audio.play().then(() => tellSound({ t: 'vaag', x: 'Play udefra: spiller' }), e => { tellSound({ t: 'vaag', x: 'Play udefra: ' + (e && e.name) }); if (again) setTimeout(() => { if (audio.paused) go(false); }, 500); });
+  go(true);
+}
 audio.onplay = audio.onpause = () => { syncPlay(); savePos(true); saveNow(true); if ('mediaSession' in navigator) try { navigator.mediaSession.playbackState = audio.paused ? 'paused' : 'playing'; } catch {} };
 audio.onended = () => { if (sleepAtEnd) { sleepAtEnd = false; updSleep(); if (nowItem?.kind === 'ep') { markPlayed(nowItem.guid, true); clearEp(); render(); } return; } nowItem?.kind === 'ep' ? episodeEnded() : next(true); };
 let seeking = false;
@@ -2085,7 +2097,7 @@ $('seek').addEventListener('change', commitSeek);
 ['pointerup', 'touchend', 'touchcancel', 'mouseup'].forEach(ev => $('seek').addEventListener(ev, () => setTimeout(commitSeek, 0)));
 
 if ('mediaSession' in navigator) {
-  navigator.mediaSession.setActionHandler('play', () => audio.play());
+  navigator.mediaSession.setActionHandler('play', () => remotePlay());
   navigator.mediaSession.setActionHandler('pause', () => audio.pause());
   // next/previous are NOT set here – setPodControls decides per item (song = skip song, podcast = jump 10/15 sec)
   try { navigator.mediaSession.setActionHandler('seekto', d => { if (d && d.seekTime != null) seekTo(d.seekTime, 'låseskærm'); }); } catch {}   // v48: the bar on the lock screen
@@ -2095,7 +2107,7 @@ if ('mediaSession' in navigator) {
 function regMedia() {
   if (!('mediaSession' in navigator)) return;
   const set = (k, f) => { try { navigator.mediaSession.setActionHandler(k, f); } catch {} };
-  set('play', () => audio.play().catch(() => {})); set('pause', () => audio.pause());
+  set('play', remotePlay); set('pause', () => audio.pause());
   set('seekto', d => { if (d && d.seekTime != null) seekTo(d.seekTime, 'låseskærm'); });
   setPodControls(nowItem?.kind === 'ep');
   posState();
@@ -3015,7 +3027,7 @@ function pickIcon() {
   const cur = iconNo(), app = window.MinMusikApp && window.webkit?.messageHandlers?.app;
   const set = n => {
     if (n) localStorage.setItem('mmIcon', n); else localStorage.removeItem('mmIcon');
-    $('iconLink').href = n ? 'icons/ikon-' + n + '-180.png' : 'apple-touch-icon.png?v=92';
+    $('iconLink').href = n ? 'icons/ikon-' + n + '-180.png' : 'apple-touch-icon.png?v=93';
     $('mfLink').href = n ? 'icons/m-' + n + '.webmanifest' : 'manifest.webmanifest';
     if (app) { app.postMessage({ t: 'icon', n }); return; }   // iPhone viser selv en besked om det nye ikon
     dialog({ title: 'Ikon valgt', alert: true, ok: 'OK',
@@ -3023,7 +3035,7 @@ function pickIcon() {
         ? 'iPhone skifter ikke ikonet på en web-app, der allerede ligger på hjemmeskærmen. Vælg ikonet i Safari, lige før du trykker Del → Føj til hjemmeskærm.'
         : 'Tryk nu Del → Føj til hjemmeskærm, så bruges dette ikon.' });
   };
-  sheet('App-ikon', ICONS.map(([n, name]) => [name, () => set(n), '', n ? 'icons/ikon-' + n + '-180.png' : 'icon-192.png?v=92', cur === n ? '✓ Valgt' : '']));
+  sheet('App-ikon', ICONS.map(([n, name]) => [name, () => set(n), '', n ? 'icons/ikon-' + n + '-180.png' : 'icon-192.png?v=93', cur === n ? '✓ Valgt' : '']));
 }
 $('setBtn').onclick = () => sheet(`Indstillinger · version ${APP_VERSION}`, [
   ['Gem backup', saveBackup],
@@ -3433,8 +3445,8 @@ addEventListener('message', ev => {   // the player tells when a video is playin
 ytTabShow();
 
 // ---------- v44: version, "Nyt i denne version", error log, backup reminder, car view ----------
-const APP_VERSION = 92;
-const WHATS_NEW = ['Podcasts: tryk på "afspillet" under navnet for at se de afsnit, du har hørt', 'Podcasts: det rigtige antal afsnit, og ret selv, hvor mange du har hørt, under podcastens tandhjul'];
+const APP_VERSION = 93;
+const WHATS_NEW = ['Play på AirPods, låseskærm og i bilen virker nu også, når musikken har været på pause i op til 2 timer', 'Podcasts: tryk på "afspillet" under navnet for at se de afsnit, du har hørt', 'Podcasts: det rigtige antal afsnit, og ret selv, hvor mange du har hørt, under podcastens tandhjul'];
 // Error log: the app keeps its last errors (never your songs or data) so they can be sent to Claude
 function logErr(msg, real) { try { const l = JSON.parse(localStorage.errLog || '[]'); l.push({ t: new Date().toISOString().slice(0, 16), v: APP_VERSION, m: String(msg).slice(0, 220) });
   localStorage.errLog = JSON.stringify(l.slice(-30));
@@ -3454,6 +3466,7 @@ async function copyReport() {
   const txt = [`Min Musik v${APP_VERSION}`, `Hjemmeskærm: ${navigator.standalone ? 'ja' : 'nej'}`, `Enhed: ${navigator.userAgent.replace(/\) .*/, ')')}`,
     `Sange: ${songs.length} · Playlister: ${meta.playlists.length} · Favoritter: ${meta.favs.length}`,
     ...pods.shows.map(x => `- ${x.title}: nyeste ${x.eps && x.eps[0] ? new Date(x.eps[0].date).toISOString().slice(0, 10) : '?'}, hentet ${x.ok ? new Date(x.ok).toISOString().slice(5, 16) : 'aldrig'}, ${x.diag || ''}${x.err ? ' FEJL: ' + x.err : ''}${x.dlNote ? ', ' + x.dlNote : ''}`),
+    ...(wakeInfo?.vaag?.length ? ['', 'Vågen på pause:', ...wakeInfo.vaag] : []),
     ...(wakeInfo ? ['', `Notifikationer: ${wakeInfo.besked ? 'tilladt' : 'IKKE TILLADT'} · opdater i baggrunden: ${wakeInfo.baggrund ? 'til' : 'FRA'}${wakeInfo.spare ? ' · strømbesparelse er TIL' : ''} · holder øje med ${wakeInfo.podcasts}`, ...(wakeInfo.log.length ? wakeInfo.log : ['ikke vækket endnu'])] : []),
     '', 'Låseskærm-knapper: ' + lockLog + ' · bjælke meldt ' + barN + ' gange' + (posErr ? ' · plads afvist: ' + posErr : ''), '', 'Spolinger:', ...(JSON.parse(localStorage.seekLog || '[]').length ? JSON.parse(localStorage.seekLog) : ['ingen endnu']),
     '', l.length ? l.map(x => `${x.t} v${x.v}: ${x.m}`).join('\n') : 'Ingen fejl gemt.'].join('\n');

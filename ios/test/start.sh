@@ -32,13 +32,19 @@ if [ -n "$PODCAST" ] && [ -f "$HER/side.js" ]; then
     koer side3.js 300; echo "filer tilbage i mappen: $(ls "$D" | wc -l)"; } 2>&1 | tee -a "$UD/$NAVN-side.txt"
 fi
 # v89: en nat i dvale (serveren lukket, uden at appen ved det) og opdagelse af nye afsnit
-if [ -f "$HER/soevn.js" ] && [ "$KUN" != youtube ]; then
+if [ -f "$HER/soevn.js" ] && [ "$KUN" != youtube ] && [ "$KUN" != pause ]; then
   T=/tmp/soevn-$NAVN.js; cp "$HER/soevn.js" $T; rm -f $T.svar; xcrun simctl terminate booted $ID 2>/dev/null
   SIMCTL_CHILD_MUSIK_TEST=$T xcrun simctl launch booted $ID; for i in $(seq 1 160); do [ -f $T.svar ] && break; sleep 0.5; done
   { echo "== efter dvale"; cat $T.svar 2>/dev/null || echo "FEJL intet svar"; } | tee "$UD/$NAVN-soevn.txt"
 fi
+# v93: vågen på pause
+if [ -f "$HER/pause.js" ]; then
+  T=/tmp/pause-$NAVN.js; cp "$HER/pause.js" $T; rm -f $T.svar; xcrun simctl terminate booted $ID 2>/dev/null
+  SIMCTL_CHILD_MUSIK_TEST=$T xcrun simctl launch booted $ID; for i in $(seq 1 120); do [ -f $T.svar ] && break; sleep 0.5; done
+  { echo "== vågen på pause"; cat $T.svar 2>/dev/null || echo "FEJL intet svar"; } | tee "$UD/$NAVN-pause.txt"
+fi
 # v90: YouTube med rigtig forbindelse
-if [ -f "$HER/youtube.js" ]; then
+if [ -f "$HER/youtube.js" ] && [ "$KUN" != pause ]; then
   for HVAD in yt stum lyd; do
     T=/tmp/youtube-$NAVN-$HVAD.js; { echo "const HVAD='$HVAD';"; cat "$HER/youtube.js"; } > $T; rm -f $T.svar $T.trin; xcrun simctl terminate booted $ID 2>/dev/null
     SIMCTL_CHILD_MUSIK_TEST=$T xcrun simctl launch booted $ID; SIDST=0; STILLE=0
