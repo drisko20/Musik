@@ -290,22 +290,37 @@ final class Afspiller: NSObject {
             let i = m.userInfo ?? [:], start = (i[AVAudioSessionInterruptionTypeKey] as? UInt) == AVAudioSession.InterruptionType.began.rawValue
             if start {
                 if #available(iOS 17, *), (i[AVAudioSessionInterruptionReasonKey] as? UInt) == AVAudioSession.InterruptionReason.routeDisconnected.rawValue { log("høretelefoner væk"); if vil { pause() }; return }
-                log("en anden app tog lyden" + (vil ? "" : " (på pause)")); guard vil else { return }
+                log("en anden app tog lyden" + (vil ? "" : " (på pause)")); guard vil else { ventNr += 1; return }
+                ventNr += 1; if let s = selvStart, Date().timeIntervalSince(s) < 60 { ikkeSelv = Date() }; selvStart = nil   // vi startede for tidligt: så ikke igen af os selv
                 vejFoer = vejFoer.isEmpty ? vej : vejFoer; vil = false; aktiv = false; p.pause(); afbrudt = Date(); info(); fortael(); gem(); ur?.invalidate(); ur = nil; return
             }
             let maa = AVAudioSession.InterruptionOptions(rawValue: i[AVAudioSessionInterruptionOptionKey] as? UInt ?? 0).contains(.shouldResume)
             log("lyden er fri igen" + (maa ? "" : " (uden besked)"))
-            if maa, afbrudt != nil { fortsaet("efter afbrydelse") } else { DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { self.maaske() } }
+            if maa, afbrudt != nil { fortsaet("efter afbrydelse") } else { self.vent() }
         }
     }
     // Ikke alle apps siger til, når de er færdige (samtalen med Claude gør ikke altid). Så spilles der kun videre på de samme høretelefoner, inden for
     // et kvarter, og kun når ingen anden app har lyd
-    private func maaske() {
-        guard let a = afbrudt, Date().timeIntervalSince(a) < 900, hoeretelefoner, vej == vejFoer, !AVAudioSession.sharedInstance().secondaryAudioShouldBeSilencedHint, !AVAudioSession.sharedInstance().isOtherAudioPlaying else { return }
-        fortsaet("samme høretelefoner")
+    private var ventNr = 0, selvStart: Date?, ikkeSelv: Date?
+    // I en samtale slippes lyden kort mellem svarene (D's rapport 26/12). Derfor skal der være helt stille i fem sekunder i træk først
+    private func vent() {
+        ventNr += 1; let nr = ventNr; var bg = UIBackgroundTaskIdentifier.invalid
+        let slut = { if bg != .invalid { UIApplication.shared.endBackgroundTask(bg); bg = .invalid } }
+        bg = UIApplication.shared.beginBackgroundTask(withName: "vent") { slut() }
+        func se(_ n: Int) {
+            guard nr == ventNr, maaske else { slut(); return }
+            if n == 0 { selvStart = Date(); fortsaet("samme høretelefoner"); slut(); return }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1) { se(n - 1) }
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1) { se(5) }
+    }
+    private var maaske: Bool {
+        guard let a = afbrudt, Date().timeIntervalSince(a) < 900, hoeretelefoner, vej == vejFoer else { return false }
+        if let i = ikkeSelv, Date().timeIntervalSince(i) < 900 { return false }
+        let l = AVAudioSession.sharedInstance(); return !l.secondaryAudioShouldBeSilencedHint && !l.isOtherAudioPlaying
     }
     private func fortsaet(_ hvorfor: String) { afbrudt = nil; log("spiller videre: " + hvorfor); spil() }
-    @objc private func aabnet() { if afbrudt != nil { DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) { self.maaske() } } }
+    @objc private func aabnet() { if afbrudt != nil { vent() } }
     @objc private func vejSkift(_ m: Notification) {
         let grund = m.userInfo?[AVAudioSessionRouteChangeReasonKey] as? UInt
         DispatchQueue.main.async { [self] in

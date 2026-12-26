@@ -12,7 +12,7 @@ ok('spiller, tiden går: ' + s.pos, s.koerer && s.pos > 1); audio.pause(); await
 seekTo(30); await wait(900); s = await nat(); ok('spol på pause: ' + s.pos, Math.abs(s.pos - 30) < .6); await audio.play(); await wait(1500); s = await nat(); ok('spiller fra 30: ' + s.pos, s.koerer && s.pos > 30.5 && s.pos < 33);
 fjern('pause'); await wait(500); ok('pause udefra ses på siden', audio.paused); fjern('play'); await wait(900); ok('play udefra', !audio.paused && audio.run);
 fjern('afbryd'); await wait(700); ok('afbrudt af en anden app', audio.paused); fjern('fri'); await wait(1200); ok('spiller videre bagefter', !audio.paused && audio.run);
-fjern('afbryd'); await wait(500); fjern('friuden'); await wait(2500); ok('uden besked og uden høretelefoner: bliver på pause', audio.paused); await audio.play(); await wait(600);
+fjern('afbryd'); await wait(500); fjern('friuden'); await wait(7500); ok('uden besked og uden høretelefoner: bliver på pause', audio.paused); await audio.play(); await wait(600);
 fjern('frem'); await wait(1500); s = await nat(); ok('næste udefra', qpos === 1 && s.koerer && s.key === audio.key);
 trin('LÅSESKÆRM ' + JSON.stringify(s.laas));
 for (const e of ['playing', 'ended', 'pause']) audio.addEventListener(e, () => trin('  ' + e + ' q=' + qpos + ' skjult=' + document.hidden)); trin('BAGGRUND');
