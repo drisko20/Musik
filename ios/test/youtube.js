@@ -1,5 +1,5 @@
 // YouTube inde i appen: kanal-liste, søgning, billede og YouTubes egen afspiller
-const wait = ms => new Promise(r => setTimeout(r, ms)), out = [];
+const t0 = Date.now(), wait = ms => new Promise(r => setTimeout(r, ms)), out = []; { const p = out.push.bind(out); out.push = x => p(Math.round((Date.now() - t0) / 1000) + ' s · ' + x); }
 out.push('fanen er skjult uden kanaler: ' + $('ytTab').classList.contains('hidden'));
 try { ytRestore({ ch: [{ id: 'UCBR8-60-B28hp2BmDPdntcQ', name: 'Prøve' }] }); const n = await (ytBusy || 0); out.push('kanal: ' + ytCh[0].name + ', ' + (ytVids[ytCh[0].id] || []).length + ' videoer (' + n + ')'); } catch (e) { out.push('FEJL kanal ' + e.message); }
 for (const q of ['NASA', '@youtube']) try { const l = await ytSearch(q); out.push('søg ' + q + ': ' + l.length + ' fundet: ' + l.slice(0, 3).map(c => c.name + ' (' + c.sub + ')').join(', ')); if (l[0]) { const r = await fetch(pimg(l[0].pic, 120)); out.push('  billede: HTTP ' + r.status + ' ' + r.headers.get('content-type')); } }

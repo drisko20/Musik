@@ -1490,11 +1490,27 @@ function dayShuffle(list) {
   const rnd = () => { h = (h * 1103515245 + 12345) % 2147483648; return h / 2147483648; };
   const a = [...list]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a;
 }
+// v90: 60 other songs every day: about 40 you have never heard and 20 of those you hear least, mixed, and at most 3 by the same artist if possible.
+// A song comes back only when the others have had their turn.
+// The mix stays the same all day, also while you play it. Only kept on the phone.
 function dailyMix() {
-  const recent = new Set((meta.recent || []).slice(0, 20)), plays = meta.plays || {};
-  const fresh = dayShuffle(songs.filter(s => !recent.has(s.id))).sort((a, b) => (plays[a.id] || 0) - (plays[b.id] || 0));
-  const pick = dayShuffle(fresh.slice(0, 120)).slice(0, 60);   // v78: 60 sange
-  return pick.length >= 60 ? pick : [...pick, ...dayShuffle(songs.filter(s => !pick.includes(s)))].slice(0, 60);
+  if (!songs.length) return [];
+  const n = new Date(), day = Math.round(Date.UTC(n.getFullYear(), n.getMonth(), n.getDate()) / 864e5), want = Math.min(60, songs.length), plays = meta.plays || {};
+  const m = meta.mix && Array.isArray(meta.mix.ids) && meta.mix.day === day ? meta.mix : { day, ids: [] }, was = meta.mixDay = meta.mixDay || {};
+  let ids = m.ids.filter(id => byId(id));
+  if (ids.length < want) {
+    const recent = new Set((meta.recent || []).slice(0, 20)), have = new Set(ids), per = new Map(), need = want - ids.length, got = [];
+    const wait = (x, y) => (was[x.id] || 0) - (was[y.id] || 0) || recent.has(x.id) - recent.has(y.id) || (plays[x.id] || 0) - (plays[y.id] || 0);
+    const all = dayShuffle(songs.filter(s => !have.has(s.id))), unheard = all.filter(s => !plays[s.id]).sort(wait), least = all.filter(s => plays[s.id]).sort(wait);
+    const take = (list, upTo, max) => { for (const s of list) { if (got.length >= upTo) return; const k = (s.artist || '').toLowerCase() || s.id, c = per.get(k) || 0; if (have.has(s.id) || c >= max) continue; have.add(s.id); per.set(k, c + 1); got.push(s); } };
+    // songs that were in the mix the last days only come back if there is nothing else
+    const rested = l => l.filter(s => !was[s.id] || day - was[s.id] > 6), a = rested(unheard), b = rested(least);
+    take(a, Math.round(need * 2 / 3), 3); take(b, need, 3); take(a, need, 3); take([...a, ...b], need, 1e9); take([...unheard, ...least].sort(wait), need, 1e9);
+    ids = [...ids, ...dayShuffle(got).map(s => s.id)];
+    ids.forEach(id => { was[id] = day; }); for (const k of Object.keys(was)) if (!byId(+k) && !byId(k)) delete was[k];
+    meta.mix = { day, ids }; saveMeta();
+  }
+  return ids.map(byId).filter(Boolean);
 }
 // ---------- v61: Bibliotek: Sange / Album / Kunstnere ----------
 const NOALB = 'Ukendt album', NOART = 'Ukendt kunstner';
@@ -3331,7 +3347,7 @@ ytTabShow();
 
 // ---------- v44: version, "Nyt i denne version", error log, backup reminder, car view ----------
 const APP_VERSION = 90;
-const WHATS_NEW = ['YouTube er tilbage: de nyeste videoer fra dine kanaler. Fanen ses kun, når du selv har lagt kanaler ind', 'YouTube: søg efter nye kanaler og følg dem under +', 'Statistik viser kun det, appen selv har målt, mens du lyttede', 'Studiemikrofonen er nu appens faste ikon, også i SideStore', 'Podcasts kan opdateres igen, også når telefonen har sovet hele natten', 'Appen kigger oftere efter nye afsnit: når telefonen lader, og mens du lytter', 'Gem backup ligger nu også under + i Podcasts og har alt med: podcasts, hvor langt du er, hørte afsnit, kø og statistik'];
+const WHATS_NEW = ['Dagens mix skifter helt hver dag: nye sange blandet med dem, du hører mindst', 'YouTube er tilbage: de nyeste videoer fra dine kanaler. Fanen ses kun, når du selv har lagt kanaler ind', 'YouTube: søg efter nye kanaler og følg dem under +', 'Statistik viser kun det, appen selv har målt, mens du lyttede', 'Studiemikrofonen er nu appens faste ikon, også i SideStore', 'Podcasts kan opdateres igen, også når telefonen har sovet hele natten', 'Appen kigger oftere efter nye afsnit: når telefonen lader, og mens du lytter', 'Gem backup ligger nu også under + i Podcasts og har alt med: podcasts, hvor langt du er, hørte afsnit, kø og statistik'];
 // Error log: the app keeps its last errors (never your songs or data) so they can be sent to Claude
 function logErr(msg, real) { try { const l = JSON.parse(localStorage.errLog || '[]'); l.push({ t: new Date().toISOString().slice(0, 16), v: APP_VERSION, m: String(msg).slice(0, 220) });
   localStorage.errLog = JSON.stringify(l.slice(-30));
