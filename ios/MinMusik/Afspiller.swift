@@ -146,6 +146,9 @@ final class Afspiller: NSObject {
     // MARK: Besked til siden: sådan står det til
     func stand(_ e: String = "", _ mere: [String: Any] = [:]) -> [String: Any] {
         var d: [String: Any] = ["e": e, "g": g, "n": n, "key": nu?.key ?? "", "pos": pos, "dur": laengde, "vil": vil, "koerer": p.timeControlStatus == .playing, "klar": klar, "soeger": maal != nil || soeger, "hast": Double(hast)]
+        #if targetEnvironment(simulator)
+        d["laas"] = laas
+        #endif
         mere.forEach { d[$0] = $1 }; return d
     }
     private func fortael(_ e: String = "", _ mere: [String: Any] = [:]) { tilSiden(stand(e, mere)) }
@@ -319,6 +322,27 @@ final class Afspiller: NSObject {
             bBillede = UIImage(contentsOfFile: f.path) ?? UIImage(contentsOfFile: Bundle.main.resourceURL!.appendingPathComponent("web/" + ikon).path) }
         return bBillede
     }
+    #if targetEnvironment(simulator)
+    // Kun i prøven på en simuleret iPhone: lad som om der trykkes udefra, eller en anden app tager lyden
+    func proev(_ c: String) {
+        let post = { (i: [String: Any]) in NotificationCenter.default.post(name: AVAudioSession.interruptionNotification, object: AVAudioSession.sharedInstance(), userInfo: i) }
+        switch c {
+        case "play": spil()
+        case "pause": pause()
+        case "frem": frem()
+        case "afbryd": post([AVAudioSessionInterruptionTypeKey: UInt(1)])
+        case "fri": post([AVAudioSessionInterruptionTypeKey: UInt(0), AVAudioSessionInterruptionOptionKey: UInt(1)])
+        case "friuden": post([AVAudioSessionInterruptionTypeKey: UInt(0), AVAudioSessionInterruptionOptionKey: UInt(0)])
+        default: break
+        }
+    }
+    func proevLukket() {
+        guard ProcessInfo.processInfo.environment["MUSIK_SPIL"] != nil else { return }
+        spil(); DispatchQueue.main.asyncAfter(deadline: .now() + 5) { [self] in
+            try? "\(p.timeControlStatus == .playing ? "OK" : "FEJL") \(nu?.navn ?? "INTET") ved \(pos), naeste \(naeste.count)\n\(UserDefaults.standard.stringArray(forKey: "vaagLog")?.suffix(6) ?? [])".write(toFile: "/tmp/spil.svar", atomically: true, encoding: .utf8) }
+    }
+    var laas: String { let d = MPNowPlayingInfoCenter.default().nowPlayingInfo ?? [:]; return "\(d[MPMediaItemPropertyTitle] ?? "-") · \(d[MPMediaItemPropertyArtist] ?? "-") · billede \(d[MPMediaItemPropertyArtwork] != nil) · længde \(d[MPMediaItemPropertyPlaybackDuration] ?? 0) · fart \(d[MPNowPlayingInfoPropertyPlaybackRate] ?? 0)" }
+    #endif
     // MARK: Husk sangen, så Play også virker, hvis iPhone har lukket appen
     @objc private func gem() {
         guard let s = nu, !s.key.isEmpty, let j = try? JSONEncoder().encode(Gemt(nu: s, naeste: naeste, pos: pos, hast: hast)) else { return }

@@ -23,6 +23,9 @@ final class AppDelegate: UIResponder, UIApplicationDelegate {
         // Musik spiller videre med skærmen låst og i baggrunden
         try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .default, options: [])
         Afspiller.shared.start()   // v98
+        #if targetEnvironment(simulator)
+        Afspiller.shared.proevLukket()
+        #endif
         PodWatch.register()
         _ = BgLoader.shared
         _ = FeedAlarm.shared
@@ -900,6 +903,7 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
             return
         }
         if d["t"] as? String == "fakeSleep" { server.fakeSleep(); return }
+        if d["t"] as? String == "fjern" { Afspiller.shared.proev(d["c"] as? String ?? ""); return }
         if d["t"] as? String == "fakeAlarm" { UserDefaults.standard.set(0.0, forKey: "podTime"); FeedAlarm.shared.fakeSoon(); return }
         #endif
         if d["t"] as? String == "pods", let shows = d["shows"] as? [[String: Any]] { PodWatch.update(shows); return }
