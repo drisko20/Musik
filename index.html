@@ -3130,15 +3130,6 @@ function renderStats() {
     el('sechd', 'Sparet tid', px); const c = el('stcard strows', null, px);
     [...S, ...(S.length > 1 ? [['I alt', S.reduce((a, x) => a + x[1], 0)]] : [])].forEach(([t, v]) => { const x = el('psrow', null, c), a = document.createElement('span'), b = document.createElement('em'); a.textContent = t; b.textContent = hm(v); if (t === 'I alt') x.style.fontWeight = 600; x.append(a, b); });
   }
-  // everything marked as heard, also from before the app started counting
-  const heard = new Map(); pods.shows.forEach(s => { const l = (s.eps || []).filter(e => isHeard(e.guid)); if (l.length) heard.set(s.url, [s, l.length, l.reduce((a, e) => a + (e.dur || 0), 0)]); });
-  for (const [no, g] of Object.entries(pstat.g)) { const s = info(no), h = heard.get(s.url) || [s, 0, 0]; heard.set(s.url, [s, h[1] + g[0], h[2] + g[1]]); }
-  const hl = [...heard.values()].sort((a, b) => b[2] - a[2] || b[1] - a[1]), num = hl.reduce((a, x) => a + x[1], 0), sec = hl.reduce((a, x) => a + x[2], 0);
-  if (num) {
-    el('sechd', 'Hørte afsnit gennem tiden', px); const c = el('stcard', null, px);
-    el('stbig', sec ? 'ca. ' + Math.round(sec / 3600).toLocaleString('da-DK') + ' timer' : num.toLocaleString('da-DK') + ' afsnit', c); el('stlab', `${num.toLocaleString('da-DK')} afsnit markeret som hørt`, c);
-    if (sec) table('Flest hørte timer', hl.map(([s, n, t]) => [s, t, n + ' afsnit']), v => v < 3600 ? hm(v) : Math.round(v / 3600).toLocaleString('da-DK') + ' t');
-  }
 }
 // ---------- v86: indstillinger for én podcast ----------
 function renderPodSet(s) {
@@ -3340,7 +3331,7 @@ ytTabShow();
 
 // ---------- v44: version, "Nyt i denne version", error log, backup reminder, car view ----------
 const APP_VERSION = 90;
-const WHATS_NEW = ['YouTube er tilbage: de nyeste videoer fra dine kanaler. Fanen ses kun, når du selv har lagt kanaler ind', 'YouTube: søg efter nye kanaler og følg dem under +', 'Studiemikrofonen er nu appens faste ikon, også i SideStore', 'Podcasts kan opdateres igen, også når telefonen har sovet hele natten', 'Appen kigger oftere efter nye afsnit: når telefonen lader, og mens du lytter', 'Gem backup ligger nu også under + i Podcasts og har alt med: podcasts, hvor langt du er, hørte afsnit, kø og statistik'];
+const WHATS_NEW = ['YouTube er tilbage: de nyeste videoer fra dine kanaler. Fanen ses kun, når du selv har lagt kanaler ind', 'YouTube: søg efter nye kanaler og følg dem under +', 'Statistik viser kun det, appen selv har målt, mens du lyttede', 'Studiemikrofonen er nu appens faste ikon, også i SideStore', 'Podcasts kan opdateres igen, også når telefonen har sovet hele natten', 'Appen kigger oftere efter nye afsnit: når telefonen lader, og mens du lytter', 'Gem backup ligger nu også under + i Podcasts og har alt med: podcasts, hvor langt du er, hørte afsnit, kø og statistik'];
 // Error log: the app keeps its last errors (never your songs or data) so they can be sent to Claude
 function logErr(msg, real) { try { const l = JSON.parse(localStorage.errLog || '[]'); l.push({ t: new Date().toISOString().slice(0, 16), v: APP_VERSION, m: String(msg).slice(0, 220) });
   localStorage.errLog = JSON.stringify(l.slice(-30));
