@@ -6,6 +6,6 @@ w(0, 'RIFF'); v.setUint32(4, 36 + n, true); w(8, 'WAVEfmt '); v.setUint32(16, 16
 nowItem = { kind: 'song', id: 1, name: 'Prøvesang', artist: 'Prøve' }; setMeta('Prøvesang', 'Prøve', '', ''); audio.src = URL.createObjectURL(new Blob([wav], { type: 'audio/wav' }));
 await Promise.race([audio.play().catch(e => T('play ' + e.name)), wait(4000)]); T('spiller: ' + !audio.paused + ' tid ' + audio.currentTime.toFixed(1));
 if (HOLD) audio.pause(); else { HTMLMediaElement.prototype.pause.call(audio); } await wait(1500);
-T((HOLD ? 'MED' : 'UDEN') + ' hold: ' + (holdCtx ? holdCtx.state + ' ' + holdCtx.currentTime.toFixed(2) : 'ingen'));
-for (let i = 1; i <= 13; i++) { await wait(4000); T('vågen ' + i * 4 + ' s, skjult ' + document.hidden + (holdCtx ? ', hold ' + holdCtx.state + ' ' + holdCtx.currentTime.toFixed(1) : '')); }
+T((HOLD ? 'MED' : 'UDEN') + ' hold: ' + holding());
+for (let i = 1; i <= 13; i++) { await wait(4000); T('vågen ' + i * 4 + ' s, skjult ' + document.hidden + ', hold ' + holding()); }
 return 'færdig ' + JSON.stringify((await appDl('log', 'https://log.invalid/')).vaag);

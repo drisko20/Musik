@@ -2015,33 +2015,42 @@ audio.addEventListener('play', () => { if (metaNow) setMeta(...metaNow); });
 // The app is told when the sound starts and stops, so it can stay awake while paused (Awake in App.swift). user = you paused it yourself, not a phone call
 const tellSound = m => { try { if (window.MinMusikApp) webkit.messageHandlers.app.postMessage(m); } catch {} };
 let askedPause = false; { const p = audio.pause.bind(audio); audio.pause = () => { if (!audio.paused) askedPause = true; p(); }; }
-// v94: while paused the page plays a sound far too weak to hear (up to 2 hours), so the iPhone keeps the app awake and the song stays on the lock screen.
-// It is not an <audio>: the lock screen must keep showing the real song, as paused. It starts only when you paused, never when a call or another app did.
-let holdCtx = null, holdFrom = 0, holdAt = 0, beat = Date.now(); const HOLD_MAX = 2 * 3600e3;
-const vlog = x => tellSound({ t: 'vaag', x });
+// v94: while paused the page plays a silent file (up to 2 hours), so the iPhone keeps the app awake and the song stays on the lock screen.
+// (Web Audio is stopped by iPhone in the background, and a sound of the app's own disturbed the music in v93.)
+// It starts only when you paused, never when a call or another app did.
+let holdEl = null, holdUrl = '', holdFrom = 0, holdAt = 0, pausedAt = 0, beat = Date.now(); const HOLD_MAX = 2 * 3600e3;
+const vlog = x => tellSound({ t: 'vaag', x }), holding = () => !!holdEl && !holdEl.paused;
+function holdFile() {   // one minute of silence
+  if (holdUrl) return holdUrl;
+  const n = 8000 * 60, b = new ArrayBuffer(44 + n), v = new DataView(b), w = (o, t) => [...t].forEach((c, i) => v.setUint8(o + i, c.charCodeAt(0)));
+  w(0, 'RIFF'); v.setUint32(4, 36 + n, true); w(8, 'WAVEfmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true); v.setUint32(24, 8000, true); v.setUint32(28, 8000, true); v.setUint16(32, 1, true); v.setUint16(34, 8, true); w(36, 'data'); v.setUint32(40, n, true);
+  new Uint8Array(b, 44).fill(128); return holdUrl = URL.createObjectURL(new Blob([b], { type: 'audio/wav' }));
+}
 function holdOn(why) {
-  if (holdCtx && holdCtx.state !== 'running' && holdCtx.currentTime > 0) holdOff('var stoppet');
-  if (!window.MinMusikApp || holdCtx || !audio.paused || !audio.getAttribute('src') || vidHeld || !holdFrom || Date.now() - holdFrom > HOLD_MAX) return;
-  try {
-    const c = holdCtx = new AudioContext({ latencyHint: 'playback' }), o = c.createConstantSource(), g = c.createGain(); g.gain.value = 1e-6; o.connect(g).connect(c.destination); o.start();
-    c.onstatechange = () => { if (holdCtx === c) { vlog('vågen: ' + c.state); holdAt = Date.now(); } };
-    if (c.state !== 'running') c.resume().catch(e => vlog('vågen: ' + (e && e.name))); vlog('på pause, holdes vågen' + (why ? ' (' + why + ')' : ''));
-  } catch (e) { holdCtx = null; vlog('vågen: ' + (e && e.name)); }
+  if (!window.MinMusikApp || holding() || !audio.paused || !audio.getAttribute('src') || vidHeld || !holdFrom || Date.now() - holdFrom > HOLD_MAX) return;
+  if (holdEl) holdOff('var stoppet');
+  const h = holdEl = new Audio(holdFile()); h.loop = true;
+  h.onpause = () => { if (holdEl === h) { holdAt = Date.now(); vlog('vågen: stoppet af iPhone'); } };
+  h.play().then(() => vlog('på pause, holdes vågen' + (why ? ' (' + why + ')' : '')), e => { if (holdEl === h) vlog('vågen: ' + (e && e.name)); });
 }
-function holdOff(why) { const c = holdCtx; if (!c) return; holdCtx = null; holdAt = Date.now(); c.close().catch(() => {}); vlog('slippes: ' + why); }
+function holdOff(why) { const h = holdEl; if (!h) return; if (!h.paused) holdAt = Date.now(); holdEl = null; h.pause(); h.removeAttribute('src'); h.load(); vlog('slippes: ' + why); }
 function routeLost() {   // headphones put away: iPhone stops all sound. Only if it was ours, stay awake for the next Play
-  const ours = !audio.paused || holdCtx || Date.now() - holdAt < 3000 || Date.now() - pausedAt < 3000;
-  if (ours) setTimeout(() => { if (!audio.paused) return; if (holdCtx && holdCtx.state === 'running') return; holdOff('høretelefoner væk'); holdFrom = holdFrom || Date.now(); holdOn('høretelefoner væk'); }, 1200);
+  const ours = !audio.paused || holding() || Date.now() - holdAt < 3000 || Date.now() - pausedAt < 3000;
+  if (ours) setTimeout(() => { if (!audio.paused) return; if (holding()) return; holdFrom = holdFrom || Date.now(); holdOn('høretelefoner væk'); }, 1200);
 }
-let pausedAt = 0;
-if (window.MinMusikApp) setInterval(() => { beat = Date.now(); if (holdCtx && beat - holdFrom > HOLD_MAX) holdOff('2 timer på pause'); }, 2000);
+if (window.MinMusikApp) setInterval(() => { beat = Date.now(); if (holdEl && beat - holdFrom > HOLD_MAX) holdOff('2 timer på pause'); }, 2000);
 audio.addEventListener('playing', () => { holdFrom = 0; setTimeout(() => { if (!audio.paused) holdOff('spiller'); }, 1500); });
 audio.addEventListener('pause', () => { pausedAt = Date.now(); if (askedPause && !audio.ended) { holdFrom = Date.now(); setTimeout(() => holdOn(), 60); } });
 audio.addEventListener('emptied', () => { if (!audio.getAttribute('src')) { holdFrom = 0; holdOff('intet at spille'); } });
 audio.addEventListener('play', () => { askedPause = false; tellSound({ t: 'lyd', on: true, user: true, ready: true }); });
 audio.addEventListener('pause', () => { tellSound({ t: 'lyd', on: false, user: askedPause || audio.ended, ready: !!audio.getAttribute('src') }); askedPause = false; });
 audio.addEventListener('emptied', () => { if (!audio.getAttribute('src')) tellSound({ t: 'lyd', on: false, user: true, ready: false }); });
-const remotePause = () => { vlog('Pause udefra' + (audio.paused ? ' (var på pause)' : '')); audio.pause(); };
+// If you have not touched the screen since the app started, iPhone may take the silent file for the song and send Pause when you press Play
+const remotePause = () => {
+  const was = audio.paused; vlog('Pause udefra' + (was ? ' (var på pause)' : ''));
+  if (was && holding() && Date.now() - pausedAt > 8000 && navigator.userActivation && !navigator.userActivation.hasBeenActive) return remotePlay();
+  audio.pause();
+};
 function remotePlay() {   // Play from AirPods, lock screen or car
   const slept = Date.now() - beat > 9000, wait = ms => new Promise(r => setTimeout(r, ms)), t0 = audio.currentTime;
   const go = async again => {

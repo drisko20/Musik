@@ -41,9 +41,9 @@ fi
 if [ -f "$HER/pause.js" ] && { [ -z "$KUN" ] || [ "$KUN" = pause ]; }; then
   for H in false true; do
     T=/tmp/pause-$H.js; { echo "const HOLD=$H;"; cat "$HER/pause.js"; } > $T; rm -f $T.svar $T.trin; xcrun simctl terminate booted $ID 2>/dev/null; sleep 1
-    SIMCTL_CHILD_MUSIK_TEST=$T xcrun simctl launch booted $ID; for i in $(seq 1 60); do grep -q "hold:" $T.trin 2>/dev/null && break; sleep 0.5; done
+    SIMCTL_CHILD_MUSIK_TEST=$T xcrun simctl launch booted $ID; for i in $(seq 1 120); do grep -q "hold:" $T.trin 2>/dev/null && break; sleep 0.5; done
     xcrun simctl launch booted com.apple.Preferences >/dev/null; sleep 58
-    { echo "== på pause, hold=$H"; cat $T.trin; cat $T.svar 2>/dev/null || echo "(siden sov)"; echo; xcrun simctl spawn booted log show --last 75s --style compact --predicate 'process == "Musik" AND category == "ProcessSuspension"' 2>/dev/null | grep -iE "audio|suspend|foreground assertion|background" | cut -c1-240 | tail -25; } | tee -a "$UD/$NAVN-pause.txt"
+    { echo "== på pause, hold=$H"; cat $T.trin; cat $T.svar 2>/dev/null || echo "(siden sov)"; echo; xcrun simctl spawn booted log show --last 75s --style compact --predicate 'process == "Musik" AND category == "ProcessSuspension"' 2>/dev/null | grep -E "updateThrottleState|prepareToSuspend|AboutToSuspend|Suspended\)" | cut -c1-240 | tail -25; } | tee -a "$UD/$NAVN-pause.txt"
   done
 fi
 # v94: widgets
