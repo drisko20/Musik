@@ -2,7 +2,7 @@
 const t0 = Date.now(), wait = ms => new Promise(r => setTimeout(r, ms)), out = []; { const p = out.push.bind(out); out.push = x => { x = ((Date.now() - t0) / 1000).toFixed(1) + ' s · ' + x; try { webkit.messageHandlers.app.postMessage({ t: 'trin', x }); } catch {} return p(x); }; }
 out.push('fanen er skjult uden kanaler: ' + $('ytTab').classList.contains('hidden'));
 try { ytRestore({ ch: [{ id: 'UCBR8-60-B28hp2BmDPdntcQ', name: 'Prøve' }] }); const n = await (ytBusy || 0); out.push('kanal: ' + ytCh[0].name + ', ' + (ytVids[ytCh[0].id] || []).length + ' videoer (' + n + ')'); } catch (e) { out.push('FEJL kanal ' + e.message); }
-if (HVAD === 'yt') for (const id of ['UCBR8-60-B28hp2BmDPdntcQ', 'UCLA_DiR1FfKNvjuUpBHmylQ', 'UCBJycsmduvYEL83R_U4JriQ', 'UCsooa4yRKGN_zEE8iknghZA', 'UC_x5XG1OV2P6uZZ5FSM9Ttw']) { const c = { id, name: '?' };
+if (HVAD === 'yt') for (const id of ['UCBR8-60-B28hp2BmDPdntcQ', 'UCLA_DiR1FfKNvjuUpBHmylQ', 'UCsooa4yRKGN_zEE8iknghZA', 'UC_x5XG1OV2P6uZZ5FSM9Ttw']) { const c = { id, name: '?' };
   const f = await fetch(PX('feed', 'https://www.youtube.com/feeds/videos.xml?channel_id=' + id)); let a = 'liste HTTP ' + f.status, b;
   try { a += ' ' + (await ytList(c)).length + ' videoer'; } catch (e) { a += ' ' + e.message; }
   try { const l = await ytPage(c); b = l.length + ' videoer, nyeste: ' + l[0].t.slice(0, 40) + ' (' + ago(l[0].d) + '), uden dato: ' + l.filter(v => !v.d).length; } catch (e) { b = 'FEJL ' + e.message; } out.push(c.name + ' · ' + a + ' · side: ' + b); }
