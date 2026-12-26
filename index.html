@@ -927,10 +927,13 @@ try { let n = localStorage.getItem('mmIcon'); if (n === 'lys') n = '5'; if ((+n 
   /* v65: mørkere, neutral baggrund (D) – næsten sort, ingen farvet skær */
   :root { --bg:#050507; }
 /* v101: titel og knapper bliver stående under klokkeslæt og batteri, når man ruller, og listen toner ud bag dem */
-  #main > .topbar { position:sticky; top:0; z-index:6; }   /* pladsen til klokkeslættet kommer fra luften i toppen af #main */
-  #main > .topbar::before { content:""; position:absolute; z-index:-1; pointer-events:none; left:0; right:0; top:calc(-1 * env(safe-area-inset-top) - 8px); bottom:-16px; opacity:0; transition:opacity .2s;
+  :root { --toppen:max(8px, calc(env(safe-area-inset-top) - 9px)); }   /* D: smal top, lige under klokkeslættet */
+  #main { padding-top:var(--toppen); }
+  #main > .topbar { padding-top:2px; padding-bottom:6px; min-height:0; height:44px; position:sticky; top:0; z-index:6; }   /* pladsen til klokkeslættet kommer fra luften i toppen af #main */
+  #main > .topbar::before { content:""; position:absolute; z-index:-1; pointer-events:none; left:0; right:0; top:calc(-1 * var(--toppen)); bottom:-10px; opacity:0; transition:opacity .2s;
     background:linear-gradient(90deg, rgba(12,42,82,.78), rgba(8,18,34,.8) 55%, rgba(7,11,19,.82)); -webkit-backdrop-filter:blur(20px); backdrop-filter:blur(20px);
     -webkit-mask:linear-gradient(#000 80%, transparent); mask:linear-gradient(#000 80%, transparent); }
+  #main > .topbar h1 { top:20px; }
   #main.rul > .topbar::before { opacity:1; }
 /* v98: mørk baggrund med et skær af blåt og rødt som på ikonerne (D's ønske, afløser den helt sorte) */
   body::before { background:radial-gradient(110% 55% at 0% 5%, rgba(20,86,170,.50), transparent 68%), radial-gradient(110% 50% at 100% 95%, rgba(150,18,28,.42), transparent 68%), linear-gradient(180deg,#080d16 0%,#07070b 50%,#0a0507 100%) !important; }
