@@ -54,6 +54,24 @@ final class Awake {
     private var out = AVAudioSession.Port.builtInSpeaker
     private var now: AVAudioSession.Port { AVAudioSession.sharedInstance().currentRoute.outputs.first?.portType ?? .builtInSpeaker }
     func remember() { out = now }
+    // v96: taler du i telefon eller med en anden app, skifter høretelefonerne til samtale-lyd (HFP). Så skal siden slippe lyden
+    private var watch: Timer?
+    private var talking: Bool { [.bluetoothHFP, .builtInReceiver].contains(now) }
+    func holds(_ taken: @escaping () -> Void) {
+        watch?.invalidate()
+        if talking { Awake.log("samtale i gang: " + now.rawValue); taken(); return }
+        Awake.log("lyd ud: \(now.rawValue)\(AVAudioSession.sharedInstance().isOtherAudioPlaying ? ", andet spiller" : "")")
+        // En anden app begynder at spille: også slip. Kun et skift fra stille til lyd tæller, for iPhone regner nogle gange musikkens egen lyd med (fejlen i v93)
+        var quiet = false, heard = 0
+        watch = Timer.scheduledTimer(withTimeInterval: 3, repeats: true) { [weak self] t in
+            guard let self else { return t.invalidate() }
+            if self.talking { t.invalidate(); Awake.log("samtale begyndt: " + self.now.rawValue); taken(); return }
+            if AVAudioSession.sharedInstance().isOtherAudioPlaying { heard += quiet ? 1 : 0 } else { quiet = true; heard = 0 }
+            if heard >= 2 { t.invalidate(); Awake.log("en anden app begyndte at spille"); taken() }
+        }
+        watch?.tolerance = 1
+    }
+    func holdsNoMore() { watch?.invalidate(); watch = nil }
     func lost(_ away: @escaping () -> Void) {
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) { [self] in
             let n = now, s = AVAudioSession.sharedInstance().isOtherAudioPlaying
@@ -885,7 +903,12 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
               let d = m.body as? [String: Any] else { return }
         if d["t"] as? String == "wake" { server.ensure(); return }
         if d["t"] as? String == "lyd" { Awake.shared.page(playing: d["on"] as? Bool ?? false, user: d["user"] as? Bool ?? true, ready: d["ready"] as? Bool ?? false); return }
-        if d["t"] as? String == "vejnu" { Awake.shared.remember(); return }
+        if d["t"] as? String == "vejnu" {
+            Awake.shared.remember()
+            Awake.shared.holds { [weak self] in self?.web.evaluateJavaScript("typeof soundTaken === 'function' && soundTaken('samtale i gang'); 0", completionHandler: nil) }
+            return
+        }
+        if d["t"] as? String == "slip" { Awake.shared.holdsNoMore(); return }
         if d["t"] as? String == "vej" { Awake.shared.lost { [weak self] in self?.away() }; return }
         if d["t"] as? String == "widget" { Billeder.modtag(d); return }
         if d["t"] as? String == "vaag", let x = d["x"] as? String { Awake.log(x); return }
