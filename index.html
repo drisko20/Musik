@@ -2,6 +2,7 @@
 <!--
   Min Musik – version 86 (25.12.2026)
   Ændringslog:
+  v101: Kunstnere: én bjælke for hver (gæster hører under den første kunstner). Toppen bliver stående, når man ruller, så den ikke rammer klokkeslæt og batteri.
   v100: Sikkerhed, anden runde: adresser fra podcasts kontrolleres, før de gemmes, og sættes aldrig ind som kode. Heller ingen cookies ved hentning
        i baggrunden, og en omvej kan ikke føre til hjemmenettet.
   v99: Sikkerhed gået igennem. Appens egen server svarer kun appens egen side (ny hemmelig kode ved hver start), henter aldrig fra hjemmenettet,
@@ -192,7 +193,7 @@
 <meta name="apple-mobile-web-app-title" content="Musik">
 <meta name="theme-color" content="#121214">
 <link rel="manifest" id="mfLink" href="manifest.webmanifest">
-<link rel="apple-touch-icon" id="iconLink" href="apple-touch-icon.png?v=100">
+<link rel="apple-touch-icon" id="iconLink" href="apple-touch-icon.png?v=101">
 <script>/* v60: chosen app icon (dark/light) – used when the app is added to the home screen */
 try { let n = localStorage.getItem('mmIcon'); if (n === 'lys') n = '5'; if ((+n > 5 && +n < 12) || n === '21') { localStorage.removeItem('mmIcon'); n = ''; try { webkit.messageHandlers.app.postMessage({ t: 'icon', n: '' }); } catch {} } if (n) { document.getElementById('iconLink').href = 'icons/ikon-' + n + '-180.png'; document.getElementById('mfLink').href = 'icons/m-' + n + '.webmanifest'; } } catch {}</script>
 <style>
@@ -925,6 +926,12 @@ try { let n = localStorage.getItem('mmIcon'); if (n === 'lys') n = '5'; if ((+n 
   .search svg { z-index:1; }
   /* v65: mørkere, neutral baggrund (D) – næsten sort, ingen farvet skær */
   :root { --bg:#050507; }
+/* v101: titel og knapper bliver stående under klokkeslæt og batteri, når man ruller, og listen toner ud bag dem */
+  #main > .topbar { position:sticky; top:0; z-index:6; }   /* pladsen til klokkeslættet kommer fra luften i toppen af #main */
+  #main > .topbar::before { content:""; position:absolute; z-index:-1; pointer-events:none; left:0; right:0; top:calc(-1 * env(safe-area-inset-top) - 8px); bottom:-16px; opacity:0; transition:opacity .2s;
+    background:linear-gradient(90deg, rgba(12,42,82,.78), rgba(8,18,34,.8) 55%, rgba(7,11,19,.82)); -webkit-backdrop-filter:blur(20px); backdrop-filter:blur(20px);
+    -webkit-mask:linear-gradient(#000 80%, transparent); mask:linear-gradient(#000 80%, transparent); }
+  #main.rul > .topbar::before { opacity:1; }
 /* v98: mørk baggrund med et skær af blåt og rødt som på ikonerne (D's ønske, afløser den helt sorte) */
   body::before { background:radial-gradient(110% 55% at 0% 5%, rgba(20,86,170,.50), transparent 68%), radial-gradient(110% 50% at 100% 95%, rgba(150,18,28,.42), transparent 68%), linear-gradient(180deg,#080d16 0%,#07070b 50%,#0a0507 100%) !important; }
   /* v65: ingen lilla/lyserøde farver (D): Dagens mix er neutralt glas, afspillerens baggrund uden cover er neutral mørk */
@@ -1646,7 +1653,7 @@ function dailyMix() {
     const recent = new Set((meta.recent || []).slice(0, 20)), have = new Set(ids), per = new Map(), need = want - ids.length, got = [];
     const wait = (x, y) => (was[x.id] || 0) - (was[y.id] || 0) || recent.has(x.id) - recent.has(y.id) || (plays[x.id] || 0) - (plays[y.id] || 0);
     const all = dayShuffle(songs.filter(s => !have.has(s.id))), unheard = all.filter(s => !plays[s.id]).sort(wait), least = all.filter(s => plays[s.id]).sort(wait);
-    const take = (list, upTo, max) => { for (const s of list) { if (got.length >= upTo) return; const k = (s.artist || '').toLowerCase() || s.id, c = per.get(k) || 0; if (have.has(s.id) || c >= max) continue; have.add(s.id); per.set(k, c + 1); got.push(s); } };
+    const take = (list, upTo, max) => { for (const s of list) { if (got.length >= upTo) return; const k = s.artist ? mainArt(s.artist) : s.id, c = per.get(k) || 0; if (have.has(s.id) || c >= max) continue; have.add(s.id); per.set(k, c + 1); got.push(s); } };
     // songs that were in the mix the last days only come back if there is nothing else
     const rested = l => l.filter(s => !was[s.id] || day - was[s.id] > 6), a = rested(unheard), b = rested(least);
     take(a, Math.round(need * 2 / 3), 3); take(b, need, 3); take(a, need, 3); take([...a, ...b], need, 1e9); take([...unheard, ...least].sort(wait), need, 1e9);
@@ -1666,9 +1673,33 @@ function startMix() {
 }
 // ---------- v61: Bibliotek: Sange / Album / Kunstnere ----------
 const NOALB = 'Ukendt album', NOART = 'Ukendt kunstner';
-function grpOf(s, kind) { return kind === 'album' ? (s.album || NOALB) : (s.artist || NOART); }
+// v101: one bar per artist. "2Pac, Snoop Dogg" and "2Pac feat. Talent" belong to 2Pac: the first name is the main artist.
+// "A & B" is only split when A is also there alone, so bands like Simon & Garfunkel stay whole. The song itself still shows every name
+const BANDS = /^(tyler, the creator|earth, wind (?:&|and) fire|crosby, stills(?:,|,? &|,? and) nash(?:(?:,? &|,? and) young)?|blood, sweat (?:&|and) tears|emerson, lake (?:&|and) palmer|peter, paul (?:&|and) mary)(?=$|[\s,;(])/i;
+const SAME = { tupac: '2pac', tupacshakur: '2pac', '2pacshakur': '2pac' };
+const artKey = n => { const k = n.toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/^the\s+/, '').replace(/[^\p{L}\p{N}]/gu, '') || n.toLowerCase(); return Object.hasOwn(SAME, k) ? SAME[k] : k; };
+const firstArt = a => { const t = a.trim(), b = BANDS.exec(t); return (b ? b[0] : t.split(/\s*(?:[,;\0]|[([]?\b(?:feat|ft|featuring)\b\.?\s)\s*/i)[0]).trim() || t; };
+let artMemo = { list: null, n: -1, map: new Map(), alone: new Set(), show: new Map() };
+function mainArt(artist) {
+  const a = (artist || '').trim(); if (!a) return NOART;
+  if (artMemo.list !== songs || artMemo.n !== songs.length) {
+    const alone = new Set(), show = new Map(), raw = songs.map(s => (s.artist || '').trim()).filter(Boolean);
+    raw.forEach(x => alone.add(artKey(firstArt(x))));
+    artMemo = { list: songs, n: songs.length, map: new Map(), alone, show };
+    const count = new Map(); raw.forEach(x => { const f = cutArt(x), k = artKey(f), c = count.get(k) || new Map(); c.set(f, (c.get(f) || 0) + 1); count.set(k, c); });
+    count.forEach((c, k) => show.set(k, [...c].sort((x, y) => (artKeyPlain(y[0]) === k) - (artKeyPlain(x[0]) === k) || y[1] - x[1])[0][0]));   // the most used spelling is shown
+  }
+  if (!artMemo.map.has(a)) { const f = cutArt(a); artMemo.map.set(a, artMemo.show.get(artKey(f)) || f); }
+  return artMemo.map.get(a);
+}
+const artKeyPlain = n => n.toLowerCase().replace(/^the\s+/, '').replace(/[^\p{L}\p{N}]/gu, '');
+function cutArt(a) {
+  const f = firstArt(a); if (BANDS.test(f)) return f;
+  const p = f.split(/\s+(?:&|\+|x|og|and|vs\.?|\/)\s+/i)[0].trim(); return p && p !== f && artMemo.alone.has(artKey(p)) ? p : f;
+}
+function grpOf(s, kind) { return kind === 'album' ? (s.album || NOALB) : mainArt(s.artist); }
 function grpSongs(g) {
-  const l = songs.filter(s => grpOf(s, g.kind) === g.key);
+  const want = g.kind === 'album' || g.key === NOART ? g.key : mainArt(g.key), l = songs.filter(s => grpOf(s, g.kind) === want);
   return g.kind === 'album' ? l : sorted(l, 'az');   // an album keeps the order the songs were added
 }
 function libSeg() {
@@ -3212,7 +3243,7 @@ function pickIcon() {
   const cur = iconNo(), app = window.MinMusikApp && window.webkit?.messageHandlers?.app;
   const set = n => {
     if (n) localStorage.setItem('mmIcon', n); else localStorage.removeItem('mmIcon');
-    $('iconLink').href = n ? 'icons/ikon-' + n + '-180.png' : 'apple-touch-icon.png?v=100';
+    $('iconLink').href = n ? 'icons/ikon-' + n + '-180.png' : 'apple-touch-icon.png?v=101';
     $('mfLink').href = n ? 'icons/m-' + n + '.webmanifest' : 'manifest.webmanifest';
     if (app) { app.postMessage({ t: 'icon', n }); return; }   // iPhone viser selv en besked om det nye ikon
     dialog({ title: 'Ikon valgt', alert: true, ok: 'OK',
@@ -3220,7 +3251,7 @@ function pickIcon() {
         ? 'iPhone skifter ikke ikonet på en web-app, der allerede ligger på hjemmeskærmen. Vælg ikonet i Safari, lige før du trykker Del → Føj til hjemmeskærm.'
         : 'Tryk nu Del → Føj til hjemmeskærm, så bruges dette ikon.' });
   };
-  sheet('App-ikon', ICONS.map(([n, name]) => [name, () => set(n), '', n ? 'icons/ikon-' + n + '-180.png' : 'icon-192.png?v=100', cur === n ? '✓ Valgt' : '']));
+  sheet('App-ikon', ICONS.map(([n, name]) => [name, () => set(n), '', n ? 'icons/ikon-' + n + '-180.png' : 'icon-192.png?v=101', cur === n ? '✓ Valgt' : '']));
 }
 $('setBtn').onclick = () => sheet(`Indstillinger · version ${APP_VERSION}`, [
   ['Gem backup', saveBackup],
@@ -3382,9 +3413,9 @@ function renderStats(mus) {   // mus: the music statistics (from Indstillinger),
   };
   const info = no => { const n = pstat.n[no] || ['', 'Ukendt', '']; return showByUrl(n[0]) || { url: n[0], title: n[1], image: n[2] }; };
   if (mus) {
-    const mine = new Map(songs.map(s => [songKey(s), s])), art = {}, cov = {}, rows = Object.entries(by).filter(x => x[1] >= 1 && mstat.n[x[0]]).sort((a, b) => b[1] - a[1]);
-    songs.forEach(s => { const k = (s.artist || '').toLowerCase(); if (s.cover && !cov[k]) cov[k] = s.cover; });
-    rows.forEach(([no, v]) => { const n = mstat.n[no], k = (n[2] || '').toLowerCase(); if (!k) return; (art[k] = art[k] || [{ title: n[2], cover: cov[k] }, 0])[1] += v; });
+    const mine = new Map(songs.map(s => [songKey(s), s])), art = Object.create(null), cov = Object.create(null), rows = Object.entries(by).filter(x => x[1] >= 1 && mstat.n[x[0]]).sort((a, b) => b[1] - a[1]);
+    songs.forEach(s => { const k = s.artist ? mainArt(s.artist) : ''; if (s.cover && !cov[k]) cov[k] = s.cover; });
+    rows.forEach(([no, v]) => { const n = mstat.n[no], k = n[2] ? mainArt(n[2]) : ''; if (!k) return; (art[k] = art[k] || [{ title: k, cover: cov[k] }, 0])[1] += v; });
     table('Mest hørte sange', rows.filter(x => x[1] >= 30).map(([no, v]) => [{ title: mstat.n[no][1], cover: mine.get(mstat.n[no][0])?.cover }, v, mstat.n[no][2]]), hm);
     table('Mest hørte kunstnere', Object.values(art).filter(x => x[1] >= 30).sort((a, b) => b[1] - a[1]), hm);
     if (statSpan === 'alt') table('Flest afspilninger', songs.filter(s => (meta.plays || {})[s.id] > 0).sort((a, b) => meta.plays[b.id] - meta.plays[a.id]).map(s => [{ title: s.name, cover: s.cover }, meta.plays[s.id], s.artist]), v => v + (v === 1 ? ' gang' : ' gange'));
@@ -3677,8 +3708,8 @@ addEventListener('message', ev => {   // the player tells when a video is playin
 ytTabShow();
 
 // ---------- v44: version, "Nyt i denne version", error log, backup reminder, car view ----------
-const APP_VERSION = 100;
-const WHATS_NEW = ['Sikkerheden er gået igennem og strammet op', ...(NAT ? ['Nyt: musikken spilles nu af iPhones egen afspiller, ligesom i andre musikapps', 'Play på AirPods, låseskærm og i bilen virker også efter en lang pause', 'Musikken fortsætter efter en samtale'] : []), 'Kommentarer under YouTube-videoer', 'YouTube Shorts vises ikke mere', 'Samme luft i begge sider af bundlinjen', 'Fortsæt i podcasts har fået billeder og klart glas', 'Baggrunden har fået et skær af farve', 'De mørke app-ikoner er nu i rødt, blåt og guld med D20 på selve udstyret', 'Rettet: der er nu lyd ved første tryk på Play, når appen lige er åbnet', ...(window.MinMusikApp ? ['Widgets: hold fingeren på hjemmeskærmen, tryk Rediger → Tilføj widget, og søg efter D\'s Musik'] : []), 'Rettet: Play på låseskærm og AirPods virker nu ved første tryk efter en pause, og musikken fortsætter, når du sætter en AirPod i igen', ...(window.MinMusikApp ? ['Rettet: besked om nye podcast-afsnit, mens appen er lukket'] : []), 'Dagens mix: samme sange hele dagen, men ny rækkefølge hver gang du starter det', 'Play på AirPods, låseskærm og i bilen virker nu også, når musikken har været på pause i op til 2 timer', 'Podcasts: tryk på "afspillet" under navnet for at se de afsnit, du har hørt', 'Podcasts: det rigtige antal afsnit, og ret selv, hvor mange du har hørt, under podcastens tandhjul'];
+const APP_VERSION = 101;
+const WHATS_NEW = ['Hver kunstner har kun én bjælke, også når der er gæster med på sangen', 'Titel og knapper bliver stående under klokkeslæt og batteri, når du ruller', 'Sikkerheden er gået igennem og strammet op', ...(NAT ? ['Nyt: musikken spilles nu af iPhones egen afspiller, ligesom i andre musikapps', 'Play på AirPods, låseskærm og i bilen virker også efter en lang pause', 'Musikken fortsætter efter en samtale'] : []), 'Kommentarer under YouTube-videoer', 'YouTube Shorts vises ikke mere', 'Samme luft i begge sider af bundlinjen', 'Fortsæt i podcasts har fået billeder og klart glas', 'Baggrunden har fået et skær af farve', 'De mørke app-ikoner er nu i rødt, blåt og guld med D20 på selve udstyret', 'Rettet: der er nu lyd ved første tryk på Play, når appen lige er åbnet', ...(window.MinMusikApp ? ['Widgets: hold fingeren på hjemmeskærmen, tryk Rediger → Tilføj widget, og søg efter D\'s Musik'] : []), 'Rettet: Play på låseskærm og AirPods virker nu ved første tryk efter en pause, og musikken fortsætter, når du sætter en AirPod i igen', ...(window.MinMusikApp ? ['Rettet: besked om nye podcast-afsnit, mens appen er lukket'] : []), 'Dagens mix: samme sange hele dagen, men ny rækkefølge hver gang du starter det', 'Play på AirPods, låseskærm og i bilen virker nu også, når musikken har været på pause i op til 2 timer', 'Podcasts: tryk på "afspillet" under navnet for at se de afsnit, du har hørt', 'Podcasts: det rigtige antal afsnit, og ret selv, hvor mange du har hørt, under podcastens tandhjul'];
 // Error log: the app keeps its last errors (never your songs or data) so they can be sent to Claude
 function logErr(msg, real) { try { const l = JSON.parse(localStorage.errLog || '[]'); l.push({ t: new Date().toISOString().slice(0, 16), v: APP_VERSION, m: String(msg).slice(0, 220) });
   localStorage.errLog = JSON.stringify(l.slice(-30));
@@ -3961,6 +3992,7 @@ function movePill() {
   p.style.width = b.offsetWidth + 'px'; p.style.transform = `translateX(${b.offsetLeft}px)`;
 }
 var restoreScroll = +lastPlace.scroll || 0;
+$('main').addEventListener('scroll', () => $('main').classList.toggle('rul', $('main').scrollTop > 6), { passive: true });   // v101
 const saveScroll = () => { try { const v = JSON.parse(localStorage.view || '{}'); v.scroll = Math.round($('main').scrollTop); localStorage.view = JSON.stringify(v); } catch {} };
 document.addEventListener('visibilitychange', () => { if (document.hidden) saveScroll(); }); addEventListener('pagehide', saveScroll);
 // v48: smooth screen changes, done like iOS – the screen is never empty:
