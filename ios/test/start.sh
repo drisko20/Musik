@@ -30,8 +30,8 @@ B=http://localhost:51707; proev() { local n=$1 vil=$2; shift 2; local f; f=$(cur
   for u in http%3A%2F%2F192.168.1.1%2F http%3A%2F%2F127.0.0.1%3A51707%2F http%3A%2F%2Flocalhost%3A51707%2Fmine-tal.json http%3A%2F%2Frouter.local%2F http%3A%2F%2F%5B%3A%3A1%5D%2F file%3A%2F%2F%2Fetc%2Fpasswd https%3A%2F%2Fa%3Ab%40github.com%2F; do for k in feed img audio; do proev "$k $u" 400 "$B/p/$k?u=$u"; done; done
   G="$B/p/feed?u=https%3A%2F%2Fgithub.com%2F"; proev "åbnet som side" 403 -H 'Sec-Fetch-Mode: navigate' "$G"; proev "fra en anden side" 403 -H 'Sec-Fetch-Site: cross-site' "$G"; proev "hjemmeside som liste" 200 "$G"
   grep -qi '^content-type: text/plain' /tmp/hoved && grep -qi "^content-security-policy: default-src 'none'; sandbox" /tmp/hoved && echo "OK   kan aldrig køre som side" || { echo "FEJL kan vises som side"; cat /tmp/hoved; }
-  for k in feed audio; do F=$(curl -s -m 25 -o /tmp/svar -w '%{http_code}' "$B/p/$k?u=https%3A%2F%2Fhttpbin.org%2Fredirect-to%3Furl%3Dhttp%253A%252F%252Flocalhost%253A51707%252F"); grep -q "APP_VERSION" /tmp/svar && echo "FEJL $k: omvej til telefonen slap igennem" || echo "OK   $k: omvej til telefonen ($F)"; done
   proev "hjemmeside som billede" 415 "$B/p/img?u=https%3A%2F%2Fgithub.com%2F"; } 2>&1 | tee "$UD/$NAVN-sikkerhed.txt"
+[ -z "$KUN" ] || [ "$KUN" = widget ] || [ "$KUN" = omvej ] && "$HER/ond.sh" $ID 2>&1 | tee "$UD/$NAVN-omvej.txt"
 # Valgfrit: PODCAST="navn" – hent søgning, feed og billede gennem appen, som siden gør
 if [ -n "$PODCAST" ]; then python3 "$HER/podcast.py" "$PODCAST" > "$UD/$NAVN-podcast.txt" 2>&1; cat "$UD/$NAVN-podcast.txt"; fi
 if [ -n "$PODCAST" ] && [ -f "$HER/side.js" ]; then
