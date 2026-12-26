@@ -1,22 +1,29 @@
 name: iPhone-app
 
-# Bygger Musik som rigtig iPhone-app (Musik.ipa) til SideStore og lægger den under Releases → "app".
-# Ingen nøgler eller certifikater her: SideStore signerer appen på telefonen med D's eget Apple-ID.
-# Codemagic (codemagic.yaml) bygger nu automatisk; denne er en reserve, der kun startes manuelt.
+# Bygger Musik som iPhone-app (Musik.ipa) eller prøver den på en simuleret iPhone. Startes kun manuelt.
+# Samme trin som codemagic.yaml. Ingen nøgler eller certifikater: SideStore signerer appen på telefonen med D's eget Apple-ID.
+# GitHub er gratis uden minutgrænse for offentlige repoer; Codemagic har 250 gratis minutter om måneden og er reserven.
 on:
   workflow_dispatch:
+    inputs:
+      hvad:
+        description: Hvad skal der ske?
+        type: choice
+        options: [app, test]
+        default: app
+      kun:
+        description: Kun denne del af prøven (widget, pause, soevn, youtube, start). Tom = alt
+        type: string
+        default: ''
 
 permissions:
-  contents: write
-
-concurrency:
-  group: iphone-app
-  cancel-in-progress: true
+  contents: read
 
 jobs:
-  byg:
-    # macOS arm64 havde for travlt juledag (jobbet blev aldrig startet), derfor macos-latest
+  app:
+    if: inputs.hvad == 'app'
     runs-on: macos-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - name: Klargør filer og ikoner
@@ -32,12 +39,12 @@ jobs:
           mk() { d=$A/$1.appiconset; mkdir -p $d; sips -s format png -z 1024 1024 "$2" --out $d/icon.png >/dev/null; echo '{"images":[{"filename":"icon.png","idiom":"universal","platform":"ios","size":"1024x1024"}],"info":{"author":"xcode","version":1}}' > $d/Contents.json; }
           mk AppIcon ikon-1024.png
           for i in 1 2 3 4 5 12 13 14 15 16 17 18 19 20 21; do mk Ikon$i ../icons/ikon-$i.png; done
-          echo "V=$(grep -o 'const APP_VERSION = [0-9]*' ../index.html | grep -o '[0-9]*$')" >> $GITHUB_ENV
-      - run: brew install xcodegen
       - name: Byg appen
         run: |
           set -eo pipefail
+          brew install xcodegen
           cd ios
+          V=$(grep -o 'const APP_VERSION = [0-9]*' ../index.html | grep -o '[0-9]*$')
           xcodegen generate
           xcodebuild -project MinMusik.xcodeproj -scheme MinMusik -configuration Release -sdk iphoneos \
             -destination 'generic/platform=iOS' -derivedDataPath build \
@@ -45,13 +52,39 @@ jobs:
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build | tail -40
           mkdir -p Payload
           cp -R build/Build/Products/Release-iphoneos/Musik.app Payload/
+          # Widgets og app deler en lille mappe. SideStore læser ønsket om det i filerne, så det skrives ind her (uden nøgler)
+          test -d Payload/Musik.app/PlugIns/MusikWidget.appex
+          codesign -f -s - --entitlements Delt/deling.entitlements Payload/Musik.app/PlugIns/MusikWidget.appex
+          codesign -f -s - --entitlements Delt/deling.entitlements Payload/Musik.app
+          codesign -d --entitlements - Payload/Musik.app/PlugIns/MusikWidget.appex 2>&1 | grep -q minmusik.deling
+          codesign -d --entitlements - Payload/Musik.app 2>&1 | grep -q minmusik.deling
           zip -qry Musik.ipa Payload
           ls -la Musik.ipa
-      - name: Læg app-filen op under Releases
-        env:
-          GH_TOKEN: ${{ github.token }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Musik-ipa
+          path: ios/Musik.ipa
+          retention-days: 7
+  test:
+    if: inputs.hvad == 'test'
+    runs-on: macos-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - name: Start simuleret iPhone
         run: |
-          cd ios
-          gh release delete app --yes --cleanup-tag || true
-          gh release create app Musik.ipa --title "Musik til iPhone (v$V)" --latest \
-            --notes "Åbn denne side på iPhonen, hent Musik.ipa og åbn den i SideStore."
+          brew list xcodegen >/dev/null 2>&1 || brew install xcodegen
+          U=$(xcrun simctl list devices available -j | python3 -c "import json,re,sys;d=json.load(sys.stdin)['devices'];l=[(r,x['name'],x['udid']) for r in d for x in d[r] if 'iOS' in r and re.fullmatch(r'iPhone \d+( Pro)?',x['name'])];l.sort();print(l[-1][2]);print(l[-1],file=sys.stderr)")
+          xcrun simctl boot $U && xcrun simctl bootstatus $U -b
+      - name: Prøvestart
+        env:
+          KUN: ${{ inputs.kun }}
+        run: |
+          ios/test/start.sh "$PWD" ny
+          grep -q "RESULTAT ny: ÅBEN" test-ud/resultat.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: test-ud
+          path: test-ud
+          retention-days: 7
