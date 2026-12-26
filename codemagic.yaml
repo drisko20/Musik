@@ -73,6 +73,11 @@ workflows:
       xcode: latest
       # Valgfri variabel ved start: SAMMENLIGN = en ældre udgave (commit) at sammenligne med
     scripts:
+      - name: Kunstig højttaler   # test-Mac'en har ingen, og så hænger al lyd på den simulerede iPhone
+        script: |
+          brew install --cask blackhole-2ch || true
+          sudo launchctl kickstart -kp system/com.apple.audio.coreaudiod || sudo killall coreaudiod || true
+          sleep 4; mkdir -p test-ud; system_profiler SPAudioDataType | tee test-ud/lydkort.txt
       - name: Start simuleret iPhone
         script: |
           brew list xcodegen >/dev/null 2>&1 || brew install xcodegen
