@@ -2,7 +2,7 @@
 <!--
   Min Musik – version 86 (25.12.2026)
   Ændringslog:
-  v89: iPhone-appen: "Load failed" efter en nat i dvale er rettet (appens egen server prøves af og startes igen). Flere veje til at opdage nye afsnit; se dem i fejlrapporten. Studiemikrofonen er standardikon (det gamle ligger som nr. 1).
+  v89: iPhone-appen: "Load failed" efter en nat i dvale er rettet (appens egen server prøves af og startes igen). Flere veje til at opdage nye afsnit; se dem i fejlrapporten. Studiemikrofonen er standardikon (det gamle ligger som nr. 1). Backup: også kø, Fortsæt-rækkefølge og valg for hentning/spring; knapper under + i Podcasts.
   v88: Bjælken på låseskærmen: iPhone låste den, når knapperne blev meldt, før lyden var i gang. Den meldes nu igen, når lyden kører.
   v87: Swipe tilbage følger fingeren hele vejen og fortsætter, når man slipper (før sprang siden tilbage og begyndte forfra);
        den forrige side ses bagved. Beskeder svæver i stedet for at skubbe siden. Mindre arbejde under afspilning af podcasts.
@@ -1632,10 +1632,11 @@ const MI = { // small icons for menu items, picked by the words in the label
   folder: '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
   note: '<path d="M9 18.5a2.5 2.5 0 1 1-2-2.4V5.5l11-2.3v11.3a2.5 2.5 0 1 1-2-2.4V7l-7 1.5z"/>',
   plus: '<path d="M12 5v14M5 12h14"/>',
+  save: '<path d="M12 15V4M7.5 8.5 12 4l4.5 4.5M5 13v5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5"/>',
 };
 function menuIcon(label) {
   const l = label.toLowerCase(), k =
-    /ikke hørt/.test(l) ? 'undo' : /hørt/.test(l) ? 'check' : /afspil som næste/.test(l) ? 'next' : /^afspil/.test(l) ? 'play' :
+    /gem backup/.test(l) ? 'save' : /gendan backup/.test(l) ? 'undo' : /ikke hørt/.test(l) ? 'undo' : /hørt/.test(l) ? 'check' : /afspil som næste/.test(l) ? 'next' : /^afspil/.test(l) ? 'play' :
     /kø/.test(l) ? 'queue' : /ny playliste/.test(l) ? 'plus' : /playliste/.test(l) ? 'list' : /favorit/.test(l) ? 'star' :
     /slet|fjern|ryd/.test(l) ? 'trash' : /hent ned|download/.test(l) ? 'down' : /omdøb/.test(l) ? 'edit' : /opdater/.test(l) ? 'refresh' :
     /afmeld/.test(l) ? 'bye' : /vælg afsnit/.test(l) ? 'select' : /vis slettede/.test(l) ? 'eye' : /^søg/.test(l) ? 'search' : /mappe/.test(l) ? 'folder' : /importér/.test(l) ? 'folder' : /^hent /.test(l) ? 'down' : /sange/.test(l) ? 'note' : null;
@@ -2477,7 +2478,7 @@ function photo(el, s) {
 }
 
 // v83: + on the Podcasts tab: search, or bring all your podcasts from Pocket Casts (or another podcast app)
-function podAddMenu() { sheet('Tilføj podcast', [['Søg efter podcast', addPodcast, 'kb'], ['Importér podcasts', importHelp], ['Hent automatisk', pickDlAll]]); }
+function podAddMenu() { sheet('Tilføj podcast', [['Søg efter podcast', addPodcast, 'kb'], ['Importér podcasts', importHelp], ['Hent automatisk', pickDlAll], ['Gem backup', saveBackup], ['Gendan backup', loadBackup]]); }
 async function importHelp() {
   if (await dialog({ title: 'Importér podcasts', ok: 'Vælg fil', msg: 'I Pocket Casts: Tryk Profil → Indstillinger → eksportér OPML, og gem filen i Arkiver.\n\nVælg så filen her.' })) importPods();
 }
@@ -2862,13 +2863,13 @@ function backupData() {
     favs: meta.favs.map(byId).filter(Boolean).map(key), sort: meta.sort, favSort: meta.favSort, rate: meta.rate,
     playlists: meta.playlists.map(p => ({ name: p.name, songs: p.songs.map(byId).filter(Boolean).map(key) })),
     pods: { shows: pods.shows.map(s => ({ url: s.url, title: s.title, image: s.image, since: s.since, ...Object.fromEntries(['dl', 'rate', 'skip', 'skipEnd', 'quiet', 'toQ'].filter(k => s[k] != null).map(k => [k, s[k]])) })), removed: pods.removed, pos: pods.pos, played: pods.played,
-      upnext: pods.upnext, hidden: pods.hidden, skip: pods.skip || {}, stats: pstat },
+      upnext: pods.upnext, hidden: pods.hidden, skip: pods.skip || {}, stats: pstat, lastAt: pods.lastAt || {}, dlAll: dlAll(), skipF: meta.skipF, skipB: meta.skipB },
  };
 }
 async function saveBackup() {
   const d = new Date(), name = `Min-Musik-backup-${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}.json`;
   const file = new File([JSON.stringify(backupData())], name, { type: 'application/json' });
-  if (navigator.canShare && navigator.canShare({ files: [file] })) { try { await navigator.share({ files: [file], title: 'Min Musik backup' }); meta.lastBackup = Date.now(); saveMeta(); return; } catch (e) { if (e.name === 'AbortError') return; } }
+  if (navigator.canShare && navigator.canShare({ files: [file] })) { try { await navigator.share({ files: [file], title: 'Min Musik backup' }); meta.lastBackup = Date.now(); saveMeta(); status('Backup gemt', 2000); return; } catch (e) { if (e.name === 'AbortError') return; } }
   const a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
   meta.lastBackup = Date.now(); saveMeta();
 }
@@ -2893,6 +2894,15 @@ function loadBackup() {
     const uni = (a, b2) => [...new Set([...(a || []), ...(Array.isArray(b2) ? b2 : [])].map(String))];
     pods.played = uni(pods.played, P.played); pods.hidden = uni(pods.hidden, P.hidden); pods.removed = uni(pods.removed, P.removed);
     if (P.pos && typeof P.pos === 'object') for (const [k, v] of Object.entries(P.pos)) if (!SAFEKEY(k) && !Object.hasOwn(pods.pos, k)) pods.pos[k] = Math.max(0, +v || 0);
+    // v89: also the queue, the order in "Fortsæt" and your choices, so a new phone is just like the old one
+    if (P.lastAt && typeof P.lastAt === 'object') { pods.lastAt = pods.lastAt || {}; for (const [k, v] of Object.entries(P.lastAt)) if (!SAFEKEY(k)) pods.lastAt[k] = Math.max(+pods.lastAt[k] || 0, Math.min(Date.now(), +v || 0)); }
+    const web = u => typeof u === 'string' && /^https?:\/\//.test(u) ? u : '', txt = (v, n) => typeof v === 'string' ? v.slice(0, n) : '';
+    const heardNow = new Set(pods.played);
+    for (const q of Array.isArray(P.upnext) ? P.upnext : []) if (q && typeof q.guid === 'string' && web(q.url) && pods.upnext.length < 100 && !heardNow.has(q.guid) && !pods.upnext.some(x => x.guid === q.guid))
+      pods.upnext.push({ guid: q.guid.slice(0, 2000), title: txt(q.title, 300), url: web(q.url), date: +q.date || 0, dur: +q.dur || 0, type: /^(audio|video)\/[\w.+-]{1,60}$/.test(q.type || '') ? q.type : 'audio/mpeg', showUrl: web(q.showUrl), showTitle: txt(q.showTitle, 200), image: web(q.image) });
+    if (DLN.includes(P.dlAll)) { setDlAll(P.dlAll); }
+    for (const k of ['skipF', 'skipB']) if ([5, 10, 15, 30, 45, 60].includes(P[k])) meta[k] = P[k];
+    saveMeta();
     if (P.skip && typeof P.skip === 'object') { pods.skip = pods.skip || {}; for (const [k, v] of Object.entries(P.skip)) if (!SAFEKEY(k)) pods.skip[k] = Math.min(120, Math.max(0, +v || 0)); }
     if (P.stats && Array.isArray(P.stats.n)) {   // v86: listening time: the highest number wins, so nothing is counted twice
       const no = P.stats.n.map(x => Array.isArray(x) ? statNo(String(x[0]).slice(0, 2000), String(x[1]).slice(0, 200), /^https?:\/\//.test(x[2] || '') ? String(x[2]) : '') : -1);
@@ -2904,7 +2914,7 @@ function loadBackup() {
     }
     savePods(); updateBadges();
     localStorage.mmOwner = '1';   // v46: your backup = your phone
-    status('Backup gendannet', 2500); render(); refreshPods(true);
+    status(`Backup gendannet: ${pods.shows.length} podcasts`, 2500); updateQueueBadge(); render(); refreshPods(true);
   };
   inp.click();
 }
@@ -3190,7 +3200,7 @@ function b64u(s) { const p = '='.repeat((4 - s.length % 4) % 4), b = atob((s + p
 
 // ---------- v44: version, "Nyt i denne version", error log, backup reminder, car view ----------
 const APP_VERSION = 89;
-const WHATS_NEW = ['Studiemikrofonen er nu appens faste ikon, også i SideStore', 'Podcasts kan opdateres igen, også når telefonen har sovet hele natten', 'Appen kigger oftere efter nye afsnit: når telefonen lader, og mens du lytter'];
+const WHATS_NEW = ['Studiemikrofonen er nu appens faste ikon, også i SideStore', 'Podcasts kan opdateres igen, også når telefonen har sovet hele natten', 'Appen kigger oftere efter nye afsnit: når telefonen lader, og mens du lytter', 'Gem backup ligger nu også under + i Podcasts og har alt med: podcasts, hvor langt du er, hørte afsnit, kø og statistik'];
 // Error log: the app keeps its last errors (never your songs or data) so they can be sent to Claude
 function logErr(msg, real) { try { const l = JSON.parse(localStorage.errLog || '[]'); l.push({ t: new Date().toISOString().slice(0, 16), v: APP_VERSION, m: String(msg).slice(0, 220) });
   localStorage.errLog = JSON.stringify(l.slice(-30));
