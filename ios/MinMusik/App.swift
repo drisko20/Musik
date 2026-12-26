@@ -42,7 +42,7 @@ final class Awake {
     static let shared = Awake()
     private(set) var systemPaused = false   // sat på pause af iPhone (opkald, en anden app), ikke af dig
     private var task = UIBackgroundTaskIdentifier.invalid
-    func page(playing p: Bool, user: Bool, ready: Bool) { systemPaused = !p && !user && ready }
+    func page(playing p: Bool, user: Bool, ready: Bool) { if p { DispatchQueue.main.asyncAfter(deadline: .now() + 1) { self.remember() } }; systemPaused = !p && !user && ready }
     // En widget vækker appen: bed iPhone om et øjeblik mere, til musikken spiller
     func wake() {
         guard task == .invalid else { return }
@@ -50,6 +50,17 @@ final class Awake {
         DispatchQueue.main.asyncAfter(deadline: .now() + 25) { [weak self] in self?.rest() }
     }
     private func rest() { if task != .invalid { UIApplication.shared.endBackgroundTask(task); task = .invalid } }
+    // v95: iPhone stoppede lyden. Var det, fordi høretelefonerne blev lagt væk? (Kun kigget på, lyden røres ikke)
+    private var out = AVAudioSession.Port.builtInSpeaker
+    private var now: AVAudioSession.Port { AVAudioSession.sharedInstance().currentRoute.outputs.first?.portType ?? .builtInSpeaker }
+    func remember() { out = now }
+    func lost(_ away: @escaping () -> Void) {
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) { [self] in
+            let n = now, s = AVAudioSession.sharedInstance().isOtherAudioPlaying
+            Awake.log("lyd ud: \(out.rawValue) → \(n.rawValue)\(s ? ", en anden app spiller" : "")")
+            if out != .builtInSpeaker, n == .builtInSpeaker, !s { away() }
+        }
+    }
     // De sidste 24 hændelser, kun til fejlrapporten
     static func log(_ x: String) {
         let f = DateFormatter(); f.dateFormat = "HH:mm:ss"
@@ -158,8 +169,15 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
 // "kort" = iPhones korte opdatering, "nat" = når telefonen lader, "hentning" = en lille hentning iPhone selv laver, "afspiller" = mens der lyttes.
 enum PodWatch {
     // SideStore giver appen et nyt navn og retter navnene i Info.plist, så de skal læses derfra. Faste navne blev afvist (3) til og med v94
-    private static let ids = Bundle.main.object(forInfoDictionaryKey: "BGTaskSchedulerPermittedIdentifiers") as? [String] ?? []
-    static let id = ids.first { !$0.hasSuffix(".nat") } ?? "dk.drisko20.minmusik.podcasts", nightId = ids.first { $0.hasSuffix(".nat") } ?? "dk.drisko20.minmusik.podcasts.nat"
+    private static let names: (day: String, night: String) = {
+        let a = Bundle.main.object(forInfoDictionaryKey: "BGTaskSchedulerPermittedIdentifiers") as? [String] ?? []
+        var d = "dk.drisko20.minmusik.podcasts", n = d + ".nat"
+        for x in a { if x.hasSuffix(".nat") { n = x } else { d = x } }
+        return (d, n)
+    }()
+    static var id: String { names.day }
+    static var nightId: String { names.night }
+    private static var registered = Set<String>()
     private static let key = "podWatch", logKey = "podLog", timeKey = "podTime"   // [[url, titel, nyeste guid]]
     private static let lock = NSLock()
     private static var busy = false
@@ -168,6 +186,10 @@ enum PodWatch {
 
     static func register() {
         for (i, name) in [(id, "kort"), (nightId, "nat")] {
+            #if targetEnvironment(simulator)
+            print("BG: \(name) \(i) kendt=\(registered.contains(i))"); fflush(stdout)
+            #endif
+            guard registered.insert(i).inserted else { continue }   // samme navn to gange lukker appen
             BGTaskScheduler.shared.register(forTaskWithIdentifier: i, using: nil) { t in
                 schedule()
                 let task = Task { await check(name); t.setTaskCompleted(success: true) }
@@ -807,8 +829,9 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
     // AirPods lagt væk eller Bluetooth slukket: siden må gerne holde sig vågen, så Play virker, når de er på igen
     @objc private func route(_ n: Notification) {
         guard (n.userInfo?[AVAudioSessionRouteChangeReasonKey] as? UInt) == AVAudioSession.RouteChangeReason.oldDeviceUnavailable.rawValue else { return }
-        DispatchQueue.main.async { self.web.evaluateJavaScript("typeof routeLost === 'function' && routeLost(); 0", completionHandler: nil) }
+        DispatchQueue.main.async { self.away() }
     }
+    private func away() { web.evaluateJavaScript("typeof routeLost === 'function' && routeLost(); 0", completionHandler: nil) }
     // MARK: Widgets (v94)
     func open(_ u: URL) {
         guard u.scheme == "dsmusik", let h = u.host, h.range(of: "^[a-z]{2,10}[0-9]?$", options: .regularExpression) != nil else { return }
@@ -862,6 +885,8 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
               let d = m.body as? [String: Any] else { return }
         if d["t"] as? String == "wake" { server.ensure(); return }
         if d["t"] as? String == "lyd" { Awake.shared.page(playing: d["on"] as? Bool ?? false, user: d["user"] as? Bool ?? true, ready: d["ready"] as? Bool ?? false); return }
+        if d["t"] as? String == "vejnu" { Awake.shared.remember(); return }
+        if d["t"] as? String == "vej" { Awake.shared.lost { [weak self] in self?.away() }; return }
         if d["t"] as? String == "widget" { Billeder.modtag(d); return }
         if d["t"] as? String == "vaag", let x = d["x"] as? String { Awake.log(x); return }
         #if targetEnvironment(simulator)

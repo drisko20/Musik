@@ -2021,7 +2021,7 @@ let askedPause = false; { const p = audio.pause.bind(audio); audio.pause = () =>
 // (Web Audio is stopped by iPhone in the background, and a sound of the app's own disturbed the music in v93.)
 // It starts only when you paused, never when a call or another app did. Start it only from the ticker below: started by a tap, iPhone would take
 // the silent file for the song, and the lock screen would show it as playing.
-let holdWant = '', holdEl = null, holdUrl = '', holdFrom = 0, holdAt = 0, pausedAt = 0, beat = Date.now(); const HOLD_MAX = 2 * 3600e3;
+let holdWant = '', holdEl = null, holdUrl = '', holdFrom = 0, holdAt = 0, pausedAt = 0, knapAt = 0, tapAt = 0, beat = Date.now(); const HOLD_MAX = 2 * 3600e3;
 const vlog = x => tellSound({ t: 'vaag', x }), holding = () => !!holdEl && !holdEl.paused;
 function holdFile() {   // one minute of silence
   if (holdUrl) return holdUrl;
@@ -2033,11 +2033,13 @@ function holdOn(why) {
   if (!window.MinMusikApp || holding() || !audio.paused || !audio.getAttribute('src') || vidHeld || !holdFrom || Date.now() - holdFrom > HOLD_MAX) return;
   if (holdEl) holdOff('var stoppet');
   const h = holdEl = new Audio(holdFile()); h.loop = true;
-  h.onpause = () => { if (holdEl === h) { holdAt = Date.now(); vlog('vågen: stoppet af iPhone'); } };
-  h.play().then(() => vlog('på pause, holdes vågen' + (why !== 'pause' ? ' (' + why + ')' : '')), e => { if (holdEl === h) vlog('vågen: ' + (e && e.name)); });
+  h.onpause = () => { if (holdEl === h) { holdAt = Date.now(); vlog('vågen: stoppet af iPhone'); if (holdAt - knapAt < 2500) routeLost(); else tellSound({ t: 'vej' }); } };
+  h.play().then(() => { vlog('på pause, holdes vågen' + (why !== 'pause' ? ' (' + why + ')' : '')); tellSound({ t: 'vejnu' }); }, e => { if (holdEl === h) vlog('vågen: ' + (e && e.name)); });
 }
 function holdOff(why) { const h = holdEl; if (!h) return; if (!h.paused) holdAt = Date.now(); holdEl = null; h.pause(); h.removeAttribute('src'); h.load(); vlog('slippes: ' + why); }
 function routeLost() {   // headphones put away: iPhone stops all sound. Only if it was ours, stay awake for the next Play
+  if (!audio.paused && Date.now() - tapAt < 4000) { vlog('høretelefoner væk: stopper'); audio.pause(); }   // never out of the loudspeaker
+  tapAt = 0;
   const was = !audio.paused || holding(), t = Date.now() - 3000;
   setTimeout(() => { if (!audio.paused || holding() || !(was || holdAt > t || pausedAt > t)) return; holdFrom = holdFrom || Date.now(); holdWant = 'høretelefoner væk'; }, 1200);
 }
@@ -2046,12 +2048,18 @@ audio.addEventListener('playing', () => { holdFrom = 0; holdWant = ''; setTimeou
 audio.addEventListener('pause', () => { pausedAt = Date.now(); if (askedPause && !audio.ended) { holdFrom = Date.now(); holdWant = 'pause'; } });
 audio.addEventListener('emptied', () => { if (!audio.getAttribute('src')) { holdFrom = 0; holdOff('intet at spille'); } });
 audio.addEventListener('play', () => { askedPause = false; tellSound({ t: 'lyd', on: true, user: true, ready: true }); });
-audio.addEventListener('pause', () => { tellSound({ t: 'lyd', on: false, user: askedPause || audio.ended, ready: !!audio.getAttribute('src') }); askedPause = false; });
+audio.addEventListener('pause', () => { tellSound({ t: 'lyd', on: false, user: askedPause || audio.ended, ready: !!audio.getAttribute('src') }); if (!askedPause && !audio.ended) tellSound({ t: 'vej' }); askedPause = false; });
 audio.addEventListener('emptied', () => { if (!audio.getAttribute('src')) tellSound({ t: 'lyd', on: false, user: true, ready: false }); });
-// v95: the play/pause button is one command, and iPhone reads it from the silent file: while that runs, Play arrives here as Pause
+// v95: the play/pause button is one command, and iPhone reads it from the silent file: while that runs, Play arrives here as Pause.
+// When both AirPods are taken out, the same command comes, and at the same moment iPhone stops the silent file. So wait a moment and see.
 const remotePause = () => {
-  if (audio.paused && holding() && Date.now() - pausedAt > 700) { vlog('knap udefra på pause: starter'); return remotePlay(); }
-  vlog('Pause udefra' + (audio.paused ? ' (var på pause)' : '')); audio.pause();
+  const now = Date.now(), was = audio.paused; knapAt = now;
+  if (was && holding() && now - pausedAt > 700) {
+    vlog('knap udefra på pause');
+    return setTimeout(() => { if (!audio.paused) return; if (!holding()) return vlog('høretelefoner væk: starter ikke'); tapAt = Date.now(); remotePlay(); }, 700);
+  }
+  vlog('Pause udefra' + (was ? ' (var på pause)' : '')); audio.pause();
+  if (was && now - holdAt < 2500) routeLost();
 };
 function remotePlay() {   // Play from AirPods, lock screen or car
   const slept = Date.now() - beat > 9000, wait = ms => new Promise(r => setTimeout(r, ms)), t0 = audio.currentTime;
@@ -3499,7 +3507,7 @@ ytTabShow();
 
 // ---------- v44: version, "Nyt i denne version", error log, backup reminder, car view ----------
 const APP_VERSION = 95;
-const WHATS_NEW = [...(window.MinMusikApp ? ['Widgets: hold fingeren på hjemmeskærmen, tryk Rediger → Tilføj widget, og søg efter D\'s Musik'] : []), 'Rettet: Play på låseskærm og AirPods virker nu ved første tryk efter en pause', ...(window.MinMusikApp ? ['Rettet: besked om nye podcast-afsnit, mens appen er lukket'] : []), 'Dagens mix: samme sange hele dagen, men ny rækkefølge hver gang du starter det', 'Play på AirPods, låseskærm og i bilen virker nu også, når musikken har været på pause i op til 2 timer', 'Podcasts: tryk på "afspillet" under navnet for at se de afsnit, du har hørt', 'Podcasts: det rigtige antal afsnit, og ret selv, hvor mange du har hørt, under podcastens tandhjul'];
+const WHATS_NEW = [...(window.MinMusikApp ? ['Widgets: hold fingeren på hjemmeskærmen, tryk Rediger → Tilføj widget, og søg efter D\'s Musik'] : []), 'Rettet: Play på låseskærm og AirPods virker nu ved første tryk efter en pause, og musikken fortsætter, når du sætter en AirPod i igen', ...(window.MinMusikApp ? ['Rettet: besked om nye podcast-afsnit, mens appen er lukket'] : []), 'Dagens mix: samme sange hele dagen, men ny rækkefølge hver gang du starter det', 'Play på AirPods, låseskærm og i bilen virker nu også, når musikken har været på pause i op til 2 timer', 'Podcasts: tryk på "afspillet" under navnet for at se de afsnit, du har hørt', 'Podcasts: det rigtige antal afsnit, og ret selv, hvor mange du har hørt, under podcastens tandhjul'];
 // Error log: the app keeps its last errors (never your songs or data) so they can be sent to Claude
 function logErr(msg, real) { try { const l = JSON.parse(localStorage.errLog || '[]'); l.push({ t: new Date().toISOString().slice(0, 16), v: APP_VERSION, m: String(msg).slice(0, 220) });
   localStorage.errLog = JSON.stringify(l.slice(-30));
