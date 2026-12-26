@@ -1,7 +1,7 @@
 // Min Musik – service worker v98
 // Keeps the app itself on the phone so it opens without internet.
 // Songs live in IndexedDB on the phone, not here. The app fetches nothing from other sites.
-const CACHE = 'minmusik-v98c';
+const CACHE = 'minmusik-v98d';
 const IMGS = 'minmusik-billeder';   // v86: podcast covers, kept between versions
 const FILES = ['./', 'index.html', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png', 'dj.png', 'manifest-lys.webmanifest', 'icon-192-lys.png', 'icon-512-lys.png', 'apple-touch-icon-lys.png', 'icons/ikon-1-180.png', 'icons/ikon-1.png', 'icons/m-1.webmanifest', 'icons/ikon-2-180.png', 'icons/ikon-2.png', 'icons/ikon-3-180.png', 'icons/ikon-3.png', 'icons/ikon-4-180.png', 'icons/ikon-4.png', 'icons/ikon-5-180.png', 'icons/ikon-5.png', 'icons/m-2.webmanifest', 'icons/m-3.webmanifest', 'icons/m-4.webmanifest', 'icons/m-5.webmanifest', 'icons/ikon-12-180.png', 'icons/ikon-12.png', 'icons/m-12.webmanifest', 'icons/ikon-13-180.png', 'icons/ikon-13.png', 'icons/m-13.webmanifest', 'icons/ikon-14-180.png', 'icons/ikon-14.png', 'icons/m-14.webmanifest', 'icons/ikon-15-180.png', 'icons/ikon-15.png', 'icons/m-15.webmanifest', 'icons/ikon-16-180.png', 'icons/ikon-16.png', 'icons/m-16.webmanifest', 'icons/ikon-17-180.png', 'icons/ikon-17.png', 'icons/m-17.webmanifest', 'icons/ikon-18-180.png', 'icons/ikon-18.png', 'icons/m-18.webmanifest', 'icons/ikon-19-180.png', 'icons/ikon-19.png', 'icons/m-19.webmanifest', 'icons/ikon-20-180.png', 'icons/ikon-20.png', 'icons/m-20.webmanifest', 'icons/ikon-21-180.png', 'icons/ikon-21.png', 'icons/m-21.webmanifest'];
 
