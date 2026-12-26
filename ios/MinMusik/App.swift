@@ -224,7 +224,7 @@ enum PodWatch {
     // Siden fortæller, hvilke podcasts du følger, og hvilket afsnit der er det nyeste, du har set
     static func update(_ shows: [[String: Any]]) {
         let new = shows.compactMap { d -> [String]? in
-            guard let u = d["url"] as? String, u.hasPrefix("http") else { return nil }
+            guard let u = d["url"] as? String, let a = URL(string: u), LocalServer.ude(a) else { return nil }
             return [u, d["title"] as? String ?? "", d["last"] as? String ?? ""]
         }
         lock.lock(); UserDefaults.standard.set(new, forKey: key); lock.unlock()
@@ -397,7 +397,7 @@ final class FilePipe {
         try? h.seek(toOffset: from)
         var o = "HTTP/1.1 \(range == nil ? "200 OK" : "206 Partial Content")\r\nContent-Type: application/octet-stream\r\nContent-Length: \(end - from)\r\n"
         if range != nil { o += "Content-Range: bytes \(from)-\(max(end, 1) - 1)/\(end)\r\n" }
-        o += "Cache-Control: no-store\r\nX-Content-Type-Options: nosniff\r\nConnection: close\r\n\r\n"
+        o += LocalServer.laast + "Cache-Control: no-store\r\nX-Content-Type-Options: nosniff\r\nConnection: close\r\n\r\n"
         func next() {
             guard let d = try? h.read(upToCount: 512 * 1024), !d.isEmpty else {
                 try? h.close()
@@ -438,7 +438,8 @@ final class AudioPipe: NSObject, URLSessionDataDelegate {
     }
     func urlSession(_ s: URLSession, task: URLSessionTask, willPerformHTTPRedirection r: HTTPURLResponse, newRequest: URLRequest,
                     completionHandler: @escaping (URLRequest?) -> Void) {
-        var n = newRequest; if let u = n.url { n.url = LocalServer.secure(u) }
+        guard let til = newRequest.url, LocalServer.ude(til) else { completionHandler(nil); return }
+        var n = newRequest; n.url = LocalServer.secure(til)
         if let range = task.originalRequest?.value(forHTTPHeaderField: "Range") { n.setValue(range, forHTTPHeaderField: "Range") }
         completionHandler(n)
     }
@@ -453,7 +454,7 @@ final class AudioPipe: NSObject, URLSessionDataDelegate {
         var o = "HTTP/1.1 \(line)\r\nContent-Type: \(type)\r\n"
         if h.expectedContentLength >= 0 { o += "Content-Length: \(h.expectedContentLength)\r\n" }
         if let cr = h.value(forHTTPHeaderField: "Content-Range") { o += "Content-Range: \(cr)\r\n" }
-        o += "Accept-Ranges: bytes\r\nCache-Control: no-store\r\nX-Content-Type-Options: nosniff\r\nConnection: close\r\n\r\n"
+        o += LocalServer.laast + "Accept-Ranges: bytes\r\nCache-Control: no-store\r\nX-Content-Type-Options: nosniff\r\nConnection: close\r\n\r\n"
         started = true; push(Data(o.utf8)); completionHandler(.allow)
     }
     func urlSession(_ s: URLSession, dataTask: URLSessionDataTask, didReceive data: Data) { if !closed { push(data) } }
@@ -547,6 +548,28 @@ final class LocalServer {
 
     init(root: URL) { self.root = root.standardizedFileURL }
 
+    // v99: sikkerhed. Serveren kan kun nås på telefonen selv, men andre apps og hjemmesider på telefonen kunne spørge den, mens appen kører.
+    // noegle: ny hemmelig kode, hver gang appen starter. Kun appens egen side får den, og alt privat kræver den
+    static let noegle = (0..<4).map { _ in String(format: "%016llx", UInt64.random(in: .min ... .max)) }.joined()
+    private static func felt(_ head: String, _ n: String) -> String {
+        head.components(separatedBy: "\r\n").dropFirst().first(where: { $0.lowercased().hasPrefix(n + ":") }).map { String($0.dropFirst(n.count + 1)).trimmingCharacters(in: .whitespaces) } ?? ""
+    }
+    private static func egen(_ head: String) -> Bool { felt(head, "x-musik") == noegle }
+    // Rigtig adresse (stopper hjemmesider, der lader som om de ligger på telefonen), og ikke kaldt af en anden side eller åbnet som en side
+    private static func lovlig(_ head: String, _ data: Bool) -> Bool {
+        guard ["localhost:\(port)", "localhost"].contains(felt(head, "host").lowercased()) else { return false }
+        if !data { return true }
+        return !["cross-site", "same-site"].contains(felt(head, "sec-fetch-site").lowercased()) && felt(head, "sec-fetch-mode").lowercased() != "navigate"
+            && !["document", "iframe", "frame", "object", "embed"].contains(felt(head, "sec-fetch-dest").lowercased())
+    }
+    // Kun almindelige adresser på nettet: aldrig telefonen selv, routeren eller andet på hjemmenettet
+    static func ude(_ u: URL) -> Bool {
+        guard ["http", "https"].contains(u.scheme?.lowercased() ?? ""), u.user == nil, u.password == nil, let h = u.host?.lowercased() else { return false }
+        return h.range(of: "\\.[a-z][a-z0-9-]*\\.?$", options: .regularExpression) != nil && h.range(of: "(^|\\.)(localhost|local|internal|lan|home|arpa)\\.?$", options: .regularExpression) == nil
+    }
+    // Svar med indhold udefra kan aldrig vises eller køre som en side
+    static let laast = "Content-Security-Policy: default-src 'none'; sandbox\r\nCross-Origin-Resource-Policy: same-origin\r\nX-Frame-Options: DENY\r\n"
+
     func start() {
         queue.async { self.startOnQueue() }
     }
@@ -626,6 +649,7 @@ final class LocalServer {
             if let data { b.append(data) }
             if let r = b.range(of: Data("\r\n\r\n".utf8)) {
                 let h = String(decoding: b[..<r.lowerBound], as: UTF8.self)
+                guard Self.lovlig(h, h.split(separator: " ").dropFirst().first?.hasPrefix("/p/") == true) else { self.send(c, "403 Forbidden", "text/plain", Data()); return }
                 if h.hasPrefix("POST /p/lyd?") { self.modtagLyd(c, h, Data(b[r.upperBound...])); return }
                 self.respond(c, String(decoding: b[..<r.lowerBound], as: UTF8.self))
             } else if done || err != nil || b.count > 65536 {
@@ -641,7 +665,7 @@ final class LocalServer {
         func hd(_ n: String) -> String { l.first(where: { $0.lowercased().hasPrefix(n + ":") }).map { String($0.dropFirst(n.count + 1)).trimmingCharacters(in: .whitespaces) } ?? "" }
         let q = URLComponents(string: "http://localhost" + (l[0].split(separator: " ").dropFirst().first.map(String.init) ?? ""))?.queryItems
         let key = q?.first(where: { $0.name == "u" })?.value ?? ""
-        guard hd("x-musik") == "1", !key.isEmpty, key.count < 200, let ialt = Int(hd("content-length")), ialt > 0, ialt < 3_000_000_000 else { send(c, "403 Forbidden", "text/plain", Data()); return }
+        guard Self.egen(head), !key.isEmpty, key.count < 200, let ialt = Int(hd("content-length")), ialt > 0, ialt < 3_000_000_000 else { send(c, "403 Forbidden", "text/plain", Data()); return }
         let tmp = LydLager.mappe.appendingPathComponent(UUID().uuidString + ".tmp")
         guard FileManager.default.createFile(atPath: tmp.path, contents: nil), let f = try? FileHandle(forWritingTo: tmp) else { send(c, "507 Insufficient Storage", "text/plain", Data()); return }
         var faaet = 0
@@ -667,6 +691,7 @@ final class LocalServer {
         let parts = first.split(separator: " ")
         let method = parts.first.map(String.init) ?? ""
         var path = parts.count > 1 ? String(parts[1]) : "/"
+        guard method == "GET" || method == "HEAD" else { send(c, "405 Method Not Allowed", "text/plain", Data()); return }
         if path.hasPrefix("/p/") { proxy(c, path, head); return }
         if let q = path.firstIndex(where: { $0 == "?" || $0 == "#" }) { path = String(path[..<q]) }
         path = path.removingPercentEncoding ?? path
@@ -674,12 +699,12 @@ final class LocalServer {
         let file = root.appendingPathComponent(String(path.drop(while: { $0 == "/" }))).standardizedFileURL
         var status = "404 Not Found", type = "text/plain; charset=utf-8", body = Data("Ikke fundet".utf8)
         // kun appens egne filer – aldrig noget uden for mappen
-        if method == "GET" || method == "HEAD", file.path.hasPrefix(root.path + "/"),
+        if file.path.hasPrefix(root.path + "/"), !file.lastPathComponent.lowercased().hasPrefix("mine-") || Self.egen(head),   // egne tal kræver nøglen
            let d = try? Data(contentsOf: file) {
             status = "200 OK"; type = LocalServer.mime(file.pathExtension); body = d
         }
         let h = "HTTP/1.1 \(status)\r\nContent-Type: \(type)\r\nContent-Length: \(body.count)\r\n" +
-                "Cache-Control: no-cache\r\nX-Content-Type-Options: nosniff\r\nConnection: close\r\n\r\n"
+                "Cache-Control: no-cache\r\nX-Content-Type-Options: nosniff\r\nX-Frame-Options: DENY\r\nCross-Origin-Resource-Policy: same-origin\r\nConnection: close\r\n\r\n"
         var out = Data(h.utf8)
         if method != "HEAD" { out.append(body) }
         c.send(content: out, completion: .contentProcessed { _ in c.cancel() })
@@ -716,7 +741,7 @@ final class LocalServer {
         if kind == "hent" {   // start/følg/slet en hentning. Kræver en header, som kun appens egen side kan sende
             let lines = head.components(separatedBy: "\r\n")
             func hd(_ n: String) -> String? { lines.first(where: { $0.lowercased().hasPrefix(n + ":") }).map { String($0.dropFirst(n.count + 1)).trimmingCharacters(in: .whitespaces) } }
-            guard hd("x-musik") == "1", let t = URL(string: u), let sch = t.scheme?.lowercased(), sch == "https" || sch == "http" else {
+            guard Self.egen(head), let t = URL(string: u), Self.ude(t) || comps?.queryItems?.first(where: { $0.name == "a" })?.value == "log" else {
                 send(c, "403 Forbidden", "text/plain", Data()); return }
             let b = BgLoader.shared, json = { (d: [String: Any]) in
                 self.send(c, "200 OK", "application/json", (try? JSONSerialization.data(withJSONObject: d)) ?? Data("{}".utf8)) }
@@ -730,7 +755,7 @@ final class LocalServer {
             return
         }
         if kind == "lyd" {   // v98: har afspilleren filen, og hvad spiller den?
-            guard head.lowercased().contains("\r\nx-musik: 1") else { send(c, "403 Forbidden", "text/plain", Data()); return }
+            guard Self.egen(head) else { send(c, "403 Forbidden", "text/plain", Data()); return }
             if comps?.queryItems?.first(where: { $0.name == "a" })?.value == "stand" {
                 DispatchQueue.main.async { let d = (try? JSONSerialization.data(withJSONObject: Afspiller.shared.stand())) ?? Data("{}".utf8); self.queue.async { self.send(c, "200 OK", "application/json", d) } }
             } else { let f = LydLager.fil(u); if let f { LydLager.brugt(f) }; send(c, "200 OK", "application/json", Data("{\"har\":\(f != nil)}".utf8)) }
@@ -744,8 +769,7 @@ final class LocalServer {
             target = q.url
         } else if kind == "yt", (20...4000).contains(u.count), u.range(of: "^[A-Za-z0-9_%=-]+$", options: .regularExpression) != nil {
             target = URL(string: "https://www.youtube.com/youtubei/v1/next?prettyPrint=false")   // v98: kommentarer, kun denne ene adresse
-        } else if ["feed", "img", "audio"].contains(kind), let t = URL(string: u),
-                  let sch = t.scheme?.lowercased(), sch == "https" || sch == "http" {
+        } else if ["feed", "img", "audio"].contains(kind), let t = URL(string: u), Self.ude(t) {
             target = Self.secure(t)
         }
         guard let url = target else { send(c, "400 Bad Request", "text/plain", Data("Ugyldig".utf8)); return }
@@ -754,8 +778,9 @@ final class LocalServer {
         if let file, let d = try? Data(contentsOf: file) { send(c, "200 OK", "image/jpeg", d, cache: keep); return }
         var r = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: kind == "audio" ? 120 : 30)
         r.setValue("MinMusik/1.0 (podcast-afspiller)", forHTTPHeaderField: "User-Agent")
+        r.httpShouldHandleCookies = false   // v99: ingen kan genkende telefonen fra gang til gang
         if url.host == "www.youtube.com" {   // v90: svar "afvis alle" til YouTubes cookie-spørgsmål, og gem ingen cookies
-            r.httpShouldHandleCookies = false; r.setValue("SOCS=CAI", forHTTPHeaderField: "Cookie"); r.setValue("da,en;q=0.8", forHTTPHeaderField: "Accept-Language")
+            r.setValue("SOCS=CAI", forHTTPHeaderField: "Cookie"); r.setValue("da,en;q=0.8", forHTTPHeaderField: "Accept-Language")
         }
         if kind == "yt" {
             r.httpMethod = "POST"; r.setValue("application/json", forHTTPHeaderField: "Content-Type")
@@ -774,14 +799,15 @@ final class LocalServer {
             guard let h = resp as? HTTPURLResponse, let data else {
                 self.send(c, "502 Bad Gateway", "text/plain", Data("Kunne ikke hentes".utf8)); return }
             var type = h.value(forHTTPHeaderField: "Content-Type") ?? "application/octet-stream"
-            if kind == "feed" { type = "text/xml; charset=utf-8" }
+            if kind == "feed" { type = "text/plain; charset=utf-8" }   // v99: ren tekst, så en liste aldrig kan køre som en side
             if kind == "search" || kind == "yt" { type = "application/json" }
             if let file, h.statusCode == 200, let small = Self.shrink(data, width) {   // også når serveren kalder billedet noget forkert
                 try? small.write(to: file, options: .atomic)
                 self.send(c, "200 OK", "image/jpeg", small, cache: keep); return
             }
-            if kind == "img" && !type.lowercased().hasPrefix("image/") {
+            if kind == "img" && (!type.lowercased().hasPrefix("image/") || type.lowercased().contains("svg")) {
                 self.send(c, "415 Unsupported Media Type", "text/plain", Data()); return }
+            type = type.components(separatedBy: .newlines).joined()
             var extra = ""
             if let cr = h.value(forHTTPHeaderField: "Content-Range") { extra += "Content-Range: \(cr)\r\n" }
             let reason = h.statusCode == 206 ? "206 Partial Content" : h.statusCode == 200 ? "200 OK" : "\(h.statusCode) Fejl"
@@ -790,7 +816,7 @@ final class LocalServer {
     }
     private func send(_ c: NWConnection, _ status: String, _ type: String, _ body: Data, _ extra: String = "",
                       cache: String = "no-store") {
-        let h = "HTTP/1.1 \(status)\r\nContent-Type: \(type)\r\nContent-Length: \(body.count)\r\n\(extra)" +
+        let h = "HTTP/1.1 \(status)\r\nContent-Type: \(type)\r\nContent-Length: \(body.count)\r\n\(extra)\(Self.laast)" +
                 "Cache-Control: \(cache)\r\nX-Content-Type-Options: nosniff\r\nConnection: close\r\n\r\n"
         var out = Data(h.utf8); out.append(body)
         c.send(content: out, completion: .contentProcessed { _ in c.cancel() })
@@ -829,7 +855,7 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
         cfg.mediaTypesRequiringUserActionForPlayback = []   // Play fra låseskærm/bil virker
         cfg.websiteDataStore = .default()
         let uc = WKUserContentController()
-        uc.addUserScript(WKUserScript(source: "window.MinMusikApp = true; window.MusikSpiller = 1;",
+        uc.addUserScript(WKUserScript(source: "window.MinMusikApp = true; window.MusikSpiller = 1; window.MusikNoegle = '\(LocalServer.noegle)';",
                                       injectionTime: .atDocumentStart, forMainFrameOnly: true))
         uc.add(self, name: "app")
         cfg.userContentController = uc
@@ -896,7 +922,7 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
     #endif
     // Beskeder fra siden: skift app-ikon, eller hvilke podcasts der skal holdes øje med
     func userContentController(_ u: WKUserContentController, didReceive m: WKScriptMessage) {
-        guard m.frameInfo.isMainFrame, m.frameInfo.securityOrigin.host == "localhost",   // v90: kun appens egen side, aldrig YouTubes afspiller
+        guard m.frameInfo.isMainFrame, m.frameInfo.securityOrigin.host == "localhost", m.frameInfo.securityOrigin.port == Int(LocalServer.port),   // v90: kun appens egen side, aldrig YouTubes afspiller
               let d = m.body as? [String: Any] else { return }
         if d["t"] as? String == "wake" { server.ensure(); return }
         if d["t"] as? String == "sp" { Afspiller.shared.besked(d); return }
@@ -932,7 +958,9 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
             UIApplication.shared.open(u)
             decisionHandler(.cancel); return
         }
-        decisionHandler(.allow)
+        // v99: vinduet må kun vise appens egen forside, aldrig en fil eller et svar udefra
+        let u = a.request.url, hjem = u?.scheme == "http" && u?.host == "localhost" && u?.port == Int(LocalServer.port) && ["", "/", "/index.html"].contains(u?.path ?? "x")
+        decisionHandler(hjem || u?.absoluteString == "about:blank" ? .allow : .cancel)
     }
     func webView(_ w: WKWebView, decidePolicyFor r: WKNavigationResponse,
                  decisionHandler: @escaping (WKNavigationResponsePolicy) -> Void) {
@@ -942,7 +970,7 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
     func webView(_ w: WKWebView, navigationResponse: WKNavigationResponse, didBecome d: WKDownload) { d.delegate = self }
     func download(_ d: WKDownload, decideDestinationUsing r: URLResponse, suggestedFilename name: String,
                   completionHandler: @escaping (URL?) -> Void) {
-        let url = FileManager.default.temporaryDirectory.appendingPathComponent(name)
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent((name as NSString).lastPathComponent)
         try? FileManager.default.removeItem(at: url)
         downloadURL = url
         completionHandler(url)

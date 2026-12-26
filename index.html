@@ -2,6 +2,8 @@
 <!--
   Min Musik – version 86 (25.12.2026)
   Ændringslog:
+  v99: Sikkerhed gået igennem. Appens egen server svarer kun appens egen side (ny hemmelig kode ved hver start), henter aldrig fra hjemmenettet,
+       og svar udefra kan aldrig vises som en side. Ingen cookies fra podcasts. Vinduet kan kun vise appens egen forside.
   v98: iPhone-appen bruger nu iPhones egen afspiller (ios/MinMusik/Afspiller.swift). Den tavse lydfil på pause er fjernet.
        De fire mørke ikoner: rødt, blåt og guld, og D20 sidder på selve udstyret.
   v97: Når appen lige var åbnet, kunne det første tryk på Play være uden lyd. Filen hentes nu igen med det samme.
@@ -188,7 +190,7 @@
 <meta name="apple-mobile-web-app-title" content="Musik">
 <meta name="theme-color" content="#121214">
 <link rel="manifest" id="mfLink" href="manifest.webmanifest">
-<link rel="apple-touch-icon" id="iconLink" href="apple-touch-icon.png?v=98e">
+<link rel="apple-touch-icon" id="iconLink" href="apple-touch-icon.png?v=99">
 <script>/* v60: chosen app icon (dark/light) – used when the app is added to the home screen */
 try { let n = localStorage.getItem('mmIcon'); if (n === 'lys') n = '5'; if ((+n > 5 && +n < 12) || n === '21') { localStorage.removeItem('mmIcon'); n = ''; try { webkit.messageHandlers.app.postMessage({ t: 'icon', n: '' }); } catch {} } if (n) { document.getElementById('iconLink').href = 'icons/ikon-' + n + '-180.png'; document.getElementById('mfLink').href = 'icons/m-' + n + '.webmanifest'; } } catch {}</script>
 <style>
@@ -1368,7 +1370,7 @@ const $ = id => document.getElementById(id);
 // NatAudio looks like an <audio> element, so the rest of the page is the same as on the web. NAT is only true in the app.
 const NAT = !!window.MusikSpiller, natBlob = new Map();
 if (NAT) try { delete Navigator.prototype.mediaSession; } catch {}   // the app looks after the lock screen itself
-const NX = { headers: { 'X-Musik': '1' } }, natAsk = (a, u) => fetch('p/lyd?a=' + a + '&u=' + encodeURIComponent(u), NX).then(q => q.json());
+const NX = { headers: { 'X-Musik': window.MusikNoegle || '1' } }, natAsk = (a, u) => fetch('p/lyd?a=' + a + '&u=' + encodeURIComponent(u), NX).then(q => q.json());
 async function natPut(b, key) {   // the song lives in the page's database: lay a copy where the player can read it
   if ((await natAsk('har', key)).har) return;
   const q = await fetch('p/lyd?u=' + encodeURIComponent(key), { method: 'POST', headers: { ...NX.headers, 'Content-Type': b.type || 'audio/mpeg' }, body: b }); if (!q.ok) throw new Error(q.status === 507 ? 'ingen plads på telefonen' : 'svar ' + q.status);
@@ -2399,7 +2401,7 @@ function setMeta(title, artist, album, img) {
   try { navigator.mediaSession.metadata = new MediaMetadata({ title, artist, album: album || 'Min Musik', artwork: art }); } catch {}
 }
 const sizedImg = (u, n) => (u || '').replace(/\/(\d{3,4})x\1(bb|cc)?\.(jpg|jpeg|png|webp)(\?.*)?$/i, `/${n}x${n}bb.jpg`);
-const pimg = (u, n = 600) => !u ? '' : /^(blob:|data:|p\/)/.test(u) || !/^https?:/i.test(u) ? u : PX('img', sizedImg(u, n)) + '&w=' + n;   // v77: covers via the app's own address
+const pimg = (u, n = 600) => !u ? '' : /^(blob:|data:image\/(png|jpe?g|webp|gif);|p\/|icons\/|[\w-]+\.png)/.test(u) ? u : !/^https?:/i.test(u) ? '' : PX('img', sizedImg(u, n)) + '&w=' + n;   // v77: covers via the app's own address
 // v86: one size everywhere, and the finished pictures are kept in memory, so they are there at once when you go back and forth
 const covUrl = s => s.cover || s.image || '', covKeep = new Map(), covBad = new Set(), covTried = new Set();
 function setCover(el, s) {
@@ -2533,7 +2535,7 @@ function applyHeard(list) {
 // The app file sent to its owner may hold such a list (mine-tal.json, never in the public code). It is used once
 async function ownHeard() {
   if (!window.MinMusikApp || !pods.shows.length) return;
-  try { const r = await fetch('mine-tal.json', { cache: 'no-store' }); if (!r.ok) return; const d = await r.json(); if (!d.id || localStorage.ownHeard === d.id) return;
+  try { const r = await fetch('mine-tal.json', { cache: 'no-store', headers: { 'X-Musik': window.MusikNoegle || '1' } }); if (!r.ok) return; const d = await r.json(); if (!d.id || localStorage.ownHeard === d.id) return;
     if (applyHeard(d.heard)) { savePods(); if (tab === 'pod') render(); } localStorage.ownHeard = String(d.id).slice(0, 40); } catch {}
 }
 async function editHeard(show) {
@@ -2898,7 +2900,7 @@ async function fetchBig(src, type, keys, onPct, hdr = {}) {
   }
 }
 // v86, iPhone app: the phone itself does the download, so it also finishes with the screen locked. The page then moves the file in.
-const APPH = { 'X-Musik': '1' }, appDl = (a, u) => fetch(PX('hent', u) + '&a=' + a, { headers: APPH }).then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); });
+const APPH = { 'X-Musik': window.MusikNoegle || '1' }, appDl = (a, u) => fetch(PX('hent', u) + '&a=' + a, { headers: APPH }).then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); });
 async function phoneFetch(e, keys, onPct) {
   let st = await appDl('start', e.url), idle = 0, lastGot = -1, lost = 0;
   while (st.s !== 'done') {
@@ -3204,7 +3206,7 @@ function pickIcon() {
   const cur = iconNo(), app = window.MinMusikApp && window.webkit?.messageHandlers?.app;
   const set = n => {
     if (n) localStorage.setItem('mmIcon', n); else localStorage.removeItem('mmIcon');
-    $('iconLink').href = n ? 'icons/ikon-' + n + '-180.png' : 'apple-touch-icon.png?v=98e';
+    $('iconLink').href = n ? 'icons/ikon-' + n + '-180.png' : 'apple-touch-icon.png?v=99';
     $('mfLink').href = n ? 'icons/m-' + n + '.webmanifest' : 'manifest.webmanifest';
     if (app) { app.postMessage({ t: 'icon', n }); return; }   // iPhone viser selv en besked om det nye ikon
     dialog({ title: 'Ikon valgt', alert: true, ok: 'OK',
@@ -3212,7 +3214,7 @@ function pickIcon() {
         ? 'iPhone skifter ikke ikonet på en web-app, der allerede ligger på hjemmeskærmen. Vælg ikonet i Safari, lige før du trykker Del → Føj til hjemmeskærm.'
         : 'Tryk nu Del → Føj til hjemmeskærm, så bruges dette ikon.' });
   };
-  sheet('App-ikon', ICONS.map(([n, name]) => [name, () => set(n), '', n ? 'icons/ikon-' + n + '-180.png' : 'icon-192.png?v=98e', cur === n ? '✓ Valgt' : '']));
+  sheet('App-ikon', ICONS.map(([n, name]) => [name, () => set(n), '', n ? 'icons/ikon-' + n + '-180.png' : 'icon-192.png?v=99', cur === n ? '✓ Valgt' : '']));
 }
 $('setBtn').onclick = () => sheet(`Indstillinger · version ${APP_VERSION}`, [
   ['Gem backup', saveBackup],
@@ -3669,8 +3671,8 @@ addEventListener('message', ev => {   // the player tells when a video is playin
 ytTabShow();
 
 // ---------- v44: version, "Nyt i denne version", error log, backup reminder, car view ----------
-const APP_VERSION = 98;
-const WHATS_NEW = [...(NAT ? ['Nyt: musikken spilles nu af iPhones egen afspiller, ligesom i andre musikapps', 'Play på AirPods, låseskærm og i bilen virker også efter en lang pause', 'Musikken fortsætter efter en samtale'] : []), 'Kommentarer under YouTube-videoer', 'YouTube Shorts vises ikke mere', 'Samme luft i begge sider af bundlinjen', 'Fortsæt i podcasts har fået billeder og klart glas', 'Baggrunden har fået et skær af farve', 'De mørke app-ikoner er nu i rødt, blåt og guld med D20 på selve udstyret', 'Rettet: der er nu lyd ved første tryk på Play, når appen lige er åbnet', ...(window.MinMusikApp ? ['Widgets: hold fingeren på hjemmeskærmen, tryk Rediger → Tilføj widget, og søg efter D\'s Musik'] : []), 'Rettet: Play på låseskærm og AirPods virker nu ved første tryk efter en pause, og musikken fortsætter, når du sætter en AirPod i igen', ...(window.MinMusikApp ? ['Rettet: besked om nye podcast-afsnit, mens appen er lukket'] : []), 'Dagens mix: samme sange hele dagen, men ny rækkefølge hver gang du starter det', 'Play på AirPods, låseskærm og i bilen virker nu også, når musikken har været på pause i op til 2 timer', 'Podcasts: tryk på "afspillet" under navnet for at se de afsnit, du har hørt', 'Podcasts: det rigtige antal afsnit, og ret selv, hvor mange du har hørt, under podcastens tandhjul'];
+const APP_VERSION = 99;
+const WHATS_NEW = ['Sikkerheden er gået igennem og strammet op', ...(NAT ? ['Nyt: musikken spilles nu af iPhones egen afspiller, ligesom i andre musikapps', 'Play på AirPods, låseskærm og i bilen virker også efter en lang pause', 'Musikken fortsætter efter en samtale'] : []), 'Kommentarer under YouTube-videoer', 'YouTube Shorts vises ikke mere', 'Samme luft i begge sider af bundlinjen', 'Fortsæt i podcasts har fået billeder og klart glas', 'Baggrunden har fået et skær af farve', 'De mørke app-ikoner er nu i rødt, blåt og guld med D20 på selve udstyret', 'Rettet: der er nu lyd ved første tryk på Play, når appen lige er åbnet', ...(window.MinMusikApp ? ['Widgets: hold fingeren på hjemmeskærmen, tryk Rediger → Tilføj widget, og søg efter D\'s Musik'] : []), 'Rettet: Play på låseskærm og AirPods virker nu ved første tryk efter en pause, og musikken fortsætter, når du sætter en AirPod i igen', ...(window.MinMusikApp ? ['Rettet: besked om nye podcast-afsnit, mens appen er lukket'] : []), 'Dagens mix: samme sange hele dagen, men ny rækkefølge hver gang du starter det', 'Play på AirPods, låseskærm og i bilen virker nu også, når musikken har været på pause i op til 2 timer', 'Podcasts: tryk på "afspillet" under navnet for at se de afsnit, du har hørt', 'Podcasts: det rigtige antal afsnit, og ret selv, hvor mange du har hørt, under podcastens tandhjul'];
 // Error log: the app keeps its last errors (never your songs or data) so they can be sent to Claude
 function logErr(msg, real) { try { const l = JSON.parse(localStorage.errLog || '[]'); l.push({ t: new Date().toISOString().slice(0, 16), v: APP_VERSION, m: String(msg).slice(0, 220) });
   localStorage.errLog = JSON.stringify(l.slice(-30));

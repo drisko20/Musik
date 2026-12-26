@@ -160,7 +160,7 @@ final class Afspiller: NSObject {
         var u: URL?, fil = false, lille = false
         if s.url.isEmpty { u = LydLager.fil(s.key); fil = true; if let u { LydLager.brugt(u); lille = ((try? u.resourceValues(forKeys: [.fileSizeKey]))?.fileSize ?? 0) < 40_000_000 } }
         else if viaServer { var c = URLComponents(string: "http://localhost:\(LocalServer.port)/p/audio")!; c.queryItems = [URLQueryItem(name: "u", value: s.url)]; u = c.url }
-        else if let t = URL(string: s.url), ["http", "https"].contains(t.scheme?.lowercased() ?? "") { u = LocalServer.secure(t) }
+        else if let t = URL(string: s.url), LocalServer.ude(t) { u = LocalServer.secure(t) }
         guard let u else { log("filen mangler: " + s.navn); fejl(fil ? 3 : 4); return }
         let i = AVPlayerItem(asset: AVURLAsset(url: u, options: [AVURLAssetPreferPreciseDurationAndTimingKey: lille]))
         i.audioTimePitchAlgorithm = .timeDomain

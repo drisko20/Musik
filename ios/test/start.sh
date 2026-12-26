@@ -3,7 +3,7 @@
 # Brug: start.sh <mappe med repoet> <navn>. Skriver billede, resultat og evt. nedbrudsrapport til test-ud/.
 set -o pipefail
 HER=$(cd "$(dirname "$0")" && pwd); REPO=$1; NAVN=$2; UD=$PWD/test-ud; mkdir -p "$UD"
-cd "$REPO/ios" && mkdir -p web && cp ../*.html ../sw.js ../*.webmanifest ../*.png web/ && cp -R ../icons web/
+cd "$REPO/ios" && mkdir -p web && cp ../*.html ../sw.js ../*.webmanifest ../*.png web/ && cp -R ../icons web/; echo '{"prøve":1}' > web/mine-tal.json
 A=MinMusik/Assets.xcassets/AppIcon.appiconset; mkdir -p $A; sips -s format png -z 1024 1024 ikon-1024.png --out $A/icon.png >/dev/null
 echo '{"info":{"author":"xcode","version":1}}' > MinMusik/Assets.xcassets/Contents.json
 echo '{"images":[{"filename":"icon.png","idiom":"universal","platform":"ios","size":"1024x1024"}],"info":{"author":"xcode","version":1}}' > $A/Contents.json
@@ -19,6 +19,17 @@ xcrun simctl spawn booted log show --last 40s --style compact --predicate 'proce
 for i in 1 2 3 4 5; do xcrun simctl terminate booted $ID 2>/dev/null; sleep 1; xcrun simctl launch --console-pty booted $ID > /tmp/kons-$i.txt 2>&1 & K=$!; sleep 6
   { echo "start $i: $(L=$(xcrun simctl spawn booted launchctl list); [[ $L == *"$ID"* ]] && echo åben || echo LUKKET)"; grep -iE "^BG:|terminating|reason|assert|must be|already" /tmp/kons-$i.txt | cut -c1-500; } | tee -a "$UD/$NAVN-starter.txt"; kill $K 2>/dev/null; done
 xcrun simctl terminate booted $ID 2>/dev/null; sleep 1; xcrun simctl launch booted $ID; sleep 4
+# v99: angreb udefra. Macen og den simulerede iPhone deler "localhost", så det her er som en anden app på telefonen
+B=http://localhost:51707; proev() { local n=$1 vil=$2; shift 2; local f; f=$(curl -s -m 15 -o /tmp/svar -D /tmp/hoved -w '%{http_code}' "$@"); [ "$f" = "$vil" ] && echo "OK   $n ($f)" || echo "FEJL $n: $f, skulle være $vil"; }
+{ echo "== sikkerhed"; proev "forsiden" 200 $B/; proev "falsk adresse" 403 -H 'Host: ond.dk' $B/; proev "falsk adresse med port" 403 -H 'Host: ond.dk:51707' "$B/p/feed?u=https%3A%2F%2Fgithub.com"
+  proev "egne tal uden nøgle" 404 $B/mine-tal.json; proev "egne tal med gammel nøgle" 404 -H 'X-Musik: 1' $B/mine-tal.json; proev "store bogstaver" 404 $B/MINE-tal.json; proev "omvej" 404 --path-as-is "$B/icons/../mine-tal.json"; proev "kodet omvej" 404 --path-as-is "$B/%6dine-tal.json"
+  proev "uden for mappen" 404 --path-as-is "$B/../Info.plist"; proev "kodet uden for mappen" 404 --path-as-is "$B/%2e%2e/Info.plist"
+  for q in "hent?u=https%3A%2F%2Fa.dk%2Fa&a=start" "hent?u=x&a=log" "lyd?a=stand"; do proev "$q uden nøgle" 403 "$B/p/$q"; proev "$q gammel nøgle" 403 -H 'X-Musik: 1' "$B/p/$q"; done
+  proev "læg en sang ind" 403 -X POST -H 'X-Musik: 1' -d abc "$B/p/lyd?u=x"; proev "sende til siden" 405 -X POST -d abc $B/
+  for u in http%3A%2F%2F192.168.1.1%2F http%3A%2F%2F127.0.0.1%3A51707%2F http%3A%2F%2Flocalhost%3A51707%2Fmine-tal.json http%3A%2F%2Frouter.local%2F http%3A%2F%2F%5B%3A%3A1%5D%2F file%3A%2F%2F%2Fetc%2Fpasswd https%3A%2F%2Fa%3Ab%40github.com%2F; do for k in feed img audio; do proev "$k $u" 400 "$B/p/$k?u=$u"; done; done
+  G="$B/p/feed?u=https%3A%2F%2Fgithub.com%2F"; proev "åbnet som side" 403 -H 'Sec-Fetch-Mode: navigate' "$G"; proev "fra en anden side" 403 -H 'Sec-Fetch-Site: cross-site' "$G"; proev "hjemmeside som liste" 200 "$G"
+  grep -qi '^content-type: text/plain' /tmp/hoved && grep -qi "^content-security-policy: default-src 'none'; sandbox" /tmp/hoved && echo "OK   kan aldrig køre som side" || { echo "FEJL kan vises som side"; cat /tmp/hoved; }
+  proev "hjemmeside som billede" 415 "$B/p/img?u=https%3A%2F%2Fgithub.com%2F"; } 2>&1 | tee "$UD/$NAVN-sikkerhed.txt"
 # Valgfrit: PODCAST="navn" – hent søgning, feed og billede gennem appen, som siden gør
 if [ -n "$PODCAST" ]; then python3 "$HER/podcast.py" "$PODCAST" > "$UD/$NAVN-podcast.txt" 2>&1; cat "$UD/$NAVN-podcast.txt"; fi
 if [ -n "$PODCAST" ] && [ -f "$HER/side.js" ]; then

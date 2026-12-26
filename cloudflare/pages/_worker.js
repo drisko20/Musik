@@ -94,6 +94,7 @@ export default {
     const r = await fetch('https://drisko20.github.io/Musik' + u.pathname + u.search, { method: req.method, cf: { cacheTtl: 0 } });
     const h = new Headers(r.headers);
     h.delete('set-cookie'); h.set('Cache-Control', 'no-cache'); h.set('X-Content-Type-Options', 'nosniff'); h.set('Referrer-Policy', 'no-referrer');
+    h.set('X-Frame-Options', 'DENY'); h.set('Permissions-Policy', 'camera=(), microphone=(), geolocation=()'); h.set('Strict-Transport-Security', 'max-age=31536000');
     return new Response(r.body, { status: r.status, headers: h });
   }
 };
