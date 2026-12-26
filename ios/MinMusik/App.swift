@@ -36,82 +36,25 @@ final class AppDelegate: UIResponder, UIApplicationDelegate {
 }
 
 // MARK: - Vågen på pause
-// v93: iPhone lægger appen i dvale ca. 10 sekunder efter pause, og så når Play fra AirPods, låseskærm og bil aldrig frem.
-// Mens musikken er på pause i baggrunden, spiller appen derfor stilhed (blandes med andre apps og stopper dem aldrig),
-// og siden holdes vågen med et kald, der først svarer, når den slippes. Højst 2 timer efter pause, af hensyn til batteriet.
+// v94: siden holder selv afspilleren vågen på pause (holdOn i index.html), i den samme lydkanal som musikken.
+// v93 brugte en lydkanal mere herfra. Den fik låseskærmen til at blive tom og Play til at starte uden lyd, så rør ikke lyden her.
 final class Awake {
     static let shared = Awake()
-    static let limit: TimeInterval = 2 * 3600
-    weak var web: WKWebView?
     private(set) var systemPaused = false   // sat på pause af iPhone (opkald, en anden app), ikke af dig
-    private let q = DispatchQueue(label: "vaagen")
-    private var player: AVAudioPlayer?      // kun på q
-    private var on = false, holding = false, playing = false, other = 0
-    private var pausedAt: Date?, timer: Timer?
-
-    // Siden fortæller, hver gang lyden starter eller stopper
-    func page(playing p: Bool, user: Bool, ready: Bool) {
-        playing = p; systemPaused = !p && !user && ready
-        if p { pausedAt = nil; DispatchQueue.main.asyncAfter(deadline: .now() + 5) { if self.playing { self.stop("musikken spiller igen") } }; return }
-        guard ready else { pausedAt = nil; stop("intet at spille"); return }
-        pausedAt = Date()
-        DispatchQueue.main.asyncAfter(deadline: .now() + 2) {   // ikke ved skift til næste sang
-            if !self.playing, UIApplication.shared.applicationState != .active { self.start() }
-        }
+    private var task = UIBackgroundTaskIdentifier.invalid
+    func page(playing p: Bool, user: Bool, ready: Bool) { systemPaused = !p && !user && ready }
+    // En widget vækker appen: bed iPhone om et øjeblik mere, til musikken spiller
+    func wake() {
+        guard task == .invalid else { return }
+        task = UIApplication.shared.beginBackgroundTask { [weak self] in self?.rest() }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 25) { [weak self] in self?.rest() }
     }
-    // v94: en widget vækker appen: hold den i gang, til musikken spiller
-    func wake() { if !playing { pausedAt = Date(); start() } }
-    func leaving() { if !playing { start() } }   // appen forlades eller telefonen låses
-    func back() { stop("appen er åben") }
-
-    private func start() {
-        guard !on, let t = pausedAt, Date().timeIntervalSince(t) < Awake.limit else { return }
-        on = true; other = 0; Awake.log("holdes vågen"); sound(); hold()
-        let k = Timer(timeInterval: 20, repeats: true) { [weak self] _ in self?.tick() }
-        RunLoop.main.add(k, forMode: .common); timer = k
-    }
-    private func stop(_ why: String) {
-        guard on else { return }
-        on = false; timer?.invalidate(); timer = nil; Awake.log("slippes: " + why)
-        web?.evaluateJavaScript("window.__vaag && window.__vaag(); 0", completionHandler: nil)
-        q.async { self.player?.stop() }   // lyd-sessionen røres ikke, så den musik, der lige er startet, ikke forstyrres
-    }
-    private func tick() {
-        guard on, let t = pausedAt else { stop("intet på pause"); return }
-        if Date().timeIntervalSince(t) >= Awake.limit { stop("2 timer på pause"); return }
-        other = AVAudioSession.sharedInstance().isOtherAudioPlaying ? other + 1 : 0
-        if other >= 3 { pausedAt = nil; stop("en anden app spiller"); return }
-        sound(); hold()
-    }
-    private func sound() {
-        q.async {
-            if self.player?.isPlaying == true { return }
-            do {
-                let a = AVAudioSession.sharedInstance()
-                try a.setCategory(.playback, mode: .default, options: [.mixWithOthers]); try a.setActive(true)
-                if self.player == nil { self.player = try AVAudioPlayer(data: Awake.silence); self.player?.numberOfLoops = -1 }
-                if self.player?.play() != true { DispatchQueue.main.async { Awake.log("stilhed kunne ikke starte") } }
-            } catch { let c = (error as NSError).code; DispatchQueue.main.async { Awake.log("stilhed: fejl \(c)") } }
-        }
-    }
-    private func hold() {
-        guard !holding, let web else { return }
-        holding = true
-        web.callAsyncJavaScript("await new Promise(r => { window.__vaag = r; }); return 0", arguments: [:], in: nil, in: .page) { [weak self] _ in self?.holding = false }
-    }
-    // 1 sekunds stilhed som wav-fil
-    private static let silence: Data = {
-        let n: UInt32 = 16000; var d = Data()
-        func u32(_ v: UInt32) { withUnsafeBytes(of: v.littleEndian) { d.append(contentsOf: $0) } }
-        func u16(_ v: UInt16) { withUnsafeBytes(of: v.littleEndian) { d.append(contentsOf: $0) } }
-        d.append(Data("RIFF".utf8)); u32(36 + n); d.append(Data("WAVEfmt ".utf8)); u32(16); u16(1); u16(1); u32(8000); u32(16000); u16(2); u16(16)
-        d.append(Data("data".utf8)); u32(n); d.append(Data(count: Int(n))); return d
-    }()
-    // De sidste 16 hændelser, kun til fejlrapporten
+    private func rest() { if task != .invalid { UIApplication.shared.endBackgroundTask(task); task = .invalid } }
+    // De sidste 24 hændelser, kun til fejlrapporten
     static func log(_ x: String) {
         let f = DateFormatter(); f.dateFormat = "HH:mm:ss"
         var l = UserDefaults.standard.stringArray(forKey: "vaagLog") ?? []
-        l.append(f.string(from: Date()) + " " + x.prefix(80)); UserDefaults.standard.set(Array(l.suffix(16)), forKey: "vaagLog")
+        l.append(f.string(from: Date()) + " " + x.prefix(80)); UserDefaults.standard.set(Array(l.suffix(24)), forKey: "vaagLog")
     }
 }
 
@@ -847,13 +790,11 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
         web.navigationDelegate = self
         web.uiDelegate = self
         view.addSubview(web)
-        Awake.shared.web = web
         server.onReady = { [weak self] in self?.load() }
         server.start()
         NotificationCenter.default.addObserver(self, selector: #selector(foreground),
                                                name: UIApplication.willEnterForegroundNotification, object: nil)
-        NotificationCenter.default.addObserver(self, selector: #selector(leaving), name: UIApplication.willResignActiveNotification, object: nil)
-        NotificationCenter.default.addObserver(self, selector: #selector(active), name: UIApplication.didBecomeActiveNotification, object: nil)
+        NotificationCenter.default.addObserver(self, selector: #selector(route(_:)), name: AVAudioSession.routeChangeNotification, object: nil)
         NotificationCenter.default.addObserver(self, selector: #selector(interrupted(_:)),
                                                name: AVAudioSession.interruptionNotification, object: nil)
     }
@@ -861,8 +802,11 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
         web.load(URLRequest(url: URL(string: "http://localhost:\(LocalServer.port)/")!))
     }
     @objc private func foreground() { server.ensure() }
-    @objc private func leaving() { Awake.shared.leaving() }
-    @objc private func active() { Awake.shared.back() }
+    // AirPods lagt væk eller Bluetooth slukket: siden må gerne holde sig vågen, så Play virker, når de er på igen
+    @objc private func route(_ n: Notification) {
+        guard (n.userInfo?[AVAudioSessionRouteChangeReasonKey] as? UInt) == AVAudioSession.RouteChangeReason.oldDeviceUnavailable.rawValue else { return }
+        DispatchQueue.main.async { self.web.evaluateJavaScript("typeof routeLost === 'function' && routeLost(); 0", completionHandler: nil) }
+    }
     // MARK: Widgets (v94)
     func open(_ u: URL) {
         guard u.scheme == "dsmusik", let h = u.host, h.range(of: "^[a-z]{2,10}[0-9]?$", options: .regularExpression) != nil else { return }
@@ -925,7 +869,6 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
             return
         }
         if d["t"] as? String == "fakeSleep" { server.fakeSleep(); return }
-        if d["t"] as? String == "fakeLeave" { Awake.shared.leaving(); return }
         if d["t"] as? String == "fakeAlarm" { UserDefaults.standard.set(0.0, forKey: "podTime"); FeedAlarm.shared.fakeSoon(); return }
         #endif
         if d["t"] as? String == "pods", let shows = d["shows"] as? [[String: Any]] { PodWatch.update(shows); return }

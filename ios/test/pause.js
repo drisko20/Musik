@@ -1,8 +1,11 @@
-// v93: holdes siden vågen på pause? (Simulatoren har ingen lyd og ingen rigtig dvale, så her prøves kun, at det hele starter og slippes uden fejl)
-const wait = ms => new Promise(r => setTimeout(r, ms)), out = [], log = async () => (await appDl('log', 'https://log.invalid/')).vaag || [];
-const post = m => webkit.messageHandlers.app.postMessage(m);
-post({ t: 'lyd', on: false, user: true, ready: true }); out.push('på pause, appen åben: ' + !window.__vaag);
-post({ t: 'fakeLeave' }); await wait(1500); out.push('forladt: siden holdes ' + (typeof window.__vaag === 'function'));
-await wait(22000); out.push('efter 22 s svarer siden stadig'); post({ t: 'lyd', on: true, user: true, ready: true }); await wait(6500); out.push('spiller igen: ' + JSON.stringify(await log()));
-post({ t: 'lyd', on: false, user: true, ready: false }); post({ t: 'fakeLeave' }); await wait(800); const l = await log(); out.push('intet at spille: holdes ikke vågen ' + /slippes/.test(l[l.length - 1]));
-return out.join('\n');
+// v94: på pause i baggrunden: bliver siden ved med at være vågen, og står sangen stadig som på pause?
+const wait = ms => new Promise(r => setTimeout(r, ms)), T = x => webkit.messageHandlers.app.postMessage({ t: 'trin', x: new Date().toTimeString().slice(0, 8) + ' ' + x });
+for (let k = 0; k < 40 && !widReady; k++) await wait(200);
+const n = 8000 * 200, wav = new ArrayBuffer(44 + n), v = new DataView(wav), w = (o, t) => [...t].forEach((c, i) => v.setUint8(o + i, c.charCodeAt(0)));
+w(0, 'RIFF'); v.setUint32(4, 36 + n, true); w(8, 'WAVEfmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true); v.setUint32(24, 8000, true); v.setUint32(28, 8000, true); v.setUint16(32, 1, true); v.setUint16(34, 8, true); w(36, 'data'); v.setUint32(40, n, true); new Uint8Array(wav, 44).fill(128);
+nowItem = { kind: 'song', id: 1, name: 'Prøvesang', artist: 'Prøve' }; setMeta('Prøvesang', 'Prøve', '', ''); audio.src = URL.createObjectURL(new Blob([wav], { type: 'audio/wav' }));
+await Promise.race([audio.play().catch(e => T('play ' + e.name)), wait(4000)]); T('spiller: ' + !audio.paused + ' tid ' + audio.currentTime.toFixed(1));
+if (HOLD) audio.pause(); else { HTMLMediaElement.prototype.pause.call(audio); } await wait(1500);
+T((HOLD ? 'MED' : 'UDEN') + ' hold: ' + (holdCtx ? holdCtx.state + ' ' + holdCtx.currentTime.toFixed(2) : 'ingen'));
+for (let i = 1; i <= 13; i++) { await wait(4000); T('vågen ' + i * 4 + ' s, skjult ' + document.hidden + (holdCtx ? ', hold ' + holdCtx.state + ' ' + holdCtx.currentTime.toFixed(1) : '')); }
+return 'færdig ' + JSON.stringify((await appDl('log', 'https://log.invalid/')).vaag);
