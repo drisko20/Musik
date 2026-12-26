@@ -188,7 +188,7 @@
 <meta name="apple-mobile-web-app-title" content="Musik">
 <meta name="theme-color" content="#121214">
 <link rel="manifest" id="mfLink" href="manifest.webmanifest">
-<link rel="apple-touch-icon" id="iconLink" href="apple-touch-icon.png?v=98d">
+<link rel="apple-touch-icon" id="iconLink" href="apple-touch-icon.png?v=98e">
 <script>/* v60: chosen app icon (dark/light) – used when the app is added to the home screen */
 try { let n = localStorage.getItem('mmIcon'); if (n === 'lys') n = '5'; if ((+n > 5 && +n < 12) || n === '21') { localStorage.removeItem('mmIcon'); n = ''; try { webkit.messageHandlers.app.postMessage({ t: 'icon', n: '' }); } catch {} } if (n) { document.getElementById('iconLink').href = 'icons/ikon-' + n + '-180.png'; document.getElementById('mfLink').href = 'icons/m-' + n + '.webmanifest'; } } catch {}</script>
 <style>
@@ -3204,7 +3204,7 @@ function pickIcon() {
   const cur = iconNo(), app = window.MinMusikApp && window.webkit?.messageHandlers?.app;
   const set = n => {
     if (n) localStorage.setItem('mmIcon', n); else localStorage.removeItem('mmIcon');
-    $('iconLink').href = n ? 'icons/ikon-' + n + '-180.png' : 'apple-touch-icon.png?v=98d';
+    $('iconLink').href = n ? 'icons/ikon-' + n + '-180.png' : 'apple-touch-icon.png?v=98e';
     $('mfLink').href = n ? 'icons/m-' + n + '.webmanifest' : 'manifest.webmanifest';
     if (app) { app.postMessage({ t: 'icon', n }); return; }   // iPhone viser selv en besked om det nye ikon
     dialog({ title: 'Ikon valgt', alert: true, ok: 'OK',
@@ -3212,7 +3212,7 @@ function pickIcon() {
         ? 'iPhone skifter ikke ikonet på en web-app, der allerede ligger på hjemmeskærmen. Vælg ikonet i Safari, lige før du trykker Del → Føj til hjemmeskærm.'
         : 'Tryk nu Del → Føj til hjemmeskærm, så bruges dette ikon.' });
   };
-  sheet('App-ikon', ICONS.map(([n, name]) => [name, () => set(n), '', n ? 'icons/ikon-' + n + '-180.png' : 'icon-192.png?v=98d', cur === n ? '✓ Valgt' : '']));
+  sheet('App-ikon', ICONS.map(([n, name]) => [name, () => set(n), '', n ? 'icons/ikon-' + n + '-180.png' : 'icon-192.png?v=98e', cur === n ? '✓ Valgt' : '']));
 }
 $('setBtn').onclick = () => sheet(`Indstillinger · version ${APP_VERSION}`, [
   ['Gem backup', saveBackup],
@@ -3504,12 +3504,19 @@ function ytRestore(y) {   // from your own backup file. Everything is checked be
 async function ytFeed(c, page) {   // the channel's small list; if YouTube doesn't answer, its page with videos (page = may we do that? It is bigger)
   try { return await ytList(c); } catch (e) { if (!page) throw e; return ytPage(c); }
 }
-async function ytList(c) {
-  const r = await fetch(PX('feed', 'https://www.youtube.com/feeds/videos.xml?channel_id=' + c.id), { cache: 'no-store', signal: AbortSignal.timeout(20000) }); if (!r.ok) throw new Error('HTTP ' + r.status);
+async function ytXml(q, c) {   // one of the channel's lists; q says which
+  const r = await fetch(PX('feed', 'https://www.youtube.com/feeds/videos.xml?' + q), { cache: 'no-store', signal: AbortSignal.timeout(20000) }); if (!r.ok) throw Object.assign(new Error('HTTP ' + r.status), { st: r.status });
   const doc = new DOMParser().parseFromString(await r.text(), 'text/xml'), feed = doc.documentElement; if (feed?.localName !== 'feed') throw new Error('Ikke en kanal');
   const kid = (el, n) => [...el.children].find(x => x.localName === n)?.textContent.trim() || '';
-  if (kid(feed, 'title')) c.name = kid(feed, 'title').slice(0, 100);
-  return [...feed.children].filter(x => x.localName === 'entry').map(e => ({ id: kid(e, 'videoId'), t: kid(e, 'title').slice(0, 200), d: Date.parse(kid(e, 'published')) || 0 })).filter(v => VID.test(v.id));
+  if (c && kid(feed, 'title')) c.name = kid(feed, 'title').slice(0, 100);
+  return [...feed.children].filter(x => x.localName === 'entry').map(e => ({ id: kid(e, 'videoId'), t: kid(e, 'title').slice(0, 200), d: Date.parse(kid(e, 'published')) || 0,
+    short: [...e.children].some(x => x.localName === 'link' && /\/shorts\//.test(x.getAttribute('href') || '')) })).filter(v => VID.test(v.id));
+}
+async function ytList(c) {   // v98: no Shorts. If some were taken out, the channel's own list of long videos fills the gap
+  const all = await ytXml('channel_id=' + c.id, c), out = all.filter(v => !v.short);
+  if (out.length < all.length) try { for (const v of await ytXml('playlist_id=UULF' + c.id.slice(2))) if (!v.short && !out.some(x => x.id === v.id)) out.push(v); }
+    catch (e) { if (e.st !== 404 && !out.length) throw e; }   // 404 = the channel only makes Shorts
+  return out.sort((a, b) => b.d - a.d).slice(0, 15).map(({ id, t, d }) => ({ id, t, d }));
 }
 // Answers with the number of new videos, or -1 if nothing could be fetched
 function loadYT(force) {
@@ -3663,7 +3670,7 @@ ytTabShow();
 
 // ---------- v44: version, "Nyt i denne version", error log, backup reminder, car view ----------
 const APP_VERSION = 98;
-const WHATS_NEW = [...(NAT ? ['Nyt: musikken spilles nu af iPhones egen afspiller, ligesom i andre musikapps', 'Play på AirPods, låseskærm og i bilen virker også efter en lang pause', 'Musikken fortsætter efter en samtale'] : []), 'Kommentarer under YouTube-videoer', 'Samme luft i begge sider af bundlinjen', 'Fortsæt i podcasts har fået billeder og klart glas', 'Baggrunden har fået et skær af farve', 'De mørke app-ikoner er nu i rødt, blåt og guld med D20 på selve udstyret', 'Rettet: der er nu lyd ved første tryk på Play, når appen lige er åbnet', ...(window.MinMusikApp ? ['Widgets: hold fingeren på hjemmeskærmen, tryk Rediger → Tilføj widget, og søg efter D\'s Musik'] : []), 'Rettet: Play på låseskærm og AirPods virker nu ved første tryk efter en pause, og musikken fortsætter, når du sætter en AirPod i igen', ...(window.MinMusikApp ? ['Rettet: besked om nye podcast-afsnit, mens appen er lukket'] : []), 'Dagens mix: samme sange hele dagen, men ny rækkefølge hver gang du starter det', 'Play på AirPods, låseskærm og i bilen virker nu også, når musikken har været på pause i op til 2 timer', 'Podcasts: tryk på "afspillet" under navnet for at se de afsnit, du har hørt', 'Podcasts: det rigtige antal afsnit, og ret selv, hvor mange du har hørt, under podcastens tandhjul'];
+const WHATS_NEW = [...(NAT ? ['Nyt: musikken spilles nu af iPhones egen afspiller, ligesom i andre musikapps', 'Play på AirPods, låseskærm og i bilen virker også efter en lang pause', 'Musikken fortsætter efter en samtale'] : []), 'Kommentarer under YouTube-videoer', 'YouTube Shorts vises ikke mere', 'Samme luft i begge sider af bundlinjen', 'Fortsæt i podcasts har fået billeder og klart glas', 'Baggrunden har fået et skær af farve', 'De mørke app-ikoner er nu i rødt, blåt og guld med D20 på selve udstyret', 'Rettet: der er nu lyd ved første tryk på Play, når appen lige er åbnet', ...(window.MinMusikApp ? ['Widgets: hold fingeren på hjemmeskærmen, tryk Rediger → Tilføj widget, og søg efter D\'s Musik'] : []), 'Rettet: Play på låseskærm og AirPods virker nu ved første tryk efter en pause, og musikken fortsætter, når du sætter en AirPod i igen', ...(window.MinMusikApp ? ['Rettet: besked om nye podcast-afsnit, mens appen er lukket'] : []), 'Dagens mix: samme sange hele dagen, men ny rækkefølge hver gang du starter det', 'Play på AirPods, låseskærm og i bilen virker nu også, når musikken har været på pause i op til 2 timer', 'Podcasts: tryk på "afspillet" under navnet for at se de afsnit, du har hørt', 'Podcasts: det rigtige antal afsnit, og ret selv, hvor mange du har hørt, under podcastens tandhjul'];
 // Error log: the app keeps its last errors (never your songs or data) so they can be sent to Claude
 function logErr(msg, real) { try { const l = JSON.parse(localStorage.errLog || '[]'); l.push({ t: new Date().toISOString().slice(0, 16), v: APP_VERSION, m: String(msg).slice(0, 220) });
   localStorage.errLog = JSON.stringify(l.slice(-30));
