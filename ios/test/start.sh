@@ -39,9 +39,9 @@ if [ -f "$HER/soevn.js" ] && [ "$KUN" != youtube ]; then
 fi
 # v90: YouTube med rigtig forbindelse
 if [ -f "$HER/youtube.js" ]; then
-  T=/tmp/youtube-$NAVN.js; cp "$HER/youtube.js" $T; rm -f $T.svar; xcrun simctl terminate booted $ID 2>/dev/null
-  SIMCTL_CHILD_MUSIK_TEST=$T xcrun simctl launch booted $ID; for i in $(seq 1 360); do [ -f $T.svar ] && break; sleep 0.5; done
-  { echo "== youtube"; cat $T.svar 2>/dev/null || echo "FEJL intet svar"; } | tee "$UD/$NAVN-youtube.txt"; xcrun simctl io booted screenshot "$UD/$NAVN-youtube.png"
+  T=/tmp/youtube-$NAVN.js; cp "$HER/youtube.js" $T; rm -f $T.svar $T.trin; xcrun simctl terminate booted $ID 2>/dev/null
+  SIMCTL_CHILD_MUSIK_TEST=$T xcrun simctl launch booted $ID; for i in $(seq 1 480); do [ -f $T.svar ] && break; [ $((i % 40)) = 0 ] && top -l 1 -o cpu -n 6 -stats command,cpu,mem | tail -6 | tr "\n" ";" >> "$UD/$NAVN-cpu.txt" && echo >> "$UD/$NAVN-cpu.txt"; sleep 0.5; done
+  { echo "== youtube"; cat $T.svar 2>/dev/null || { cat $T.trin; echo "FEJL intet svar (trin ovenfor)"; }; } | tee "$UD/$NAVN-youtube.txt"; xcrun simctl io booted screenshot "$UD/$NAVN-youtube.png"
 fi
 L=$(xcrun simctl spawn booted launchctl list)   # hele listen først: grep -q + pipefail gav falsk "LUKKET"
 if [[ $L == *"$ID"* ]]; then R=ÅBEN; else R=LUKKET; fi

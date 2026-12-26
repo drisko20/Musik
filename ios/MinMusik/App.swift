@@ -722,6 +722,11 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
               let d = m.body as? [String: Any] else { return }
         if d["t"] as? String == "wake" { server.ensure(); return }
         #if targetEnvironment(simulator)
+        if d["t"] as? String == "trin", let f = ProcessInfo.processInfo.environment["MUSIK_TEST"], let x = d["x"] as? String {   // hvert trin med det samme
+            let u = URL(fileURLWithPath: f + ".trin"), h = try? FileHandle(forWritingTo: u)
+            if let h { h.seekToEndOfFile(); h.write(Data((x + "\n").utf8)); try? h.close() } else { try? Data((x + "\n").utf8).write(to: u) }
+            return
+        }
         if d["t"] as? String == "fakeSleep" { server.fakeSleep(); return }
         if d["t"] as? String == "fakeAlarm" { UserDefaults.standard.set(0.0, forKey: "podTime"); FeedAlarm.shared.fakeSoon(); return }
         #endif
