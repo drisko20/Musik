@@ -39,9 +39,17 @@ if [ -f "$HER/soevn.js" ] && [ "$KUN" != youtube ]; then
 fi
 # v90: YouTube med rigtig forbindelse
 if [ -f "$HER/youtube.js" ]; then
-  T=/tmp/youtube-$NAVN.js; cp "$HER/youtube.js" $T; rm -f $T.svar $T.trin; xcrun simctl terminate booted $ID 2>/dev/null
-  SIMCTL_CHILD_MUSIK_TEST=$T xcrun simctl launch booted $ID; for i in $(seq 1 480); do [ -f $T.svar ] && break; [ $((i % 40)) = 0 ] && top -l 1 -o cpu -n 6 -stats command,cpu,mem | tail -6 | tr "\n" ";" >> "$UD/$NAVN-cpu.txt" && echo >> "$UD/$NAVN-cpu.txt"; sleep 0.5; done
-  { echo "== youtube"; cat $T.svar 2>/dev/null || { cat $T.trin; echo "FEJL intet svar (trin ovenfor)"; }; } | tee "$UD/$NAVN-youtube.txt"; xcrun simctl io booted screenshot "$UD/$NAVN-youtube.png"
+  for HVAD in yt stum lyd; do
+    T=/tmp/youtube-$NAVN-$HVAD.js; { echo "const HVAD='$HVAD';"; cat "$HER/youtube.js"; } > $T; rm -f $T.svar $T.trin; xcrun simctl terminate booted $ID 2>/dev/null
+    SIMCTL_CHILD_MUSIK_TEST=$T xcrun simctl launch booted $ID; SIDST=0; STILLE=0
+    for i in $(seq 1 100); do [ -f $T.svar ] && break; sleep 1; N=$(cat $T.trin 2>/dev/null | wc -l); if [ $N = $SIDST ]; then STILLE=$((STILLE+1)); else STILLE=0; SIDST=$N; fi
+      if [ $STILLE = 14 ]; then   # siden er gået i stå: hvor?
+        xcrun simctl io booted screenshot "$UD/$NAVN-$HVAD-stop.png"
+        for P in $(pgrep -f 'WebKit.WebContent|WebKit.GPU|Musik.app/Musik'); do sample $P 2 -file "$UD/$NAVN-$HVAD-sample-$P.txt" >/dev/null 2>&1 & done; wait
+        ps -Ao pid,%cpu,rss,command -r | head -12 | cut -c1-160 > "$UD/$NAVN-$HVAD-ps.txt"; break
+      fi; done
+    { echo "== youtube: $HVAD"; cat $T.svar 2>/dev/null || { cat $T.trin; echo "FEJL gik i stå (trin ovenfor)"; }; } | tee -a "$UD/$NAVN-youtube.txt"
+  done
 fi
 L=$(xcrun simctl spawn booted launchctl list)   # hele listen først: grep -q + pipefail gav falsk "LUKKET"
 if [[ $L == *"$ID"* ]]; then R=ÅBEN; else R=LUKKET; fi
