@@ -3,6 +3,7 @@
   Min Musik – version 86 (25.12.2026)
   Ændringslog:
   v97: Når appen lige var åbnet, kunne det første tryk på Play være uden lyd. Filen hentes nu igen med det samme.
+       Musik, der spillede, da en samtale begyndte, fortsætter bagefter på de samme høretelefoner.
   v96: Stod en sang stille uden lyd, selvom den så ud til at spille, løsner appen den nu selv.
        Musik på pause slipper lyden, når en anden app bruger mikrofonen (opkald, samtale med Claude).
   v95: Første tryk på Play på låseskærmen og AirPods efter en pause blev opfattet som Pause. Rettet.
@@ -2100,6 +2101,7 @@ function playGuard() {
 }
 audio.addEventListener('play', playGuard);
 function remotePlay() {   // Play from AirPods, lock screen or car
+  vlog('Play udefra kom');
   const slept = Date.now() - beat > 9000, wait = ms => new Promise(r => setTimeout(r, ms)), t0 = audio.currentTime;
   const go = async again => {
     try { await Promise.race([audio.play(), wait(2500)]); } catch (e) { vlog('Play udefra: ' + (e && e.name)); if (again) { await wait(500); if (audio.paused) return go(false); } return; }

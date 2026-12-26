@@ -42,7 +42,28 @@ final class Awake {
     static let shared = Awake()
     private(set) var systemPaused = false   // sat på pause af iPhone (opkald, en anden app), ikke af dig
     private var task = UIBackgroundTaskIdentifier.invalid
-    func page(playing p: Bool, user: Bool, ready: Bool) { if p { DispatchQueue.main.asyncAfter(deadline: .now() + 1) { self.remember() } }; systemPaused = !p && !user && ready }
+    func page(playing p: Bool, user: Bool, ready: Bool) { if p { DispatchQueue.main.asyncAfter(deadline: .now() + 1) { self.remember() } }
+        systemPaused = !p && !user && ready
+        if systemPaused { waitForTalk() } else { talkWatch?.invalidate(); talked = nil }
+    }
+    // v97: musikken spillede, og en samtale tog lyden (høretelefonerne skiftede til samtale-lyd). Når de skifter tilbage, spiller musikken videre.
+    // Sover appen inden da, sker det, når du åbner den, men kun inden for 15 minutter og på de samme høretelefoner
+    var resume: () -> Void = {}
+    private var talkWatch: Timer?, talked: Date?
+    private func waitForTalk() {
+        wake(); talkWatch?.invalidate(); var calm = 0
+        talkWatch = Timer.scheduledTimer(withTimeInterval: 1.5, repeats: true) { [weak self] t in
+            guard let self, self.systemPaused else { return t.invalidate() }
+            if self.talking { if self.talked == nil { Awake.log("samtale tog lyden") }; self.talked = Date(); calm = 0; return }
+            guard self.talked != nil else { return }
+            calm += 1; if calm >= 2 { t.invalidate(); self.goOn("samtale slut") }
+        }
+    }
+    func opened() { if systemPaused, let t = talked, Date().timeIntervalSince(t) < 900, !talking { goOn("åbnet efter samtale") } }
+    private func goOn(_ why: String) {
+        guard systemPaused, now == out, out != .builtInSpeaker else { return }
+        talkWatch?.invalidate(); talked = nil; Awake.log(why + ": spiller videre"); resume()
+    }
     // En widget vækker appen: bed iPhone om et øjeblik mere, til musikken spiller
     func wake() {
         guard task == .invalid else { return }
@@ -76,14 +97,14 @@ final class Awake {
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) { [self] in
             let n = now, s = AVAudioSession.sharedInstance().isOtherAudioPlaying
             Awake.log("lyd ud: \(out.rawValue) → \(n.rawValue)\(s ? ", en anden app spiller" : "")")
-            if out != .builtInSpeaker, n == .builtInSpeaker, !s { away() }
+            if out != .builtInSpeaker, n == .builtInSpeaker, !s { systemPaused = false; away() }
         }
     }
-    // De sidste 24 hændelser, kun til fejlrapporten
+    // De sidste 60 hændelser, kun til fejlrapporten
     static func log(_ x: String) {
         let f = DateFormatter(); f.dateFormat = "HH:mm:ss"
         var l = UserDefaults.standard.stringArray(forKey: "vaagLog") ?? []
-        l.append(f.string(from: Date()) + " " + x.prefix(80)); UserDefaults.standard.set(Array(l.suffix(24)), forKey: "vaagLog")
+        l.append(f.string(from: Date()) + " " + x.prefix(80)); UserDefaults.standard.set(Array(l.suffix(60)), forKey: "vaagLog")
     }
 }
 
@@ -834,6 +855,7 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
         view.addSubview(web)
         server.onReady = { [weak self] in self?.load() }
         server.start()
+        Awake.shared.resume = { [weak self] in self?.web.evaluateJavaScript("typeof remotePlay === 'function' && audio.paused && audio.getAttribute('src') && remotePlay(); 0", completionHandler: nil) }
         NotificationCenter.default.addObserver(self, selector: #selector(foreground),
                                                name: UIApplication.willEnterForegroundNotification, object: nil)
         NotificationCenter.default.addObserver(self, selector: #selector(route(_:)), name: AVAudioSession.routeChangeNotification, object: nil)
@@ -843,7 +865,7 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
     private func load() {
         web.load(URLRequest(url: URL(string: "http://localhost:\(LocalServer.port)/")!))
     }
-    @objc private func foreground() { server.ensure() }
+    @objc private func foreground() { server.ensure(); Awake.shared.opened() }
     // AirPods lagt væk eller Bluetooth slukket: siden må gerne holde sig vågen, så Play virker, når de er på igen
     @objc private func route(_ n: Notification) {
         guard (n.userInfo?[AVAudioSessionRouteChangeReasonKey] as? UInt) == AVAudioSession.RouteChangeReason.oldDeviceUnavailable.rawValue else { return }
@@ -889,6 +911,7 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
     #endif
     // Efter et opkald (eller Siri, alarm osv.) spiller musikken videre af sig selv, når iPhone siger, den må
     @objc private func interrupted(_ n: Notification) {
+        Awake.log("afbrydelse: \(n.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt ?? 9) \(n.userInfo?[AVAudioSessionInterruptionOptionKey] as? UInt ?? 9)")
         guard let i = n.userInfo, (i[AVAudioSessionInterruptionTypeKey] as? UInt) == AVAudioSession.InterruptionType.ended.rawValue,
               let o = i[AVAudioSessionInterruptionOptionKey] as? UInt,
               AVAudioSession.InterruptionOptions(rawValue: o).contains(.shouldResume),
