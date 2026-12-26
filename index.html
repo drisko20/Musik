@@ -2,6 +2,7 @@
 <!--
   Min Musik – version 86 (25.12.2026)
   Ændringslog:
+  v89: iPhone-appen: "Load failed" efter en nat i dvale er rettet (appens egen server prøves af og startes igen). Flere veje til at opdage nye afsnit; se dem i fejlrapporten.
   v88: Bjælken på låseskærmen: iPhone låste den, når knapperne blev meldt, før lyden var i gang. Den meldes nu igen, når lyden kører.
   v87: Swipe tilbage følger fingeren hele vejen og fortsætter, når man slipper (før sprang siden tilbage og begyndte forfra);
        den forrige side ses bagved. Beskeder svæver i stedet for at skubbe siden. Mindre arbejde under afspilning af podcasts.
@@ -172,7 +173,7 @@
 <meta name="apple-mobile-web-app-title" content="Musik">
 <meta name="theme-color" content="#121214">
 <link rel="manifest" id="mfLink" href="manifest.webmanifest">
-<link rel="apple-touch-icon" id="iconLink" href="apple-touch-icon.png?v=88">
+<link rel="apple-touch-icon" id="iconLink" href="apple-touch-icon.png?v=89">
 <script>/* v60: chosen app icon (dark/light) – used when the app is added to the home screen */
 try { let n = localStorage.getItem('mmIcon'); if (n === 'lys') n = '5'; if (+n > 5 && +n < 12) { localStorage.removeItem('mmIcon'); n = ''; try { webkit.messageHandlers.app.postMessage({ t: 'icon', n: '' }); } catch {} } if (n) { document.getElementById('iconLink').href = 'icons/ikon-' + n + '-180.png'; document.getElementById('mfLink').href = 'icons/m-' + n + '.webmanifest'; } } catch {}</script>
 <style>
@@ -2011,7 +2012,7 @@ audio.addEventListener('error', () => { if (!audio.src) return; const c = audio.
   const what = nowItem?.kind === 'ep' ? (nowItem.artist || 'podcast') + ' – ' + (nowItem.name || '') : (nowItem?.name || byId(currentId)?.name || 'sang');
   const src = audio.src.split('#')[0], again = net && errRetry !== src;
   logErr(`Afspilning stoppede: fejl ${c} (${{ 1: 'afbrudt', 2: 'netværk', 3: 'filen kunne ikke læses', 4: 'formatet/adressen virker ikke' }[c] || 'ukendt'}, ${net ? 'over internettet fra ' + host : 'hentet fil'}) · ${String(what).slice(0, 80)}${again ? ' · prøver igen' : ''}`, true);
-  if (again) { errRetry = src; const t = lastGoodT; setTimeout(() => { audio.src = src; audio.addEventListener('loadedmetadata', () => { if (t > 1) audio.currentTime = t; }, { once: true }); audio.play().catch(() => {}); }, 1500); } });
+  if (again) { wakeServer(); errRetry = src; const t = lastGoodT; setTimeout(() => { audio.src = src; audio.addEventListener('loadedmetadata', () => { if (t > 1) audio.currentTime = t; }, { once: true }); audio.play().catch(() => {}); }, 1500); } });
 audio.addEventListener('playing', () => { setTimeout(() => { if (!audio.paused) errRetry = ''; }, 20000); });
 let stallT = 0;
 audio.addEventListener('waiting', () => { clearTimeout(stallT); stallT = setTimeout(() => { if (!audio.paused && audio.readyState < 3) logErr(`Afspilning hænger (venter på data i 10 sek., ${audio.src.startsWith('blob:') ? 'hentet fil' : 'over internettet'})`); }, 10000); });
@@ -2086,6 +2087,15 @@ audio.addEventListener('playing', () => { clearTimeout(regT); regT = setTimeout(
 // ---------- Podcasts ----------
 // v77: podcasts, covers, sound and search are fetched by the app's own address (Cloudflare Worker, cloudflare/worker.js),
 // so the app itself still only talks to its own site (strict CSP) and the podcast list stays on the phone only.
+// v89: after a long sleep the phone may have closed the app's own little server ("Load failed"). Then wake it and try again (app only).
+const wakeServer = () => { try { if (window.MinMusikApp) webkit.messageHandlers.app.postMessage({ t: 'wake' }); } catch {} };
+if (window.MinMusikApp) { const plain = window.fetch.bind(window);
+  window.fetch = async (u, o) => { for (let i = 0; ; i++) try { return await plain(u, o); } catch (x) {
+    if (i > 4 || typeof u !== 'string' || !u.startsWith('p/') || x.name !== 'TypeError' || o?.signal?.aborted) throw x;
+    wakeServer(); await new Promise(q => setTimeout(q, [250, 600, 1200, 2000, 3000][i])); } }; }
+let wakeInfo = null;   // when the phone last woke the app to look for new episodes (for the error report)
+const getWakeInfo = () => { if (window.MinMusikApp) appDl('log', 'https://log.invalid/').then(x => { wakeInfo = x; }).catch(() => {}); };
+if (window.MinMusikApp) { setTimeout(getWakeInfo, 3000); document.addEventListener('visibilitychange', () => { if (!document.hidden) { wakeServer(); setTimeout(getWakeInfo, 1500); } }); }
 const PX = (kind, u) => 'p/' + kind + '?u=' + encodeURIComponent(u);
 const PX_OK = !/github\.io$/i.test(location.hostname);   // the old github.io address has no /p/ – podcasts only work on musik.drikad.workers.dev
 const POD_KEY = 'minmusik-pods';
@@ -2908,7 +2918,7 @@ function pickIcon() {
   const cur = iconNo(), app = window.MinMusikApp && window.webkit?.messageHandlers?.app;
   const set = n => {
     if (n) localStorage.setItem('mmIcon', n); else localStorage.removeItem('mmIcon');
-    $('iconLink').href = n ? 'icons/ikon-' + n + '-180.png' : 'apple-touch-icon.png?v=88';
+    $('iconLink').href = n ? 'icons/ikon-' + n + '-180.png' : 'apple-touch-icon.png?v=89';
     $('mfLink').href = n ? 'icons/m-' + n + '.webmanifest' : 'manifest.webmanifest';
     if (app) { app.postMessage({ t: 'icon', n }); return; }   // iPhone viser selv en besked om det nye ikon
     dialog({ title: 'Ikon valgt', alert: true, ok: 'OK',
@@ -2916,7 +2926,7 @@ function pickIcon() {
         ? 'iPhone skifter ikke ikonet på en web-app, der allerede ligger på hjemmeskærmen. Vælg ikonet i Safari, lige før du trykker Del → Føj til hjemmeskærm.'
         : 'Tryk nu Del → Føj til hjemmeskærm, så bruges dette ikon.' });
   };
-  sheet('App-ikon', ICONS.map(([n, name]) => [name, () => set(n), '', n ? 'icons/ikon-' + n + '-180.png' : 'icon-192.png?v=88', cur === n ? '✓ Valgt' : '']));
+  sheet('App-ikon', ICONS.map(([n, name]) => [name, () => set(n), '', n ? 'icons/ikon-' + n + '-180.png' : 'icon-192.png?v=89', cur === n ? '✓ Valgt' : '']));
 }
 $('setBtn').onclick = () => sheet(`Indstillinger · version ${APP_VERSION}`, [
   ['Gem backup', saveBackup],
@@ -3179,8 +3189,8 @@ function b64u(s) { const p = '='.repeat((4 - s.length % 4) % 4), b = atob((s + p
 // ---------- Start ----------
 
 // ---------- v44: version, "Nyt i denne version", error log, backup reminder, car view ----------
-const APP_VERSION = 88;
-const WHATS_NEW = ['Du kan nu trække i bjælken på låseskærmen, både med musik og podcasts'];
+const APP_VERSION = 89;
+const WHATS_NEW = ['Podcasts kan opdateres igen, også når telefonen har sovet hele natten', 'Appen kigger oftere efter nye afsnit: når telefonen lader, og mens du lytter'];
 // Error log: the app keeps its last errors (never your songs or data) so they can be sent to Claude
 function logErr(msg, real) { try { const l = JSON.parse(localStorage.errLog || '[]'); l.push({ t: new Date().toISOString().slice(0, 16), v: APP_VERSION, m: String(msg).slice(0, 220) });
   localStorage.errLog = JSON.stringify(l.slice(-30));
@@ -3200,6 +3210,7 @@ async function copyReport() {
   const txt = [`Min Musik v${APP_VERSION}`, `Hjemmeskærm: ${navigator.standalone ? 'ja' : 'nej'}`, `Enhed: ${navigator.userAgent.replace(/\) .*/, ')')}`,
     `Sange: ${songs.length} · Playlister: ${meta.playlists.length} · Favoritter: ${meta.favs.length}`,
     ...pods.shows.map(x => `- ${x.title}: nyeste ${x.eps && x.eps[0] ? new Date(x.eps[0].date).toISOString().slice(0, 10) : '?'}, hentet ${x.ok ? new Date(x.ok).toISOString().slice(5, 16) : 'aldrig'}, ${x.diag || ''}${x.err ? ' FEJL: ' + x.err : ''}${x.dlNote ? ', ' + x.dlNote : ''}`),
+    ...(wakeInfo ? ['', `Notifikationer: ${wakeInfo.besked ? 'tilladt' : 'IKKE TILLADT'} · opdater i baggrunden: ${wakeInfo.baggrund ? 'til' : 'FRA'}${wakeInfo.spare ? ' · strømbesparelse er TIL' : ''} · holder øje med ${wakeInfo.podcasts}`, ...(wakeInfo.log.length ? wakeInfo.log : ['ikke vækket endnu'])] : []),
     '', 'Låseskærm-knapper: ' + lockLog + ' · bjælke meldt ' + barN + ' gange' + (posErr ? ' · plads afvist: ' + posErr : ''), '', 'Spolinger:', ...(JSON.parse(localStorage.seekLog || '[]').length ? JSON.parse(localStorage.seekLog) : ['ingen endnu']),
     '', l.length ? l.map(x => `${x.t} v${x.v}: ${x.m}`).join('\n') : 'Ingen fejl gemt.'].join('\n');
   localStorage.errNew = ''; errDot();
@@ -3559,7 +3570,7 @@ if (window.visualViewport) visualViewport.addEventListener('resize', () => { if 
       else await refreshPods(true);
     } catch (err) { console.warn(err); failed = String(err.message || err); }
     const added = pods.shows.reduce((a, s) => a + newCount(s), 0) - before;
-    status(!navigator.onLine ? 'Du er offline' : failed ? 'Kunne ikke opdatere: ' + failed.slice(0, 80) : added > 0 ? `${added} ${added > 1 ? 'nye afsnit' : 'nyt afsnit'}` : 'Ingen nye afsnit', 2500);
+    status(!navigator.onLine ? 'Du er offline' : failed ? 'Kunne ikke opdatere: ' + failed.replace(/Load failed|Failed to fetch/i, 'ingen forbindelse, prøv igen').slice(0, 80) : added > 0 ? `${added} ${added > 1 ? 'nye afsnit' : 'nyt afsnit'}` : 'Ingen nye afsnit', 2500);
     ptr.classList.remove('spin', 'ready'); set(0, true); busy = false;
   };
   main.addEventListener('touchend', end); main.addEventListener('touchcancel', end);

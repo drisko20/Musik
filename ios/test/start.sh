@@ -31,6 +31,12 @@ if [ -n "$PODCAST" ] && [ -f "$HER/side.js" ]; then
     for i in $(seq 1 12); do sleep 5; N=$(ls "$D" | wc -l); echo "  $((i*5)) s i baggrunden: $((N)) færdige"; [ $N -ge 4 ] && break; done; ls -la "$D"
     koer side3.js 300; echo "filer tilbage i mappen: $(ls "$D" | wc -l)"; } 2>&1 | tee -a "$UD/$NAVN-side.txt"
 fi
+# v89: en nat i dvale (serveren lukket, uden at appen ved det) og opdagelse af nye afsnit
+if [ -f "$HER/soevn.js" ]; then
+  T=/tmp/soevn-$NAVN.js; cp "$HER/soevn.js" $T; rm -f $T.svar; xcrun simctl terminate booted $ID 2>/dev/null
+  SIMCTL_CHILD_MUSIK_TEST=$T xcrun simctl launch booted $ID; for i in $(seq 1 160); do [ -f $T.svar ] && break; sleep 0.5; done
+  { echo "== efter dvale"; cat $T.svar 2>/dev/null || echo "FEJL intet svar"; } | tee "$UD/$NAVN-soevn.txt"
+fi
 L=$(xcrun simctl spawn booted launchctl list)   # hele listen først: grep -q + pipefail gav falsk "LUKKET"
 if [[ $L == *"$ID"* ]]; then R=ÅBEN; else R=LUKKET; fi
 xcrun simctl io booted screenshot "$UD/$NAVN.png"

@@ -38,8 +38,8 @@ targets:
         LSRequiresIPhoneOS: true
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
-        UIBackgroundModes: [audio, fetch]
-        BGTaskSchedulerPermittedIdentifiers: [dk.drisko20.minmusik.podcasts]
+        UIBackgroundModes: [audio, fetch, processing]
+        BGTaskSchedulerPermittedIdentifiers: [dk.drisko20.minmusik.podcasts, dk.drisko20.minmusik.podcasts.nat]
         UILaunchScreen: {}
         UIApplicationSceneManifest:
           UIApplicationSupportsMultipleScenes: false

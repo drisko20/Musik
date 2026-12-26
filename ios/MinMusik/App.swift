@@ -22,12 +22,13 @@ final class AppDelegate: UIResponder, UIApplicationDelegate {
         try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .default, options: [])
         PodWatch.register()
         _ = BgLoader.shared
+        _ = FeedAlarm.shared
         return true
     }
     // iPhone vækker appen kort, når en hentning er færdig, mens telefonen var låst
     func application(_ application: UIApplication, handleEventsForBackgroundURLSession identifier: String,
                      completionHandler: @escaping () -> Void) {
-        BgLoader.shared.finished = completionHandler
+        if identifier == FeedAlarm.id { FeedAlarm.shared.finished = completionHandler } else { BgLoader.shared.finished = completionHandler }
     }
 }
 
@@ -49,55 +50,108 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
 // Nye podcast-afsnit: iPhone vækker appen i baggrunden en gang imellem (iPhone bestemmer hvornår),
 // og så tjekker den feeds for de podcasts, du abonnerer på. Er der et nyt afsnit, kommer en
 // notifikation. Alt sker på telefonen: ingen server, ingen nøgler, intet sendes ud ud over at hente feedet.
+// v89: iPhone vækker kun appen, når den selv vil. Derfor er der nu fire veje ind (den, der kommer først, tjekker):
+// "kort" = iPhones korte opdatering, "nat" = når telefonen lader, "hentning" = en lille hentning iPhone selv laver, "afspiller" = mens der lyttes.
 enum PodWatch {
-    static let id = "dk.drisko20.minmusik.podcasts"
-    private static let key = "podWatch"   // [[url, titel, nyeste guid]]
+    static let id = "dk.drisko20.minmusik.podcasts", nightId = "dk.drisko20.minmusik.podcasts.nat"
+    private static let key = "podWatch", logKey = "podLog", timeKey = "podTime"   // [[url, titel, nyeste guid]]
+    private static let lock = NSLock()
+    private static var busy = false
+    private static var timer: DispatchSourceTimer?
+    static var list: [[String]] { (UserDefaults.standard.array(forKey: key) as? [[String]] ?? []).filter { $0.count == 3 } }
+
     static func register() {
-        BGTaskScheduler.shared.register(forTaskWithIdentifier: id, using: nil) { t in
-            schedule()
-            let task = Task { await check(); t.setTaskCompleted(success: true) }
-            t.expirationHandler = { task.cancel() }
+        for (i, name) in [(id, "kort"), (nightId, "nat")] {
+            BGTaskScheduler.shared.register(forTaskWithIdentifier: i, using: nil) { t in
+                schedule()
+                let task = Task { await check(name); t.setTaskCompleted(success: true) }
+                t.expirationHandler = { task.cancel() }
+            }
         }
+        // Kører kun, når appen er vågen i forvejen, dvs. mens der spilles lyd med låst skærm
+        let t = DispatchSource.makeTimerSource(queue: .global(qos: .utility))
+        t.schedule(deadline: .now() + 1800, repeating: 1800, leeway: .seconds(60))
+        t.setEventHandler { Task { await check("afspiller") } }
+        t.resume(); timer = t
     }
     static func schedule() {
-        guard !(UserDefaults.standard.array(forKey: key) ?? []).isEmpty else { return }
+        guard !list.isEmpty else { return }
         let r = BGAppRefreshTaskRequest(identifier: id)
         r.earliestBeginDate = Date(timeIntervalSinceNow: 30 * 60)
-        try? BGTaskScheduler.shared.submit(r)
+        do { try BGTaskScheduler.shared.submit(r) } catch { note("kort afvist (\((error as NSError).code))") }
+        let n = BGProcessingTaskRequest(identifier: nightId)
+        n.requiresNetworkConnectivity = true; n.requiresExternalPower = true
+        n.earliestBeginDate = Date(timeIntervalSinceNow: 60 * 60)
+        do { try BGTaskScheduler.shared.submit(n) } catch { note("nat afvist (\((error as NSError).code))") }
+        FeedAlarm.shared.set()
+    }
+    // De seneste 12 gange appen blev vækket. Ligger kun på telefonen og vises i fejlrapporten
+    static func note(_ t: String) {
+        lock.lock(); defer { lock.unlock() }
+        let f = DateFormatter(); f.locale = Locale(identifier: "en_US_POSIX"); f.dateFormat = "dd/MM HH:mm"
+        var l = UserDefaults.standard.stringArray(forKey: logKey) ?? []
+        if let last = l.last, last.hasSuffix(t), t.contains("afvist") { return }
+        l.append(f.string(from: Date()) + " " + t)
+        UserDefaults.standard.set(Array(l.suffix(12)), forKey: logKey)
+    }
+    static func report(_ done: @escaping ([String: Any]) -> Void) {
+        UNUserNotificationCenter.current().getNotificationSettings { n in
+            DispatchQueue.main.async {
+                let b = UIApplication.shared.backgroundRefreshStatus
+                done(["log": UserDefaults.standard.stringArray(forKey: logKey) ?? [], "podcasts": list.count,
+                      "besked": n.authorizationStatus == .authorized, "baggrund": b == .available,
+                      "spare": ProcessInfo.processInfo.isLowPowerModeEnabled])
+            }
+        }
     }
     // Siden fortæller, hvilke podcasts du følger, og hvilket afsnit der er det nyeste, du har set
     static func update(_ shows: [[String: Any]]) {
-        let list = shows.compactMap { d -> [String]? in
+        let new = shows.compactMap { d -> [String]? in
             guard let u = d["url"] as? String, u.hasPrefix("http") else { return nil }
             return [u, d["title"] as? String ?? "", d["last"] as? String ?? ""]
         }
-        UserDefaults.standard.set(list, forKey: key)
-        if !list.isEmpty {
+        lock.lock(); UserDefaults.standard.set(new, forKey: key); lock.unlock()
+        if !new.isEmpty {
             UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound]) { _, _ in }
             schedule()
         }
     }
-    static func check() async {
-        guard var list = UserDefaults.standard.array(forKey: key) as? [[String]] else { return }
+    static func check(_ why: String) async {
+        lock.lock()
+        let last = UserDefaults.standard.double(forKey: timeKey), now = Date().timeIntervalSince1970
+        if busy || (now - last < 600 && now >= last) { lock.unlock(); return }   // højst hvert 10. minut
+        busy = true; lock.unlock()
+        defer { lock.lock(); busy = false; lock.unlock() }
+        let shows = list; guard !shows.isEmpty else { return }
+        var ok = 0, found = 0
         // v83: 6 ad gangen – iPhone giver kun ca. 30 sek. i baggrunden, og listen kan være lang
         await withTaskGroup(of: (Int, Newest.Ep?).self) { g in
-            var todo = list.enumerated().filter { $0.element.count == 3 }.map { ($0.offset, $0.element[0]) }[...]
+            var todo = shows.enumerated().map { ($0.offset, $0.element[0]) }[...]
             for _ in 0..<6 { if let (i, u) = todo.popFirst() { g.addTask { (i, await newest(u)) } } }
             for await (i, ep) in g {
                 if !Task.isCancelled, let (n, u) = todo.popFirst() { g.addTask { (n, await newest(u)) } }
-                guard let ep, !ep.guid.isEmpty, ep.guid != list[i][2] else { continue }
-                let first = list[i][2].isEmpty
-                list[i][2] = ep.guid
-                if first { continue }   // første gang: husk bare, hvad der er nyest
+                guard let ep, !ep.guid.isEmpty else { continue }
+                ok += 1
+                let was = shows[i][2]
+                guard ep.guid != was, seen(shows[i][0], was, ep.guid), !was.isEmpty else { continue }   // første gang: husk bare, hvad der er nyest
+                found += 1
                 let c = UNMutableNotificationContent()
-                c.title = list[i][1].isEmpty ? "Nyt podcast-afsnit" : list[i][1]
+                c.title = shows[i][1].isEmpty ? "Nyt podcast-afsnit" : shows[i][1]
                 c.body = ep.title.isEmpty ? "Nyt afsnit" : ep.title
                 c.sound = .default
                 try? await UNUserNotificationCenter.current().add(
                     UNNotificationRequest(identifier: "ep-" + ep.guid, content: c, trigger: nil))
             }
         }
-        UserDefaults.standard.set(list, forKey: key)
+        if ok > 0 { UserDefaults.standard.set(now, forKey: timeKey) }
+        note("\(why): \(ok) af \(shows.count) tjekket, \(found) nye")
+    }
+    // Skriv kun, hvis siden ikke selv har ændret listen imens
+    private static func seen(_ u: String, _ was: String, _ guid: String) -> Bool {
+        lock.lock(); defer { lock.unlock() }
+        var l = list
+        guard let i = l.firstIndex(where: { $0[0] == u && $0[2] == was }) else { return false }
+        l[i][2] = guid; UserDefaults.standard.set(l, forKey: key); return true
     }
     private static func newest(_ u: String) async -> Newest.Ep? {
         guard let url = URL(string: u) else { return nil }
@@ -270,6 +324,37 @@ final class AudioPipe: NSObject, URLSessionDataDelegate {
     }
 }
 
+// v89: en lille hentning, som iPhone selv laver tidligst om 45 min., også når appen sover. Når den er færdig, vækkes appen og tjekker alle lister
+final class FeedAlarm: NSObject, URLSessionDownloadDelegate {
+    static let id = "dk.drisko20.minmusik.tjek", shared = FeedAlarm()
+    var finished: (() -> Void)?
+    static var delay: TimeInterval = 45 * 60
+    private var session: URLSession!
+    private var work: Task<Void, Never>?
+    override init() {
+        super.init()
+        let c = URLSessionConfiguration.background(withIdentifier: Self.id)
+        c.sessionSendsLaunchEvents = true; c.isDiscretionary = false; c.timeoutIntervalForResource = 6 * 3600
+        session = URLSession(configuration: c, delegate: self, delegateQueue: nil)
+    }
+    func set() {
+        session.getAllTasks { all in
+            guard all.isEmpty, let u = PodWatch.list.randomElement().flatMap({ URL(string: $0[0]) }) else { return }
+            var r = URLRequest(url: LocalServer.secure(u)); r.setValue("MinMusik/1.0 (podcast-afspiller)", forHTTPHeaderField: "User-Agent")
+            let t = self.session.downloadTask(with: r)
+            t.earliestBeginDate = Date(timeIntervalSinceNow: Self.delay); t.resume()
+        }
+    }
+    func urlSession(_ s: URLSession, downloadTask t: URLSessionDownloadTask, didFinishDownloadingTo tmp: URL) {}
+    func urlSession(_ s: URLSession, task t: URLSessionTask, didCompleteWithError e: Error?) {
+        work = Task { if e == nil { await PodWatch.check("hentning") }; PodWatch.schedule() }
+    }
+    func urlSessionDidFinishEvents(forBackgroundURLSession s: URLSession) {
+        let w = work
+        Task { @MainActor in await w?.value; let f = self.finished; self.finished = nil; f?() }
+    }
+}
+
 // Finder det nyeste afsnit i et podcast-feed (efter dato, ligesom siden gør)
 final class Newest: NSObject, XMLParserDelegate {
     struct Ep { var guid = "", title = "", url = "", date = Date.distantPast }
@@ -320,27 +405,63 @@ final class LocalServer {
     func start() {
         queue.async { self.startOnQueue() }
     }
+    // v89: når telefonen har sovet længe, lukker iPhone forbindelsen, uden at appen får det at vide: serveren så klar ud, men svarede ikke
+    // ("Load failed"). Derfor prøves den nu af: svarer den ikke inden for et sekund, startes den forfra. Så siger den til, når den er klar.
+    private var checking = false, waiting: [() -> Void] = []
+    func ensure(_ done: (() -> Void)? = nil) {
+        queue.async {
+            if let done { self.waiting.append(done) }
+            if self.checking { return }
+            self.checking = true
+            self.alive { ok in
+                self.checking = false
+                if ok { self.tellWaiting() } else { self.ready = false; self.startOnQueue() }
+            }
+        }
+    }
+    private func tellWaiting() { let w = waiting; waiting = []; w.forEach { DispatchQueue.main.async(execute: $0) } }
+    private func alive(_ done: @escaping (Bool) -> Void) {
+        guard listener != nil, ready else { done(false); return }
+        let c = NWConnection(host: "localhost", port: NWEndpoint.Port(rawValue: Self.port)!, using: .tcp)
+        var over = false
+        let end = { (ok: Bool) in if over { return }; over = true; c.cancel(); done(ok) }
+        c.stateUpdateHandler = { s in
+            switch s {
+            case .ready:
+                c.send(content: Data("HEAD /manifest.webmanifest HTTP/1.1\r\nHost: localhost\r\n\r\n".utf8), completion: .contentProcessed { _ in })
+                c.receive(minimumIncompleteLength: 1, maximumLength: 64) { d, _, _, _ in end((d?.count ?? 0) > 0) }
+            case .failed, .waiting: end(false)
+            default: break
+            }
+        }
+        c.start(queue: queue)
+        queue.asyncAfter(deadline: .now() + 1) { end(false) }
+    }
+    #if targetEnvironment(simulator)
+    // Kun i prøven: lav præcis den fejl, som en nat i dvale giver (lukket, men appen tror, den kører)
+    func fakeSleep() { queue.async { self.listener?.stateUpdateHandler = nil; self.listener?.cancel(); self.ready = true } }
+    #endif
     private func startOnQueue() {
         if listener != nil && ready { return }
-        listener?.cancel()
+        listener?.stateUpdateHandler = nil   // den gamle må ikke forstyrre den nye
+        listener?.cancel(); listener = nil
         let p = NWParameters.tcp
         p.requiredInterfaceType = .loopback       // kun telefonen selv kan nå serveren
         p.allowLocalEndpointReuse = true
         guard let port = NWEndpoint.Port(rawValue: LocalServer.port),
-              let l = try? NWListener(using: p, on: port) else { return }
-        l.stateUpdateHandler = { [weak self] s in
-            guard let self else { return }
+              let l = try? NWListener(using: p, on: port) else { queue.asyncAfter(deadline: .now() + 0.3) { self.startOnQueue() }; return }
+        l.stateUpdateHandler = { [weak self, weak l] s in
+            guard let self, let l, self.listener === l else { return }
             switch s {
             case .ready:
                 self.ready = true
                 let cb = self.onReady; self.onReady = nil
                 if let cb { DispatchQueue.main.async(execute: cb) }
+                self.tellWaiting()
             case .failed, .cancelled:
                 self.ready = false
-                if self.listener === l {
-                    self.listener = nil
-                    self.queue.asyncAfter(deadline: .now() + 0.3) { self.startOnQueue() }
-                }
+                self.listener = nil
+                self.queue.asyncAfter(deadline: .now() + 0.3) { self.startOnQueue() }
             default: break
             }
         }
@@ -427,6 +548,7 @@ final class LocalServer {
                 self.send(c, "200 OK", "application/json", (try? JSONSerialization.data(withJSONObject: d)) ?? Data("{}".utf8)) }
             switch comps?.queryItems?.first(where: { $0.name == "a" })?.value ?? "" {
             case "start": b.start(u, Self.secure(t)) { b.status(u, json) }
+            case "log": PodWatch.report(json)
             case "drop": b.drop(u) { json(["s": "none"]) }
             case "fil": FilePipe.send(c, b.file(u), hd("range"))
             default: b.status(u, json)
@@ -541,7 +663,7 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
     private func load() {
         web.load(URLRequest(url: URL(string: "http://localhost:\(LocalServer.port)/")!))
     }
-    @objc private func foreground() { server.start() }
+    @objc private func foreground() { server.ensure() }
     #if targetEnvironment(simulator)
     // Kun i prøven på en simuleret iPhone (findes ikke i den rigtige app): kør et lille testprogram og skriv svaret
     func webView(_ w: WKWebView, didFinish navigation: WKNavigation!) {
@@ -565,6 +687,11 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
     // Beskeder fra siden: skift app-ikon, eller hvilke podcasts der skal holdes øje med
     func userContentController(_ u: WKUserContentController, didReceive m: WKScriptMessage) {
         guard let d = m.body as? [String: Any] else { return }
+        if d["t"] as? String == "wake" { server.ensure(); return }
+        #if targetEnvironment(simulator)
+        if d["t"] as? String == "fakeSleep" { server.fakeSleep(); return }
+        if d["t"] as? String == "fakeAlarm" { UserDefaults.standard.set(0.0, forKey: "podTime"); FeedAlarm.delay = 2; FeedAlarm.shared.set(); return }
+        #endif
         if d["t"] as? String == "pods", let shows = d["shows"] as? [[String: Any]] { PodWatch.update(shows); return }
         guard d["t"] as? String == "icon", UIApplication.shared.supportsAlternateIcons else { return }
         let n = d["n"] as? String ?? ""
@@ -606,5 +733,11 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
         if let u = a.request.url, u.host != "localhost" { UIApplication.shared.open(u) }
         return nil
     }
-    func webViewWebContentProcessDidTerminate(_ w: WKWebView) { load() }
+    func webViewWebContentProcessDidTerminate(_ w: WKWebView) { server.ensure { [weak self] in self?.load() } }
+    // v89: kunne siden ikke hentes, så væk serveren, og prøv igen (før blev skærmen tom)
+    func webView(_ w: WKWebView, didFailProvisionalNavigation n: WKNavigation!, withError e: Error) {
+        let c = (e as NSError).code
+        guard c == NSURLErrorCannotConnectToHost || c == NSURLErrorNetworkConnectionLost || c == NSURLErrorTimedOut || c == NSURLErrorCannotFindHost else { return }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { [weak self] in self?.server.ensure { self?.load() } }
+    }
 }
